@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v7.2.6 — 2026-12-01
 
 - Stop COSMO-SkyMed preprocessing before SNAP when the stack mixes orbit
   direction, look side, polarisation or beam (incidence beyond the critical
@@ -16,6 +16,7 @@
   the weather cells. It is filled automatically during the run, or on demand
   with Show baselines when the master is chosen manually.
 - Fix the StaMPS heading fallback when parms.mat holds NaN.
+- Align application and all installer versions; the manual remains at 7.2.5.
 
 ## v7.2.5 — 2026-11-19
 

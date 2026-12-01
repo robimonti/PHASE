@@ -1,4 +1,15 @@
-# PHASE v7.2.5
+# PHASE v7.2.6
+
+- **COSMO-SkyMed master selection based on expected coherence.** PHASE now computes the perpendicular baseline of every CSK acquisition from the orbit state vectors and the Doppler centroid, and ranks each one by the mean coherence it would give as master (temporal, perpendicular and Doppler decorrelation; Hooper et al., 2007). The critical baseline is derived from the sensor's wavelength, range bandwidth and the AOI geometry.
+- **Weather screening over the AOI.** Automatic master selection takes the five best-ranked acquisitions and picks the first without rain in the 24 h before acquisition and without snow cover, using the Open-Meteo archive (ERA5 precipitation, ERA5-Land snow depth) on every cell that touches the AOI. The previous rule (temporal centre, late summer, daily rain at the AOI centre) remains as fallback when orbit metadata are unavailable.
+- **Baselines and weather panel** in the CSK master step: baseline plot coloured by expected coherence, candidate ranking with weather status, and a map of the weather cells. It fills automatically during the run; with a manual master, **Show baselines** computes it on demand and a click on a date sets it as master.
+- **Stack geometry check.** CSK preprocessing stops before SNAP when the acquisitions mix orbit direction, look side, polarisation or beam (incidence difference beyond the critical wavenumber-shift value). CSK and CSG acquisitions can still be combined.
+- Fix the StaMPS heading fallback when `parms.mat` stores NaN.
+- Align application and Windows, macOS and Linux installer versions. The manual remains at 7.2.5.
+
+Update PHASE, close MATLAB and relaunch from the application shortcut. Confirm **v7.2.6**. Existing projects are unaffected; the new master selection applies when CSK master processing is run again.
+
+## PHASE v7.2.5
 
 - Extend close zoom to level 23 across the shared search, preprocessing AOI, PSI area/quality and modeling AOI maps, as well as the radar-grid panel. Fit small geographic extents directly; satellite tile requests remain capped at level 18 and are magnified at closer views.
 - Publish the updated English **PHASE Manual 7.2.5** as a PDF and an editable Overleaf source ZIP, preserving the existing LaTeX layout, colours and scientific diagrams. Cover PSI suitability, CSK ground AOIs and DEM normalization, optional PSI sub-areas, Radar grid & PS, Automatic/Custom modeling, residual/covariance controls, query points and component outputs.
