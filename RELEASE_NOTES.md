@@ -5,7 +5,8 @@
 - **Baselines and weather panel** in the CSK master step: baseline plot coloured by expected coherence, candidate ranking with weather status, and a map of the weather cells. It fills automatically during the run; with a manual master, **Show baselines** computes it on demand and a click on a date sets it as master.
 - **Stack geometry check.** CSK preprocessing stops before SNAP when the acquisitions mix orbit direction, look side, polarisation or beam (incidence difference beyond the critical wavenumber-shift value). CSK and CSG acquisitions can still be combined.
 - Fix the StaMPS heading fallback when `parms.mat` stores NaN.
-- Align application and Windows, macOS and Linux installer versions. The manual remains at 7.2.5.
+- Update the English **PHASE Manual** to 7.2.6 with the CSK stack check, the baseline and expected-coherence model, the weather screening and the new panel, with references. The PDF and an editable Overleaf source ZIP are release assets.
+- Align application and Windows, macOS and Linux installer versions.
 
 Update PHASE, close MATLAB and relaunch from the application shortcut. Confirm **v7.2.6**. Existing projects are unaffected; the new master selection applies when CSK master processing is run again.
 

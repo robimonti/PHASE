@@ -35,6 +35,14 @@ For an existing Sentinel-1 stack, the \textbf{Update stack} workflow searches fo
 \subsection{COSMO-SkyMed scenes}
 COSMO-SkyMed (CSK/CSG) scenes are obtained through the applicable data provider and imported locally. Check that the product type is supported by the selected preprocessing workflow and that the scenes share acquisition geometry and adequate AOI overlap. Access conditions, file formats, and mission-specific restrictions are controlled by the provider; consult its current documentation. PHASE does not convert an incompatible set of acquisitions into a valid interferometric stack.
 
+Before any SNAP operation, PHASE reads the HDF5 metadata of every CSK/CSG acquisition in \path{slaves/} and \path{master/} and stops when the stack mixes acquisition geometries that cannot form interferograms:
+\begin{itemize}
+    \item \textbf{orbit direction or look side}: the line of sight differs, so the phases do not describe the same path difference;
+    \item \textbf{polarisation}: the interferometric phase of a scatterer depends on the polarimetric channel \citep{cloude1998polarimetric};
+    \item \textbf{incidence angle} beyond the critical value $\Delta\theta_c = B_R\tan\theta/f_0$ ($B_R$ range bandwidth, $f_0$ carrier frequency), where the range spectra no longer overlap \citep{gatelli1994wavenumber}. Repeat passes in one beam remain far below it; acquisitions from different beams differ by degrees. When the bandwidth is not available, PHASE compares the nominal beam within each mission generation.
+\end{itemize}
+The error lists the files of each geometry; keep one geometry in \path{slaves/} and restart from Step 1 with master processing enabled. CSK and CSG acquisitions of the same geometry may be combined. Files whose metadata cannot be read are reported in the log and left to SNAP.
+
 \subsection{AOI selection}
 Open the \textbf{Area of Interest} panel and draw the processing box on the map over the displayed footprint. Keep a margin around the target area so that registration and later quality checks have usable coverage. The selected geographic bounds are transferred to the processing parameters. A satellite basemap requires network access; if tiles are unavailable, verify the numerical bounds and footprint rather than assuming that a blank basemap means missing SAR coverage.
 
@@ -54,6 +62,47 @@ Changing the AOI or DEM requires rebuilding the master and slave crops from Step
 PHASE can propose a master based on the available stack. Review its position in time and spatial overlap. For manual selection, use the date picker: it is constrained to acquisition dates found in the imported slaves and writes the date in the format required by the processing engine. Do not type an arbitrary date that is absent from the stack. For Sentinel-1, PHASE derives the needed swath/burst choices from scene metadata and AOI; verify them when the footprint is marginal or crosses burst boundaries.
 
 In \textbf{Setup \& resources}, \textbf{Master processing}, \textbf{Slave processing}, and \textbf{Output products}, review the active controls before launching a run. SNAP's \texttt{gpt} location, memory, concurrency, temporary storage and DEM choice affect performance and reproducibility. PHASE applies platform-aware limits where available, but an unusually large AOI or stack can still exceed system resources. Reduce AOI or concurrency if repeated runs exhaust memory. Use an external DEM only after checking its reference system, NoData value and full spatial coverage (see Appendix A).
+
+\subsection{COSMO-SkyMed master: baselines, expected coherence and weather}\label{sec:csk-master}
+Sentinel-1 orbits are kept within a narrow tube, so the master date matters mainly for its temporal position. COSMO-SkyMed perpendicular baselines commonly reach hundreds of metres to more than a kilometre, and X-band decorrelates faster; a master at the edge of the baseline distribution lowers the coherence of the whole stack. For CSK, PHASE therefore ranks every acquisition by the coherence it is expected to give as master.
+
+\paragraph{Baselines.} For the centre of the AOI (WGS84 ellipsoid height 0~m), PHASE interpolates each acquisition's orbit state vectors, finds the zero-Doppler position of the satellite and projects its separation from a reference pass onto the direction perpendicular to the line of sight and to the flight direction. This gives the perpendicular baseline $B_\perp$ of every acquisition before SNAP runs. The Doppler centroid $f_{DC}$ is evaluated at mid range from the product's polynomial.
+
+\paragraph{Expected coherence.} For a candidate master $m$ and every other acquisition $k$, PHASE uses the decorrelation model adopted by \citet{hooper2007persistent}, after \citet{zebker1992decorrelation}:
+\begin{equation}
+\rho_{mk} = \left(1 - f\!\left(\frac{\Delta T_{mk}}{T_c}\right)\right)\left(1 - f\!\left(\frac{\Delta B_{\perp,mk}}{B_{\perp,c}}\right)\right)\left(1 - f\!\left(\frac{\Delta f_{DC,mk}}{B_{az}}\right)\right),
+\end{equation}
+where $f(x) = \min(|x|, 1)$, $T_c = 5$~years \citep{hooper2007persistent}, $B_{az}$ is the processed azimuth bandwidth and
+\begin{equation}
+B_{\perp,c} = \frac{\lambda\, R\, B_R \tan\theta}{c}
+\end{equation}
+is the critical perpendicular baseline for flat terrain \citep{gatelli1994wavenumber}, computed from the wavelength $\lambda$, the slant range $R$ and the incidence $\theta$ at the AOI centre, and the range bandwidth $B_R$. The score of $m$ is the mean of $\rho_{mk}$ over the stack. If the Doppler metadata are incomplete, the Doppler term is omitted and the log says so.
+
+\paragraph{Automatic selection.} With \textbf{Select master automatically} enabled, PHASE takes the five acquisitions with the highest score and screens their weather over the AOI using the Open-Meteo historical archive: precipitation in the 24~h before the acquisition time (ERA5, about 25~km; \citealp{hersbach2020era5}) and snow depth at the acquisition hour (ERA5-Land, about 9~km; \citealp{munozsabater2021era5land}). Every 0.1$^\circ$ cell that touches the AOI is evaluated, up to a $5\times5$ sample for large areas. The AOI is classified as \emph{snow} or \emph{wet} when at least half of its cells have at least 1~cm of snow or 0.1~mm of precipitation, and \emph{dry} otherwise. PHASE selects the best-ranked dry candidate; if none is dry, the least affected one; if the weather service is unreachable, the best-ranked candidate. When orbit metadata are unavailable, the previous rule applies (temporal centre, late summer, daily precipitation at the AOI centre).
+
+\paragraph{Manual selection.} With a manual master, open \textbf{Master processing} and press \textbf{Show baselines}. PHASE computes the ranking from the imported images and screens the five best candidates plus the selected date. Click a date in the plot or table to use it as master, then save before starting the run.
+
+\paragraph{Baselines and weather panel.} The panel in \textbf{Master processing} (CSK only) shows:
+\begin{itemize}
+    \item $B_\perp$ against date relative to the master, with points coloured from lower to higher expected coherence and lines from the master;
+    \item the candidate table: rank, expected coherence, largest $|\Delta B_\perp|$ to the rest of the stack, weather class, mean 24-h precipitation and fraction of snow-covered cells;
+    \item a map of the weather cells over the AOI for the master, or for the row under the pointer.
+\end{itemize}
+The panel is filled during an automatic run and by \textbf{Show baselines} for a manual master. The values are saved in \path{csk_master_selection.json} in the preprocessing folder.
+
+\begin{quote}
+\textcolor{orange}{\textbf{Scientific caution:}} The ranking is a planning aid, not a coherence measurement. The model is linear and site-independent, and $T_c = 5$~years was proposed for C-band; in vegetated or snow-affected X-band scenes, temporal decorrelation is faster. With a short stack the temporal term mainly favours a central date. A small AOI is covered by one ERA5 precipitation value, and reanalysis may miss local showers. A well-placed master does not compensate for a short or sparsely sampled stack.
+\end{quote}
+
+\paragraph{References for the CSK checks and master selection.}
+\begin{itemize}
+    \item \bibentry{hooper2007persistent}
+    \item \bibentry{zebker1992decorrelation}
+    \item \bibentry{gatelli1994wavenumber}
+    \item \bibentry{cloude1998polarimetric}
+    \item \bibentry{hersbach2020era5}
+    \item \bibentry{munozsabater2021era5land}
+\end{itemize}
 
 \section{Run and interpret progress}
 Save the configuration, then choose \textbf{Start preprocessing}. The \textbf{Run monitor} shows the current operation, elapsed time, a progress estimate, the slave being handled and a live log. Major operations include split/orbit handling, coregistration, interferogram and topographic-phase processing, StaMPS export, average intensity, and optional coherence/local-incidence-angle outputs. A percentage is an estimate of completed operations, not a time-to-finish prediction; an individual SNAP operation may take much longer than its neighbors.
@@ -89,4 +138,6 @@ The files include WGS84 \texttt{.tif} layers, \texttt{quality.json}, optional \t
 \item[Orbit or DEM download failure] Check external-service connectivity and SNAP logs. If appropriate, provide a verified external DEM. Avoid treating an incomplete orbit/DEM step as a successful run.
 \item[SNAP memory or process failure] Reduce simultaneous workers, AOI or stack size and confirm adequate free disk space. Keep the error log so that a reproducible failure can be distinguished from transient resource pressure.
 \item[No suitable master or burst overlap] Recheck scene geometry, orbit direction, selected AOI and acquisition dates; do not force a non-overlapping master.
+\item[CSK stack mixes acquisition geometries] The listed files differ in orbit direction, look side, polarisation or beam. Keep one geometry in \path{slaves/} and restart from Step 1 with master processing enabled.
+\item[CSK baselines unavailable] The orbit state vectors, wavelength or range bandwidth could not be read, or the AOI centre lies outside the orbit span. Automatic selection then uses the previous rule; the log names the excluded files.
 \end{description}

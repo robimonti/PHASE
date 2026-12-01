@@ -16,7 +16,8 @@
   the weather cells. It is filled automatically during the run, or on demand
   with Show baselines when the master is chosen manually.
 - Fix the StaMPS heading fallback when parms.mat holds NaN.
-- Align application and all installer versions; the manual remains at 7.2.5.
+- Update the manual to 7.2.6 with the CSK checks, master selection model and panel.
+- Align application and all installer versions.
 
 ## v7.2.5 — 2026-11-19
 
