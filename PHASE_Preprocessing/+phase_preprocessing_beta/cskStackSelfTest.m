@@ -71,13 +71,13 @@ function writeHeader(project, subfolder, name, spec)
 folder = fullfile(project, subfolder);
 if ~isfolder(folder), mkdir(folder); end
 path = fullfile(folder, name);
-h5create(path, '/S01/QLK', [2 2]);
+h5create(path, '/S01/SBI', [2 2]);
 h5writeatt(path, '/', 'Mission ID', spec.mission);
 h5writeatt(path, '/', 'Orbit Direction', spec.orbit);
 h5writeatt(path, '/', 'Look Side', spec.look);
 h5writeatt(path, '/', 'Multi-Beam ID', spec.beam);
-h5writeatt(path, '/', 'Near Incidence Angle', spec.incidence(1));
-h5writeatt(path, '/', 'Far Incidence Angle', spec.incidence(2));
+h5writeatt(path, '/S01/SBI', 'Near Incidence Angle', spec.incidence(1));
+h5writeatt(path, '/S01/SBI', 'Far Incidence Angle', spec.incidence(2));
 h5writeatt(path, '/', 'Radar Frequency', 9.6e9);
 h5writeatt(path, '/S01', 'Polarisation', spec.pol);
 if ~isempty(spec.bandwidth)

@@ -7,7 +7,7 @@ python=phase_preprocessing_beta.resolvePython('python3');
 oldPath=path;folder=tempname;mkdir(folder);cleanup=onCleanup(@()cleanupTest(oldPath,folder)); %#ok<NASGU>
 installed=fullfile(folder,'installed engine');bin=fullfile(installed,'PHASE_Preprocessing','snap2stamps','bin');mkdir(bin);
 source=fullfile(root,'PHASE_Preprocessing','snap2stamps','bin');
-for name={'CSK_master_selector.py','CSK_subset_master.py','phase_subprocess.py','phase_csk_geometry.py','phase_dem.py'}
+for name={'CSK_master_selector.py','CSK_subset_master.py','phase_subprocess.py','phase_csk_geometry.py','phase_csk_weather.py','phase_dem.py'}
     copyfile(fullfile(source,name{1}),fullfile(bin,name{1}));
 end
 geometry=fullfile(bin,'phase_csk_geometry.py');fid=fopen(geometry,'a');

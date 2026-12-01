@@ -30,24 +30,23 @@ for k = 1:n
     meta(k).name = files(k).name;
     report.files{end+1} = files(k).name;
     try
-        info = h5info(path, '/');
+        h5info(path, '/');
     catch
         report.unreadable{end+1} = files(k).name;
         continue
     end
     readable(k) = true;
-    swath = '';
-    if any(strcmp({info.Groups.Name}, '/S01')), swath = '/S01'; end
-    meta(k).mission = textAttribute(path, {'/'}, 'Mission ID');
-    meta(k).orbit = textAttribute(path, {'/'}, 'Orbit Direction');
-    meta(k).lookSide = textAttribute(path, {'/'}, 'Look Side');
-    meta(k).polarisation = textAttribute(path, {'/', swath}, 'Polarisation');
-    meta(k).beam = textAttribute(path, {'/'}, 'Multi-Beam ID');
-    nearAngle = numberAttribute(path, {'/'}, 'Near Incidence Angle');
-    farAngle = numberAttribute(path, {'/'}, 'Far Incidence Angle');
+    meta(k).mission = phase_preprocessing_beta.cskAttribute(path, 'Mission ID', {'/'}, 'text');
+    meta(k).orbit = phase_preprocessing_beta.cskAttribute(path, 'Orbit Direction', {'/'}, 'text');
+    meta(k).lookSide = phase_preprocessing_beta.cskAttribute(path, 'Look Side', {'/'}, 'text');
+    meta(k).polarisation = phase_preprocessing_beta.cskAttribute(path, 'Polarisation', {'/S01', '/'}, 'text');
+    meta(k).beam = phase_preprocessing_beta.cskAttribute(path, 'Multi-Beam ID', {'/'}, 'text');
+    angles = {'/S01/SBI', '/S01', '/'};
+    nearAngle = phase_preprocessing_beta.cskAttribute(path, 'Near Incidence Angle', angles, 'number');
+    farAngle = phase_preprocessing_beta.cskAttribute(path, 'Far Incidence Angle', angles, 'number');
     meta(k).incidence = mean([nearAngle farAngle], 'omitnan');
-    meta(k).bandwidth = numberAttribute(path, {swath, '/'}, 'Range Focusing Bandwidth');
-    meta(k).frequency = numberAttribute(path, {'/'}, 'Radar Frequency');
+    meta(k).bandwidth = phase_preprocessing_beta.cskAttribute(path, 'Range Focusing Bandwidth', {'/S01', '/'}, 'number');
+    meta(k).frequency = phase_preprocessing_beta.cskAttribute(path, 'Radar Frequency', {'/'}, 'number');
 end
 
 if ~isempty(report.unreadable)
@@ -138,35 +137,5 @@ for mission = reshape(unique(missions(present)), 1, [])
 end
 if ~isempty(parts)
     problem = ['- Beam differs: ' strjoin(parts, '; ') '.'];
-end
-end
-
-function value = textAttribute(path, locations, name)
-value = '';
-raw = readAttribute(path, locations, name);
-if isempty(raw), return; end
-if iscell(raw), raw = raw{1}; end
-if isstring(raw), raw = raw(1); end
-if ischar(raw) || isstring(raw)
-    value = strtrim(char(raw));
-    value = value(value ~= 0);
-end
-end
-
-function value = numberAttribute(path, locations, name)
-value = NaN;
-raw = readAttribute(path, locations, name);
-if isnumeric(raw) && ~isempty(raw), value = double(raw(1)); end
-end
-
-function raw = readAttribute(path, locations, name)
-raw = [];
-for k = 1:numel(locations)
-    if isempty(locations{k}), continue; end
-    try
-        raw = h5readatt(path, locations{k}, name);
-        return
-    catch
-    end
 end
 end

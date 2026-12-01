@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- Stop COSMO-SkyMed preprocessing before SNAP when the stack mixes orbit
+  direction, look side, polarisation or beam (incidence beyond the critical
+  wavenumber-shift value). CSK and CSG acquisitions may still be combined.
+- Compute CSK perpendicular baselines from the orbit state vectors and the
+  Doppler centroid, and rank every acquisition by its expected coherence as
+  master (Hooper et al., 2007). Automatic master selection now takes the five
+  best-ranked acquisitions and screens rain in the 24 h before acquisition and
+  snow depth over the AOI (Open-Meteo archive: ERA5, ERA5-Land), replacing the
+  temporal-centre and late-summer rule, which remains as fallback.
+- Add a Baselines and weather panel to the CSK master step: baseline plot
+  coloured by expected coherence, candidate ranking with weather and a map of
+  the weather cells. It is filled automatically during the run, or on demand
+  with Show baselines when the master is chosen manually.
+- Fix the StaMPS heading fallback when parms.mat holds NaN.
+
 ## v7.2.5 — 2026-11-19
 
 - Enable close zoom through level 23 in all shared HTML map panels, including

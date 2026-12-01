@@ -39,6 +39,7 @@ classdef App < handle
         TransferDirectory = ''
         TransferLogPath = ''
         Quality = struct('available',false,'message','Complete preprocessing to assess preliminary PSI suitability.')
+        CskMaster = ''
     end
 
     methods
@@ -191,6 +192,7 @@ classdef App < handle
                     case 'refreshmap', obj.refreshMap();
                     case 'maptilesrequested', obj.cacheMapTiles(payload);
                     case 'buildquality', obj.buildQualityMap();
+                    case 'cskbaselines', obj.previewCskBaselines(payload);
                     case 'openqualityfolder'
                         if obj.Quality.available,openFolder(obj.Quality.folder);end
                     case 'downloadaoichanged', obj.downloadAoiChanged(payload);
@@ -1206,8 +1208,46 @@ classdef App < handle
             end
         end
 
+        function previewCskBaselines(obj, payload)
+            % Baselines, expected-coherence ranking and weather of the
+            % current CSK stack, before choosing a manual master.
+            if obj.IsRunning, return; end
+            cfg = obj.configFromPayload(payload);
+            if ~strcmp(cfg.constellation,'CSK'), return; end
+            folder = phase_preprocessing_beta.dataFolder(obj.ProjectDir);
+            previousStatus = obj.Status; previousDetail = obj.StatusDetail;
+            obj.IsRunning = true; obj.Status = 'running';
+            obj.StatusDetail = 'Computing COSMO-SkyMed baselines'; obj.sendState();
+            restore = onCleanup(@() obj.finishPreview(previousStatus, previousDetail)); %#ok<NASGU>
+            obj.appendLog('Computing COSMO-SkyMed baselines from the orbit state vectors...');
+            result = phase_preprocessing_beta.cskBaselines(folder, ...
+                [cfg.lon_min cfg.lon_max cfg.lat_min cfg.lat_max], @(message) obj.appendLog(message));
+            if ~result.available
+                obj.appendLog(['Baselines unavailable: ' result.message]);
+                return
+            end
+            obj.appendLog('Screening rain and snow for the best-ranked acquisitions (Open-Meteo archive)...');
+            script = fullfile(obj.RootDir,'PHASE_Preprocessing','snap2stamps','bin','phase_csk_weather.py');
+            [status, output] = obj.runPython(script, {'--selection', ...
+                fullfile(folder,'csk_master_selection.json'), '--master', char(cfg.master_date)});
+            if status ~= 0
+                obj.appendLog(['Weather screening unavailable: ' strtrim(output)]);
+            elseif ~isempty(strtrim(output))
+                obj.appendLog(strtrim(output));
+            end
+        end
+
+        function finishPreview(obj, status, detail)
+            obj.IsRunning = false; obj.Status = status; obj.StatusDetail = detail;
+            obj.sendState();
+        end
+
         function sendState(obj)
             if isempty(obj.HTML) || ~isvalid(obj.HTML), return; end
+            if ~obj.IsRunning
+                rankingFile = fullfile(phase_preprocessing_beta.dataFolder(obj.ProjectDir),'csk_master_selection.json');
+                if isfile(rankingFile), obj.CskMaster = fileread(rankingFile); else, obj.CskMaster = ''; end
+            end
             qualityState=obj.Quality;
             if obj.IsRunning
                 qualityState=struct('available',false,'message','Quality screening is available after preprocessing completes.');
@@ -1228,7 +1268,7 @@ classdef App < handle
                 'status',obj.Status,'statusDetail',obj.StatusDetail,'logs',{obj.Logs}, ...
                 'runProgress',obj.RunProgress, ...
                 'map',mapState,'slaves',{obj.SlaveFiles}, ...
-                'quality',qualityState, ...
+                'quality',qualityState,'cskMaster',obj.CskMaster, ...
                 'downloader',obj.Downloader,'update',updateState, ...
                 'transfer',obj.Transfer);
             obj.HTML.Data = state; drawnow limitrate

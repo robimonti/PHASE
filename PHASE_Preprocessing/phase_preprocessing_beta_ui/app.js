@@ -55,6 +55,8 @@ function wireStaticControls() {
   listen("open-quality-folder", "click", () => send("OpenQualityFolder", {}));
   PhaseUI.qualityMap = new PhaseQualityMap(byId("quality-map"), { onTilesRequested: requestMapTiles });
   PhaseUI.qualityControls = new PhaseQualityControls(byId("quality-panel"), PhaseUI.qualityMap);
+  CskMasterPanel.init(requestMapTiles);
+  listen("csk-baselines-button", "click", () => { collectVisibleForm(); send("CskBaselines", payload()); });
   listen("clear-log", "click", () => { PhaseUI.logs = []; renderLogs(); });
   listen("previous-section", "click", () => moveSection(-1));
   listen("next-section", "click", () => moveSection(1));
@@ -142,6 +144,7 @@ function handleMapTilesReady(data) {
   PhaseUI.aoiMap?.retryTiles(keys);
   PhaseUI.downloadMap?.retryTiles(keys);
   PhaseUI.qualityMap?.retryTiles(keys);
+  CskMasterPanel.map?.retryTiles(keys);
   if (Number(data?.failedCount || 0) > 0 && !keys.length) {
     toast("Satellite background unavailable; the PHASE vector map remains active.");
   }
@@ -228,6 +231,7 @@ function renderPage() {
   byId("aoi-map-panel").classList.toggle("hidden", group.id !== "aoi");
   if (group.id === "images") renderImagesPanel();
   if (group.id === "aoi") renderMap();
+  CskMasterPanel.render();
   const index = PhaseUI.schema.groups.findIndex(candidate => candidate.id === group.id);
   byId("previous-section").disabled = index <= 0;
   byId("next-section").disabled = index >= PhaseUI.schema.groups.length - 1;
@@ -377,6 +381,7 @@ function applyFieldDependencies() {
     }
   }
   setFieldDisabled("master_date", Boolean(PhaseUI.config.auto_master));
+  if (PhaseUI.active === "master") CskMasterPanel.render();
   const availableDates = byId("available-master-dates");
   if (availableDates) availableDates.disabled = Boolean(PhaseUI.config.auto_master);
   setFieldDisabled("process_master", resumeSlaves);

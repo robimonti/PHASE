@@ -1,5 +1,9 @@
 ### Python script to auto-select the optimal CSK Master image
-# Evaluates temporal baseline, seasonality (Aug/Sept), and precipitation (Open-Meteo API)
+# With csk_master_selection.json (written by PHASE from the orbit metadata) the
+# candidates are the five acquisitions with the highest expected coherence as
+# master (temporal, perpendicular and Doppler baselines; Hooper et al., 2007),
+# screened for rain and snow over the AOI (phase_csk_weather.py).  Without it,
+# the legacy rule applies: temporal centre, late summer, and daily rain.
 
 import os
 import sys
@@ -11,6 +15,34 @@ import re
 from datetime import datetime
 from statistics import median
 from phase_subprocess import log_console
+
+
+def load_ranking(project):
+    path = os.path.join(project, 'csk_master_selection.json')
+    if not os.path.isfile(path):
+        return path, None
+    try:
+        with open(path, 'r', encoding='utf-8') as handle:
+            return path, json.load(handle)
+    except (OSError, ValueError) as error:
+        print(f"Warning: cannot read {path} ({error}).")
+        return path, None
+
+
+def save_selection(path, ranking, selection):
+    if ranking is None:
+        return
+    ranking['selection'] = selection
+    with open(path, 'w', encoding='utf-8') as handle:
+        json.dump(ranking, handle, indent=2)
+
+
+def acquisition_clock(ranking, date, files):
+    for item in (ranking or {}).get('acquisitions') or []:
+        if item.get('date') == date and item.get('time'):
+            return item['time']
+    match = re.search(r'_\d{8}(\d{2})(\d{2})(\d{2})_', os.path.basename(files[0]))
+    return ':'.join(match.groups()) if match else '00:00:00'
 
 inputfile = sys.argv[1]
 bar_message = '\n#####################################################################\n'
@@ -68,6 +100,8 @@ with log_console(os.path.join(PROJECT, 'logs', 'CSK_master_selection.log')):
         for f in files_to_move:
             shutil.move(f, os.path.join(destination, os.path.basename(f)))
         print(f"Moved {len(files_to_move)} file(s) to master folder.")
+        ranking_path, ranking = load_ranking(PROJECT)
+        save_selection(ranking_path, ranking, {'mode': 'manual', 'master': target_date})
         sys.exit(0)
 
     print("\n- AUTO-SELECT ENABLED. Analyzing CSK stack...")
@@ -93,17 +127,48 @@ with log_console(os.path.join(PROJECT, 'logs', 'CSK_master_selection.log')):
     if not date_to_files:
         sys.exit(1)
 
+    # 3. Coherence ranking from the orbit metadata, screened for weather
+    ranking_path, ranking = load_ranking(PROJECT)
+    ranked = []
+    if ranking and ranking.get('available'):
+        ranked = [d for d in ranking.get('ranking') or [] if d in date_to_files][:5]
+    if ranked:
+        from phase_csk_weather import assess, choose
+        print(f"  -> {ranking.get('message', '')}")
+        print(f"\n- Highest expected coherence as master: {', '.join(ranked)}")
+        print("- Screening rain (24 h before acquisition) and snow over the AOI (Open-Meteo archive)...")
+        candidates = [{'date': d, 'time': acquisition_clock(ranking, d, date_to_files[d])} for d in ranked]
+        weather = assess([LONMIN, LONMAX, LATMIN, LATMAX], candidates)
+        best_date_str, reason = choose(ranked, weather)
+        if reason == 'dry':
+            print(f"\n*** CSK MASTER: {best_date_str} (rank {ranked.index(best_date_str) + 1} by coherence, dry) ***")
+        elif reason == 'least affected':
+            print(f"\n*** No dry candidate. CSK MASTER: {best_date_str} (least rain/snow among the top {len(ranked)}) ***")
+        else:
+            print(f"\n*** Weather unavailable. CSK MASTER: {best_date_str} (highest expected coherence) ***")
+        save_selection(ranking_path, ranking, {'mode': 'automatic', 'master': best_date_str,
+                                               'reason': reason, 'candidates': ranked, 'weather': weather})
+        destination = os.path.join(master_dir, best_date_str)
+        os.makedirs(destination, exist_ok=True)
+        for f in date_to_files[best_date_str]:
+            shutil.move(f, os.path.join(destination, os.path.basename(f)))
+        print(f"Successfully staged {len(date_to_files[best_date_str])} file(s) for Master processing.")
+        print(bar_message)
+        sys.exit(0)
+
+    print("  -> No orbit-based ranking available: using temporal centre, season and daily rain.")
+
     date_objects = [datetime.strptime(d, "%Y%m%d") for d in date_to_files.keys()]
     date_objects.sort()
 
-    # 3. Calculate median date
+    # 4. Legacy rule: calculate median date
     timestamps = [d.timestamp() for d in date_objects]
     median_timestamp = median(timestamps)
     median_date = datetime.fromtimestamp(median_timestamp)
     print(f"  -> Stack ranges from {date_objects[0].strftime('%Y-%m-%d')} to {date_objects[-1].strftime('%Y-%m-%d')}")
     print(f"  -> Ideal temporal center: {median_date.strftime('%Y-%m-%d')}")
 
-    # 4. Filter for Late Summer and rank
+    # 5. Filter for Late Summer and rank
     candidates = []
     for d in date_objects:
         days_from_median = abs((d - median_date).days)
@@ -123,7 +188,7 @@ with log_console(os.path.join(PROJECT, 'logs', 'CSK_master_selection.log')):
     center_lat = (LATMIN + LATMAX) / 2.0
     center_lon = (LONMIN + LONMAX) / 2.0
 
-    # 5. Ping API and select optimal date
+    # 6. Ping API and select optimal date
     best_date_str = None
     lowest_rain = 999.0
 
@@ -155,7 +220,7 @@ with log_console(os.path.join(PROJECT, 'logs', 'CSK_master_selection.log')):
     if best_date_str and best_date_str != candidates[0]['date_str'] and lowest_rain > 0:
         print(f"\n*** SUB-OPTIMAL WEATHER. Selecting driest candidate: {best_date_str} ({lowest_rain}mm rain) ***")
 
-    # 6. Move the winning files into a date subfolder in /master
+    # 7. Move the winning files into a date subfolder in /master
     print(f"\n- Moving Master acquisition {best_date_str} to /master folder...")
     files_to_move = date_to_files[best_date_str]
 

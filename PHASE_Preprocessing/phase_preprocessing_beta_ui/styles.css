@@ -994,3 +994,44 @@ button { color: inherit; }
 #quality-map { min-height:480px; }
 .quality-actions { display:flex; flex-wrap:wrap; gap:12px; margin:-4px 0 22px; }
 .quality-actions .button { min-height:42px; padding:0 20px; font-size:13px; }
+
+/* COSMO-SkyMed master selection: baselines, ranking and weather */
+.csk-master-panel { margin-top: 14px; }
+.csk-empty { padding: 26px 8px 18px; color: var(--faint); font-size: 12px; text-align: center; }
+.csk-summary { margin: 0 4px 12px; color: var(--text); font-size: 12px; font-weight: 600; }
+.csk-chart-wrap { padding: 8px 6px 4px; border: 1px solid var(--line); border-radius: 13px; background: rgba(255,255,255,.72); }
+#csk-baseline-chart { display: block; width: 100%; height: 290px; }
+.csk-grid { stroke: var(--line); stroke-width: 1; }
+.csk-axis-zero { stroke: var(--line-strong); stroke-width: 1.2; }
+.csk-tick { fill: var(--faint); font-size: 10px; font-family: var(--font-text); }
+.csk-axis-title { fill: var(--muted); font-size: 10px; font-family: var(--font-text); }
+.csk-link { stroke: rgba(53, 101, 207, .18); stroke-width: 1; }
+.csk-point { stroke: #fff; stroke-width: 1.4; }
+.csk-point.master { stroke: var(--phase-pink); stroke-width: 2.6; }
+.csk-point.selectable { cursor: pointer; }
+.csk-point.selectable:hover { stroke: var(--phase-pink); stroke-width: 2.2; }
+.csk-legend { display: flex; flex-wrap: wrap; gap: 14px; padding: 4px 8px 6px; color: var(--muted); font-size: 10px; }
+.csk-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.csk-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.csk-legend i.low { background: rgb(196, 205, 222); }
+.csk-legend i.high { background: var(--phase-blue); }
+.csk-legend i.ring { background: #fff; box-shadow: inset 0 0 0 2px var(--phase-pink); }
+.csk-master-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
+.csk-master-grid .table-shell { margin-top: 0; }
+#csk-ranking-body tr { cursor: pointer; }
+#csk-ranking-body tr.csk-master-row td { color: var(--text); font-weight: 600; }
+#csk-ranking-body tr.focused td { background: rgba(53,101,207,.05); }
+.csk-date .count-pill { margin-left: 6px; }
+.weather-badge { padding: 3px 8px; border-radius: 999px; font-size: 9px; font-weight: 650; background: rgba(69,70,70,.06); color: var(--muted); }
+.weather-badge.dry { background: rgba(45,151,78,.11); color: var(--green); }
+.weather-badge.wet { background: rgba(216,137,20,.13); color: var(--amber); }
+.weather-badge.snow { background: rgba(53,101,207,.11); color: var(--phase-blue); }
+.csk-weather-caption { margin: 0 4px 8px; color: var(--muted); font-size: 11px; }
+.phase-map.csk-weather-map { height: 300px; border-radius: 13px; }
+.map-footprint.weather-cell { fill-opacity: 1; }
+.map-footprint.weather-cell.dry { fill: rgba(45,151,78,.20); stroke: rgba(45,151,78,.85); }
+.map-footprint.weather-cell.wet { fill: rgba(216,137,20,.26); stroke: rgba(216,137,20,.9); }
+.map-footprint.weather-cell.snow { fill: rgba(255,255,255,.42); stroke: rgba(53,101,207,.85); }
+.map-footprint.weather-cell.unknown { fill: rgba(69,70,70,.12); stroke: rgba(69,70,70,.5); }
+.csk-note { margin: 12px 4px 2px; color: var(--faint); font-size: 10px; line-height: 1.55; }
+@media (max-width: 980px) { .csk-master-grid { grid-template-columns: 1fr; } }

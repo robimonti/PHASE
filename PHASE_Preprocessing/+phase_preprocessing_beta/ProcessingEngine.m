@@ -1272,6 +1272,18 @@ classdef ProcessingEngine < handle
                             end
                             mkdir(fullfile(project_path_full, 'master'));
 
+                            % Orbit-based baselines and expected-coherence ranking,
+                            % read by CSK_master_selector.py and the master panel.
+                            try
+                                phase_preprocessing_beta.cskBaselines(project_path_full, ...
+                                    [lon_min lon_max lat_min lat_max], @(message) updateOutput(app, message));
+                            catch baselineError
+                                staleRanking = fullfile(project_path_full, 'csk_master_selection.json');
+                                if isfile(staleRanking), delete(staleRanking); end
+                                updateOutput(app, ['Baselines unavailable (' baselineError.message ...
+                                    '). Automatic master selection uses the legacy rule.']);
+                            end
+
                             % 2. CREATE project_master.conf
                             projectfolder = strcat('PROJECTFOLDER=',project_path_full);
                             graphsfolder = strcat('GRAPHSFOLDER=', app.InstallRoot, par, 'PHASE_Preprocessing', par, 'snap2stamps', par, 'graphs');

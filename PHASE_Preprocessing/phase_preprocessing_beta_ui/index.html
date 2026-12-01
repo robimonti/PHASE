@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="styles.css">
   <script src="map.js"></script>
   <script src="quality.js"></script>
+  <script src="baselines.js"></script>
   <script src="app.js"></script>
 </head>
 <body>
@@ -105,6 +106,42 @@
           </div>
         </div>
         <div id="form-grid" class="form-grid"></div>
+        <div id="csk-master-panel" class="map-card embedded-panel csk-master-panel hidden">
+          <div class="map-heading">
+            <div>
+              <span class="data-kicker">COSMO-SkyMed · master selection</span>
+              <h2>Baselines and weather</h2>
+              <p id="csk-master-description"></p>
+            </div>
+            <div class="map-actions">
+              <button id="csk-baselines-button" class="button primary" type="button">Show baselines</button>
+            </div>
+          </div>
+          <div id="csk-master-empty" class="csk-empty"></div>
+          <div id="csk-master-content" class="hidden">
+            <p id="csk-selection-summary" class="csk-summary"></p>
+            <div class="csk-chart-wrap">
+              <svg id="csk-baseline-chart" role="img" aria-label="Perpendicular baseline against acquisition date, coloured by expected coherence as master"></svg>
+              <div class="csk-legend"><span><i class="low"></i>Lower expected coherence as master</span><span><i class="high"></i>Higher</span><span><i class="ring"></i>Master</span></div>
+            </div>
+            <div class="csk-master-grid">
+              <div class="table-shell compact-table">
+                <table><thead><tr><th>Rank</th><th>Date</th><th>Expected coherence</th><th>Max |ΔB⊥|</th><th>Weather</th><th>Rain 24 h</th><th>Snow cells</th></tr></thead>
+                  <tbody id="csk-ranking-body"></tbody></table>
+              </div>
+              <div class="csk-weather">
+                <div id="csk-weather-caption" class="csk-weather-caption"></div>
+                <div id="csk-weather-map" class="phase-map csk-weather-map" tabindex="0" aria-label="Weather cells over the AOI">
+                  <svg role="img" aria-label="Weather screening cells and AOI"></svg>
+                  <div class="map-tooltip hidden"></div>
+                  <div class="map-coordinate">Move over a cell to read its values</div>
+                  <div class="map-attribution">Esri World Imagery · Open-Meteo (ERA5, ERA5-Land)</div>
+                </div>
+              </div>
+            </div>
+            <p id="csk-model-note" class="csk-note"></p>
+          </div>
+        </div>
         <div id="images-panel" class="data-grid embedded-panel hidden">
           <article class="data-card">
             <span class="data-kicker">Local acquisitions</span>

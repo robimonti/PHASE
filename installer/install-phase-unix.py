@@ -55,6 +55,8 @@ REQUIRED_FILES = (
     "PHASE_Preprocessing/+phase_stamps_beta/ProcessingContext.m",
     "PHASE_Preprocessing/+phase_stamps_beta/preprocessingArea.m",
     "PHASE_Preprocessing/snap2stamps/bin/phase_csk_geometry.py",
+    "PHASE_Preprocessing/snap2stamps/bin/phase_csk_weather.py",
+    "PHASE_Preprocessing/phase_preprocessing_beta_ui/baselines.js",
     "PHASE_Preprocessing/snap2stamps/java/PhaseCskGeometry.class",
     "PHASE_Preprocessing/snap2stamps/java/PhaseCskGeometry.java",
     "PHASE_Preprocessing/snap2stamps/java/PhaseCskGeometry.build.json",
