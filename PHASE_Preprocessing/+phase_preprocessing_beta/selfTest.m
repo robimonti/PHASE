@@ -29,6 +29,7 @@ assert(phase_preprocessing_beta.estimateEpsg(17.8,-34.2,18.8,-33.7) == 32734);
 assert(phase_preprocessing_beta.estimateEpsg(-45,84.5,-40,86) == 3413);
 selfTestGptResolver(rootDir);
 selfTestReprojection(rootDir);
+phase_preprocessing_beta.cskStackSelfTest();
 [pythonExecutable, pythonInfo] = phase_preprocessing_beta.resolvePython(cfg.python);
 assert(startsWith(pythonInfo.version, '3.'));
 result = struct('ok', true, ...

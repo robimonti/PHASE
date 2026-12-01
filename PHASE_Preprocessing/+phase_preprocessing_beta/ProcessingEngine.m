@@ -1224,6 +1224,7 @@ classdef ProcessingEngine < handle
 
                         phase_preprocessing_beta.validateCskResume(project_path_full, ...
                             [lon_min lon_max lat_min lat_max],master_processing,first_step,dem_name,dem_file);
+                        phase_preprocessing_beta.validateCskStack(project_path_full, @(message) updateOutput(app, message));
 
                         %% ------------------------ MASTER PROCESSING -----------------------------
 

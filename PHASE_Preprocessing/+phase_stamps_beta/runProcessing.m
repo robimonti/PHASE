@@ -544,7 +544,7 @@ end % source all the softwares and prepare the data
         setparm('plot_s', plot_s); % dimension of PS pixels in the plot
 
         % UPDATE PARMS.MAT IN CASE OF NANs
-        heading1_tmp = heading;
+        heading_tmp = heading;
         lambda_tmp = lambda;
         load('parms.mat');
         if isnan(heading)
