@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v7.2.8 — 2026-12-01
 
 - Temporal-only pathway: propagate the full covariance of the spline
   coefficients (correlations from the constrained normal matrix, variances

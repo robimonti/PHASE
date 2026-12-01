@@ -1,4 +1,12 @@
-# PHASE v7.2.7
+# PHASE v7.2.8
+
+- **Temporal-only uncertainty fixed.** When collocation is skipped, the spline uncertainty now uses the full covariance of the spline coefficients instead of a diagonal one. With the first-epoch reference introduced in 7.2.7, the diagonal approximation overestimated the exported standard deviation several times (e.g. 3.9 mm instead of 0.9 mm with 1.5 mm noise). Displacements are unchanged.
+- Synthetic temporal benchmark (`tools/paper/benchmark_temporal_synthetic.m`): new non-stationary seasonal scenario (year-to-year amplitude modulation with decelerating settlement) and a coverage check of the formal uncertainty; new `tools/paper/plot_benchmark_temporal.m` for publication figures.
+- Update the English **PHASE Manual** uncertainty section and align application and installer versions.
+
+Update PHASE, close MATLAB and relaunch from the application shortcut. Confirm **v7.2.8**. Rerun the temporal-only Displacement Modeling to refresh the uncertainties; PSI and spatio-temporal results are unaffected.
+
+## PHASE v7.2.7
 
 - **Signal background first in the spatio-temporal models.** STC and DET (1D and 2D) now always estimate the polynomial background first and keep it as deformation. With **Estimate residual planes**, the orbital ramp and the epoch-wise atmospheric offsets or planes are estimated afterwards, only on what the polynomial cannot describe, and removed. A common temporal trend is therefore attributed to deformation instead of being absorbed by the atmospheric terms, and the temporal-trend corrections are available in both modes. DET follows the same order as STC; in STC the estimation error of both background parts enters the uncertainty.
 - **Uncertainty referenced to the first epoch.** Exported uncertainties are now referenced to the first output epoch, like the displacements: they are zero there and grow with the temporal and spatial distance from the data. The temporal-only pathway now also references the modeled displacement to the first epoch (it was referenced to the master).
