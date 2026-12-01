@@ -4,12 +4,17 @@ function results = benchmark_temporal_synthetic(outDir, varargin)
 %   results = benchmark_temporal_synthetic(outDir)
 %   results = benchmark_temporal_synthetic(outDir, 'nRealizations', 50, ...)
 %
-% Two scenarios with known displacement are sampled on a Sentinel-1
+% Three scenarios with known displacement are sampled on a Sentinel-1
 % acquisition calendar and corrupted by Gaussian noise:
 %   'settlement' - stable target with a sudden settlement midway through the
 %                  period, followed by stabilization (e.g. a bridge joint);
-%   'seasonal'   - cyclic thermal behavior with annual and semi-annual
-%                  components, i.e. not a pure sinusoid (e.g. a dam crest).
+%   'seasonal'   - stationary cyclic thermal behavior with annual and
+%                  semi-annual components, i.e. periodic but not a pure
+%                  sinusoid (e.g. a dam crest);
+%   'seasonalVariable' - the same cycle with a year-to-year amplitude
+%                  modulation (warmer and colder years) superimposed on a
+%                  decelerating settlement (e.g. a dam crest under
+%                  consolidation), i.e. neither stationary nor linear.
 % Each realization is modeled with:
 %   - a constant-velocity linear model,
 %   - a linear model with an annual harmonic (EGMS-like velocity and
@@ -17,7 +22,9 @@ function results = benchmark_temporal_synthetic(outDir, varargin)
 %   - the PHASE temporal pathway (ModellingInTime, automatic settings).
 % Errors are computed against the synthetic truth, with all series referenced
 % to the first epoch as in the PHASE exports. The RMS error over the epochs is
-% computed per realization, then summarized over the realizations.
+% computed per realization, then summarized over the realizations. The formal
+% PHASE uncertainty is checked by the percentage of epochs whose error lies
+% within +-2 sigma (about 95% if the uncertainty is realistic).
 %
 % Name-value options (defaults in brackets):
 %   'nRealizations' [50]     noise realizations per scenario
@@ -28,6 +35,7 @@ function results = benchmark_temporal_synthetic(outDir, varargin)
 %   'revisit'       [12]     revisit time [days]
 %   'masterIndex'   []       master epoch (default: middle acquisition)
 %   'splineMethod'  ['MDL']  automatic spline selection criterion
+%   'scenarios'     [{'settlement','seasonal','seasonalVariable'}]
 %
 % Outputs (in outDir): benchmark_temporal_rms.csv, benchmark_temporal_summary.csv,
 % benchmark_temporal_<scenario>.png/.fig (one realization), and results.mat.
@@ -44,6 +52,7 @@ addParameter(p, 'endDate', datetime(2023,1,1), @(x) isdatetime(x));
 addParameter(p, 'revisit', 12, @(x) isscalar(x) && x > 0);
 addParameter(p, 'masterIndex', [], @(x) isempty(x) || isscalar(x));
 addParameter(p, 'splineMethod', 'MDL', @ischar);
+addParameter(p, 'scenarios', {'settlement', 'seasonal', 'seasonalVariable'}, @iscellstr);
 parse(p, outDir, varargin{:});
 o = p.Results;
 outDir = char(o.outDir);
@@ -60,10 +69,13 @@ nt = numel(t);
 master = o.masterIndex;
 if isempty(master), master = round(nt/2); end
 
-scenarios = {'settlement', 'seasonal'};
+scenarios = o.scenarios;
+yr = 365.25;
 truthFcn = struct( ...
     'settlement', @(tt) -12 ./ (1 + exp(-(tt - tt(end)/2) / 15)), ...
-    'seasonal',   @(tt) 4*sin(2*pi*tt/365.25) + 1.5*sin(4*pi*tt/365.25 + 0.8));
+    'seasonal',   @(tt) 4*sin(2*pi*tt/yr) + 1.5*sin(4*pi*tt/yr + 0.8), ...
+    'seasonalVariable', @(tt) 4*(1 + 0.35*sin(2*pi*tt/(2.7*yr) + 1)).*sin(2*pi*tt/yr) ...
+        + 1.5*sin(4*pi*tt/yr + 0.8) - 4*(1 - exp(-tt/400)));
 
 rng(o.seed);
 work = fullfile(outDir, 'work'); if ~isfolder(work), mkdir(work); end
@@ -111,7 +123,12 @@ for sc = 1:numel(scenarios)
         e_lin = (m_lin - m_lin(k)) - truth1;
         e_ann = (m_ann - m_ann(k)) - truth1;
         e_pha = (m_phase - m_phase(k)) - truth1;
-        rows(end+1, :) = {name, r, rmsOmit(e_lin), rmsOmit(e_ann), rmsOmit(e_pha)}; %#ok<AGROW>
+        % Calibration of the formal uncertainty (referenced to the same epoch)
+        s_pha = interp1(tp, obs_p5{r, 6}(2, :)', t, 'linear', NaN);
+        use = ~isnan(e_pha) & ~isnan(s_pha) & s_pha > 0;
+        cov2 = 100 * mean(abs(e_pha(use)) <= 2 * s_pha(use));
+        rows(end+1, :) = {name, r, rmsOmit(e_lin), rmsOmit(e_ann), rmsOmit(e_pha), ...
+            rmsOmit(s_pha(use)), cov2}; %#ok<AGROW>
 
         if r == 1
             example.(name) = struct('t', t, 'dates', dates, 'obs', y - y(k), 'truth', truth1, ...
@@ -121,9 +138,11 @@ for sc = 1:numel(scenarios)
     end
 end
 
-T = cell2table(rows, 'VariableNames', {'scenario', 'realization', 'rms_linear_mm', 'rms_linear_annual_mm', 'rms_phase_mm'});
+T = cell2table(rows, 'VariableNames', {'scenario', 'realization', 'rms_linear_mm', 'rms_linear_annual_mm', ...
+    'rms_phase_mm', 'rms_sigma_phase_mm', 'coverage_2sigma_pct'});
 writetable(T, fullfile(outDir, 'benchmark_temporal_rms.csv'));
-S = groupsummary(T, 'scenario', {'mean', 'std'}, {'rms_linear_mm', 'rms_linear_annual_mm', 'rms_phase_mm'});
+S = groupsummary(T, 'scenario', {'mean', 'std'}, {'rms_linear_mm', 'rms_linear_annual_mm', 'rms_phase_mm', ...
+    'rms_sigma_phase_mm', 'coverage_2sigma_pct'});
 writetable(S, fullfile(outDir, 'benchmark_temporal_summary.csv'));
 disp(S);
 

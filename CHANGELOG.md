@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Temporal-only pathway: propagate the full covariance of the spline
+  coefficients (correlations from the constrained normal matrix, variances
+  from geoSplinter) instead of a diagonal one. With the uncertainty referenced
+  to the first epoch, the diagonal approximation overestimated it several
+  times when collocation was skipped.
+- Synthetic temporal benchmark: add the `seasonalVariable` scenario
+  (year-to-year amplitude modulation and decelerating settlement) and a
+  coverage check of the formal uncertainty; add
+  `tools/paper/plot_benchmark_temporal.m` for the paper figures.
+
 ## v7.2.7 — 2026-12-01
 
 - Spatio-temporal models (STC, DET; 1D, 2D): the polynomial signal background

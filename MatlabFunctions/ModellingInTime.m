@@ -297,6 +297,7 @@ obs_p5 = cell(size(displIN_AOI, 1), 7);
 max_iterations = 10;
 
 for i = 1:size(dataIN_AOI, 1)
+    Cxx_spline_chosen = [];   % full spline covariance of this PS (set in the spline stage)
 
     drawnow limitrate
     stop_check();
@@ -809,6 +810,7 @@ for i = 1:size(dataIN_AOI, 1)
         lambda_it = NaN(num_spl_candidates, 1);
         diag_Cxx = cell(num_spl_candidates, 1);
         diag_Cxx_full = cell(num_spl_candidates, 1);
+        Cxx_spl_full = cell(num_spl_candidates, 1);
         knots_tmp = cell(num_spl_candidates, 1);
 
         % determine splines number to test
@@ -1001,6 +1003,20 @@ for i = 1:size(dataIN_AOI, 1)
             end
             diag_Cxx{kk} = sqrt(diag_cov_vals);
             diag_Cxx_full{kk} = sqrt(diag_cov_vals);
+            % full covariance of the coefficients: correlation structure of the
+            % (constrained) normal matrix, scaled to the geoSplinter variances.
+            % Neighboring B-spline coefficients are strongly correlated; a
+            % diagonal covariance overestimates the variance of differences
+            % such as d(t) - d(t1).
+            if ~isempty(master_idx)
+                N_used = N_modified;
+            else
+                N_used = normal_matrix;
+            end
+            N_inv = pinv((N_used + N_used') / 2);
+            d_inv = sqrt(max(diag(N_inv), eps));
+            sd_spl = sqrt(max(diag_cov_vals, 0));
+            Cxx_spl_full{kk} = (N_inv ./ (d_inv * d_inv')) .* (sd_spl * sd_spl');
             knots_tmp{kk} = knots;
 
             switch num_spl_method
@@ -1131,6 +1147,7 @@ for i = 1:size(dataIN_AOI, 1)
         lambda_spl = lambda_it(var_idx);
         std_splParms = diag_Cxx{var_idx};
         std_splParms_full = diag_Cxx_full{var_idx};
+        Cxx_spline_chosen = Cxx_spl_full{var_idx};
         knots_csn = knots_tmp{var_idx};
         
         % populate output matrices
@@ -2394,8 +2411,12 @@ for i = 1:size(dataIN_AOI, 1)
         end
     end
 
-    % covariance matrix of spline coefficients assuming uncorrelated coeffs
-    Cxx_spline = diag(std_splParms_full.^2);
+    % covariance matrix of spline coefficients (with correlations)
+    if isequal(size(Cxx_spline_chosen), [n_params n_params])
+        Cxx_spline = Cxx_spline_chosen;
+    else
+        Cxx_spline = diag(std_splParms_full.^2);
+    end
 
     % - final uncertainty (conditional sequential logic): that of the last
     %   stage executed, i.e. collocation, or spline if collocation was skipped
