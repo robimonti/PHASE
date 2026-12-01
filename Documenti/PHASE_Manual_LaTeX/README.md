@@ -1,6 +1,6 @@
 # PHASE 7 manual source
 
-This is the editable LaTeX source of the PHASE 7.2.6 user manual. The original
+This is the editable LaTeX source of the PHASE 7.2.7 user manual. The original
 Overleaf layout, typography, colors, title-page artwork and scientific diagrams
 have been retained. `main.tex` is the root document; upload this entire folder
 as a ZIP to Overleaf and select `main.tex` as the main file. Compile with pdfLaTeX
@@ -24,6 +24,10 @@ The 7.2.6 update documents the COSMO-SkyMed stack geometry check and the
 master selection based on orbit baselines, expected coherence (Hooper et al.,
 2007) and AOI weather screening, with the Baselines and weather panel. The
 panel is described in the text; no screenshot is included yet.
+
+The 7.2.7 update documents the background order of the automatic
+spatio-temporal models (polynomial first, residual planes on what it cannot
+describe) and the first-epoch reference of the exported uncertainties.
 
 Local build: run `latexmk -pdf -interaction=nonstopmode
 -outdir=/tmp/phase-manual-build main.tex` from this folder with pdfLaTeX/BibTeX.

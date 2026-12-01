@@ -797,6 +797,11 @@ classdef ProcessingEngine < dynamicprops
                             displAOI_stdTS(i, :) = obs_p5{i, 6}(2, :);
                         end
 
+                        % Modelled series are referenced to the first epoch;
+                        % keep their first-epoch value in the master reference
+                        % to align the raw observations (displAOI_RAW).
+                        displAOI_offsetTS = cell2mat(obs_p5(:, 7));
+
                         % Update progress (70%)
                         app.notifyBetaProgress(70, 'Generating report variables...');
                         drawnow;
@@ -818,6 +823,11 @@ classdef ProcessingEngine < dynamicprops
                         for i = 1:size(obs_p5, 1)
                             displAOI_stdTS(i, :) = obs_p5{i, 6}(2, :);
                         end
+
+                        % Modelled series are referenced to the first epoch;
+                        % keep their first-epoch value in the master reference
+                        % to align the raw observations (displAOI_RAW).
+                        displAOI_offsetTS = cell2mat(obs_p5(:, 7));
 
                         % perform spatial interpolation all over the AOI for each epoch
                         [displAOI_TS_NNI, displAOI_stdNNI, lonlatIN_AOI_NNI] = NaturalNeighborInterpolation(...
@@ -1041,7 +1051,32 @@ classdef ProcessingEngine < dynamicprops
 
                 end
 
-
+                % Store the inputs of the automatic spatio-temporal engine, so the
+                % run can be reproduced or cross-validated
+                % (tools/paper/crossvalidate_spatiotemporal.m). Never blocks the run.
+                try
+                    modelInputNames = {'procType','projDim','displIN_AOI','PSidIN_AOI','t_dateIN','t_relIN', ...
+                        'centerline_data','x_grid','y_grid','xyIN_AOI','xyAOI','minMonths','detectedOS','utmZone', ...
+                        'varNoise_DET1D','varNoise_manual_DET1D','num_spl_method_DET1D','spline_method_DET1D', ...
+                        'num_spl_row_manual_DET1D','num_spl_col_manual_DET1D','lambda_method_DET1D','lambda_manual_DET1D', ...
+                        'varNoise_DET2D','varNoise_manual_DET2D','num_spl_method_DET2D','spline_method_DET2D', ...
+                        'num_spl_row_manual_DET2D','num_spl_col_manual_DET2D','num_spl_t_manual_DET2D', ...
+                        'lambda_method_DET2D','lambda_manual_DET2D','dtCov_STC1D','dsCov_STC1D','dtCov_STC2D','dsCov_STC2D', ...
+                        'tCovModel_STC2D','sCovModel_STC2D','step_t_ST','detrendMethodST','useInclinedMeansST', ...
+                        'polyDegreeST','markerSize','scientificOptions'};
+                    modelInputs = struct();
+                    for modelInputIndex = 1:numel(modelInputNames)
+                        modelInputName = modelInputNames{modelInputIndex};
+                        if exist(modelInputName, 'var')
+                            modelInputs.(modelInputName) = eval(modelInputName);
+                        end
+                    end
+                    modelInputsDir = fullfile(fileparts(figsDir), 'files');
+                    if ~isfolder(modelInputsDir), mkdir(modelInputsDir); end
+                    save(fullfile(modelInputsDir, 'modelInputs.mat'), 'modelInputs', '-v7.3');
+                catch modelInputsError
+                    warning('PHASE:modelInputs', 'Model inputs were not saved: %s', modelInputsError.message);
+                end
 
                 end
 
@@ -1057,7 +1092,7 @@ classdef ProcessingEngine < dynamicprops
                                 lonlatIN_AOI_FIN = lonlatIN_AOI;
                                 displAOI_FIN = displAOI_TS;
                                 stdAOI_FIN = displAOI_stdTS;
-                                displAOI_RAW = displIN_AOI - displAOI_TS(:,1);
+                                displAOI_RAW = displIN_AOI - displAOI_offsetTS;
                                 t_relFIN = t_relTS; t_dateFIN = t_dateTS;
                                 PSidIN_FIN = PSidIN_AOI;
                             case '2D'
@@ -1065,7 +1100,7 @@ classdef ProcessingEngine < dynamicprops
                                 lonlatIN_AOI_FIN = lonlatIN_AOI;
                                 displAOI_FIN = displAOI_TS;
                                 stdAOI_FIN = displAOI_stdTS;
-                                displAOI_RAW = displIN_AOI - displAOI_TS(:,1);
+                                displAOI_RAW = displIN_AOI - displAOI_offsetTS;
                                 t_relFIN = t_relTS; t_dateFIN = t_dateTS;
                                 PSidIN_FIN = PSidIN_AOI;
                         end
@@ -1076,7 +1111,7 @@ classdef ProcessingEngine < dynamicprops
                                 lonlatIN_AOI_FIN = lonlatIN_AOI_NNI;
                                 displAOI_FIN = displAOI_TS_NNI;
                                 stdAOI_FIN = displAOI_stdNNI;
-                                displAOI_RAW = displIN_AOI - displAOI_TS(:,1);
+                                displAOI_RAW = displIN_AOI - displAOI_offsetTS;
                                 t_relFIN = t_relTS; t_dateFIN = t_dateTS;
                                 PSidIN_FIN = (1:size(displAOI_FIN,1))';
                             case '2D'
@@ -1084,7 +1119,7 @@ classdef ProcessingEngine < dynamicprops
                                 lonlatIN_AOI_FIN = lonlatIN_AOI_NNI;
                                 displAOI_FIN = displAOI_TS_NNI;
                                 stdAOI_FIN = displAOI_stdNNI;
-                                displAOI_RAW = displIN_AOI - displAOI_TS(:,1);
+                                displAOI_RAW = displIN_AOI - displAOI_offsetTS;
                                 t_relFIN = t_relTS; t_dateFIN = t_dateTS;
                                 PSidIN_FIN = (1:size(displAOI_FIN,1))';
                         end

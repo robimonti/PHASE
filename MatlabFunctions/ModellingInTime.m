@@ -74,6 +74,9 @@ function [obs_p1, obs_p2, obs_p3, obs_p4, obs_p5] = ModellingInTime(...
 %            - Column 4: Periodic signal and std [signal; std] (2 x n_time, double, mm).
 %            - Column 5: Collocation signal and std [signal; std] (2 x n_time, double, mm).
 %            - Column 6: Final signal and std [signal; std] (2 x n_time, double, mm).
+%            - Column 7: Modelled displacement at the first output epoch in the
+%                        master reference (scalar, mm). Columns 3-6 are
+%                        referenced to the first output epoch (zero there).
 
 
 % input parser setup
@@ -288,7 +291,7 @@ obs_p1 = cell(size(displIN_AOI, 1), 7);
 obs_p2 = cell(size(displIN_AOI, 1), 7);
 obs_p3 = cell(size(displIN_AOI, 1), 7);
 obs_p4 = cell(size(displIN_AOI, 1), 3);
-obs_p5 = cell(size(displIN_AOI, 1), 6);
+obs_p5 = cell(size(displIN_AOI, 1), 7);
 
 % maximum number of iterations
 max_iterations = 10;
@@ -2393,30 +2396,50 @@ for i = 1:size(dataIN_AOI, 1)
 
     % covariance matrix of spline coefficients assuming uncorrelated coeffs
     Cxx_spline = diag(std_splParms_full.^2);
-    spline_var = zeros(1, length(t_spline));
-    % propagate variance
-    for j = 1:length(t_spline)
-        spline_var(1,j) = A_spline(j,:) * Cxx_spline * A_spline(j,:)';
-    end
-    spline_std = sqrt(spline_var);
 
-    % sum the two components
-    tot_coll_std = sqrt(spline_std.^2 + coll_std.^2);
+    % - final uncertainty (conditional sequential logic): that of the last
+    %   stage executed, i.e. collocation, or spline if collocation was skipped
+    collocation_skipped = sum(coll_std) == 0 || all(isnan(coll_std));
 
-    % - final variance and std (Conditional Sequential Logic)
-        % check for positiveness
-        trend_std = max(trend_std, 0);
-        periodic_std = max(periodic_std, 0);
-        tot_coll_std = max(tot_coll_std, 0);
-    if sum(coll_std) == 0 || all(isnan(coll_std))
-        % collocation was skipped
-        final_std = spline_std;
-        out_coll_std = spline_std; 
+
+    % REFERENCE TO THE FIRST OUTPUT EPOCH
+    % The estimates are anchored to the master epoch; outputs are referenced
+    % to the first epoch t1: d1(t) = d(t) - d(t1), with
+    %   var1(t) = var(t) + var(t1) - 2 cov(t, t1),
+    % which is zero at t1. The uncertainty remains that of the last stage
+    % (collocation, or spline if collocation was skipped).
+    master_offset = final_signal(1);
+    trend_signal    = trend_signal    - trend_signal(1);
+    periodic_signal = periodic_signal - periodic_signal(1);
+    coll_signal     = coll_signal     - coll_signal(1);
+    final_signal    = final_signal    - final_signal(1);
+
+    % - trend and periodic components: differenced design rows
+    if exist('A_trend', 'var') && any(strcmp(model_type, {'linear', 'quadratic'}))
+        D_trend = A_trend - A_trend(1, :);
+        trend_std = sqrt(max(sum((D_trend * Cxx_trend) .* D_trend, 2), 0))';
     else
-        % collocation was performed
-        final_std = coll_std;
-        out_coll_std = coll_std;
+        trend_std = zeros(1, length(t_trend));
     end
+    if ~isempty(fundamental_freq) && ~isempty(coeffs_periodic)
+        D_periodic = A_periodic - A_periodic(1, :);
+        periodic_std = sqrt(max(sum((D_periodic * Cxx_periodic) .* D_periodic, 2), 0))';
+    end
+
+    % - last stage
+    if collocation_skipped
+        D_spline = A_spline - A_spline(1, :);
+        final_std = sqrt(max(sum((D_spline * Cxx_spline) .* D_spline, 2), 0))';
+    else
+        Cee_inv_c1 = (C_obs_obs + Cvv) \ C_est_obs(1, :)';
+        t_ref = final_t_rel(:);
+        cov_t1 = obs_p4{i, 1}(obs_p4{i, 2}, abs(t_ref - t_ref(1))) - C_est_obs * Cee_inv_c1;
+        var_raw = obs_p4{i, 1}(obs_p4{i, 2}, 0) ...
+            - sum((C_est_obs / (C_obs_obs + Cvv)) .* C_est_obs, 2);
+        final_std = sqrt(max(var_raw + var_raw(1) - 2 * cov_t1, 0))';
+    end
+    final_std(1) = 0;
+    out_coll_std = final_std;
 
 
     % populate output matrices
@@ -2426,6 +2449,7 @@ for i = 1:size(dataIN_AOI, 1)
     obs_p5{i, 4} = [periodic_signal; periodic_std];
     obs_p5{i, 5} = [coll_signal; out_coll_std];
     obs_p5{i, 6} = [final_signal; final_std];
+    obs_p5{i, 7} = master_offset;   % modelled value at t1 in the master reference
 
 
     % clean up all temporary files for this PS point

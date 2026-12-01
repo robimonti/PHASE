@@ -185,9 +185,12 @@ Extrapolation outside observation coverage still requires care.
 
 Automatic correction reuses the existing polynomial basis and uncertainty
 calculation. It optionally refits the selected native model once, retaining
-its time or time-squared terms. Local checks can activate time-space interactions up to native total degree three, admitting only independent added columns and retaining the original spatial degree. Corrections are restored by native prediction code. With automatic STC
-`residualAtm`, per-epoch atmospheric means and an additional common temporal
-trend are not separately identifiable. Auto therefore diagnoses without refitting in that mode; explicit linear/quadratic correction is rejected. Use `cleanObs` when the temporal trend is to be retained as deformation.
+its time or time-squared terms. Local checks can activate time-space interactions up to native total degree three, admitting only independent added columns and retaining the original spatial degree. Corrections are restored by native prediction code. Since 7.2.7 the
+automatic engines always estimate the polynomial (signal) background first. With
+`residualAtm`, the orbital ramp and per-epoch atmospheric terms are then fitted
+on the basis restricted to what the polynomial cannot describe
+(`estimateBackgroundSigNui`), so a common temporal trend is retained as
+deformation and temporal-trend corrections are allowed in both modes.
 
 **Correlation lengths (STC):** optional suggested spatial/temporal lengths,
 refinement percentage (default ±25%) and independent maximum lengths.

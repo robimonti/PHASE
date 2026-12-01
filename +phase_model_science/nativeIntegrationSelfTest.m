@@ -1,5 +1,6 @@
-function result=nativeIntegrationSelfTest(trendMode)
+function result=nativeIntegrationSelfTest(trendMode,detrendMethod)
 if nargin<1,trendMode='quadratic';end
+if nargin<2,detrendMethod='cleanObs';end
 %NATIVEINTEGRATIONSELFTEST Exercise optional controls in the four automatic engines.
 root=phase_model_beta.projectRoot(); old=pwd; cd(root);
 pathCleanup=onCleanup(@() cd(old)); %#ok<NASGU>
@@ -31,16 +32,16 @@ for dimension={'1D','2D'}
         switch [family{1} dimension{1}]
             case 'DET1D'
                 args={raw,ids,dates,times,center,folder,6,input,output,jobs,synthesis, ...
-                    os,'auto',NaN,'auto','MDL',NaN,NaN,'auto',NaN,'32 T',xy,30,'cleanObs',true,1,10,[]};
+                    os,'auto',NaN,'auto','MDL',NaN,NaN,'auto',NaN,'32 T',xy,30,detrendMethod,true,1,10,[]};
             case 'DET2D'
                 args={raw,ids,dates,times,xg,yg,folder,6,input,output,jobs,os, ...
-                    'auto',NaN,'auto','MDL',NaN,NaN,NaN,'auto',NaN,'32 T',xy,aoi,30,'cleanObs',true,1,10,[]};
+                    'auto',NaN,'auto','MDL',NaN,NaN,NaN,'auto',NaN,'32 T',xy,aoi,30,detrendMethod,true,1,10,[]};
             case 'STC1D'
                 args={raw,ids,dates,times,center,folder,6,input,output,jobs,os, ...
-                    NaN,NaN,'32 T',xy,30,'cleanObs',true,1,'gaussian','gaussian',10,[]};
+                    NaN,NaN,'32 T',xy,30,detrendMethod,true,1,'gaussian','gaussian',10,[]};
             case 'STC2D'
                 args={raw,ids,dates,times,xg,yg,true,folder,6,input,output,jobs,os, ...
-                    NaN,NaN,'32 T',xy,aoi,30,'cleanObs',1,'gaussian','gaussian',10,[]};
+                    NaN,NaN,'32 T',xy,aoi,30,detrendMethod,1,'gaussian','gaussian',10,[]};
         end
         args{end}=xy(1,:);
         figFolder=fullfile(folder,'figures');if ~isfolder(figFolder),mkdir(figFolder);end
@@ -50,7 +51,9 @@ for dimension={'1D','2D'}
         assert(numel(outDates)==numel(dates) && size(ps,1)==4);
         assert(all(isfinite(model(:)))&&all(isfinite(stds(:)))&&all(isfinite(query(:))));
         assert(isfolder(fullfile(folder,'files','residualDiagnostics')));
-        fprintf('Automatic %s %s with %s residual controls passed.\n',family{1},dimension{1},trendMode);
+        assert(all(abs(stds(:,1))<1e-9),'Uncertainty must be zero at the first output epoch.');
+        assert(all(abs(model(:,1))<1e-9),'Displacement must be zero at the first output epoch.');
+        fprintf('Automatic %s %s (%s) with %s residual controls passed.\n',family{1},dimension{1},detrendMethod,trendMode);
     end
 end
 result=struct('ok',true,'message','All four automatic entries completed with residual temporal controls.');

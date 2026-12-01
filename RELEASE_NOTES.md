@@ -1,4 +1,14 @@
-# PHASE v7.2.6
+# PHASE v7.2.7
+
+- **Signal background first in the spatio-temporal models.** STC and DET (1D and 2D) now always estimate the polynomial background first and keep it as deformation. With **Estimate residual planes**, the orbital ramp and the epoch-wise atmospheric offsets or planes are estimated afterwards, only on what the polynomial cannot describe, and removed. A common temporal trend is therefore attributed to deformation instead of being absorbed by the atmospheric terms, and the temporal-trend corrections are available in both modes. DET follows the same order as STC; in STC the estimation error of both background parts enters the uncertainty.
+- **Uncertainty referenced to the first epoch.** Exported uncertainties are now referenced to the first output epoch, like the displacements: they are zero there and grow with the temporal and spatial distance from the data. The temporal-only pathway now also references the modeled displacement to the first epoch (it was referenced to the master).
+- STC keeps the background of the last iteration even when the two LSC iterations have not converged.
+- Automatic spatio-temporal runs save their inputs (`files/modelInputs.mat`) and the estimated noise variance, so a run can be reproduced or cross-validated with the new scripts in `tools/paper/` (synthetic temporal benchmark and spatial cross-validation).
+- Update the English **PHASE Manual** modelling-controls section and align application and installer versions.
+
+Update PHASE, close MATLAB and relaunch from the application shortcut. Confirm **v7.2.7**. Rerun Displacement Modeling to obtain the new background order and the first-epoch uncertainties; PSI results are unaffected.
+
+## PHASE v7.2.6
 
 - **COSMO-SkyMed master selection based on expected coherence.** PHASE now computes the perpendicular baseline of every CSK acquisition from the orbit state vectors and the Doppler centroid, and ranks each one by the mean coherence it would give as master (temporal, perpendicular and Doppler decorrelation; Hooper et al., 2007). The critical baseline is derived from the sensor's wavelength, range bandwidth and the AOI geometry.
 - **Weather screening over the AOI.** Automatic master selection takes the five best-ranked acquisitions and picks the first without rain in the 24 h before acquisition and without snow cover, using the Open-Meteo archive (ERA5 precipitation, ERA5-Land snow depth) on every cell that touches the AOI. The previous rule (temporal centre, late summer, daily rain at the AOI centre) remains as fallback when orbit metadata are unavailable.

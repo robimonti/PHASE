@@ -448,228 +448,20 @@ Q_ll = spdiags(variances, 0, length(y0_lsa), length(y0_lsa));
 alpha_sig = 0.05;
 n_epochs = length(t_relIN);
 
-switch detrend_method
-
-    case 'residualAtm'
-    % 3.2.1) Residual errors in the data (Orbits + Atmosphere)
-
-    % Global orbital trend (static plane a*x + b*y)
-    A_trend = [x_centered, y_centered];
-    n_trend_cols = size(A_trend, 2);
-    
-    if ~use_inclined_means
-        % 3.2.2a Small area: constant atmosphere per epoch
-        
-        n_PS = size(residuals_grid_full, 1);
-        
-        % Identity matrix for epochs, replicated for each PS
-        A_atmos_full = repmat(eye(n_epochs), n_PS, 1);
-        
-        % Extract valid observations
-        A_atmos = A_atmos_full(~mask_obs_col, :);
-        
-    else
-        % 3.2.2b) Large area: ramped atmosphere per epoch
-        
-        % 3 parameters per epoch: [Bias, SlopeX, SlopeY]
-        % Total atmos params = 3 * n_epochs
-        
-        % For each observation (i, t) -> columns corresponding to epoch t.
-        % The row is: [ ... 0 0 1 x_i y_i 0 0 ... ] at the columns for epoch t.
-        
-        % Map each valid observation to its epoch index (1 to n_epochs)
-        [~, obs_epoch_idx] = ismember(grid_t_flt_col, t_relIN);
-        
-        % Base indices for the 3 parameters of each epoch
-        % Cols for epoch k are: (k-1)*3 + [1, 2, 3]
-        col_bias  = (obs_epoch_idx - 1) * 3 + 1;
-        col_slopeX = (obs_epoch_idx - 1) * 3 + 2;
-        col_slopeY = (obs_epoch_idx - 1) * 3 + 3;
-        
-        n_total_obs = length(grid_t_flt_col);
-        n_atmos_params = 3 * n_epochs;
-        
-        % Create Sparse Matrix (Memory efficient for large N)
-        % Rows: 1 to N, Cols: computed above, Values: 1, x, y
-        I = repmat((1:n_total_obs)', 3, 1);
-        J = [col_bias; col_slopeX; col_slopeY];
-        V = [ones(n_total_obs, 1); x_centered; y_centered];
-        
-        A_atmos = sparse(I, J, V, n_total_obs, n_atmos_params);
-        
-        % Convert to full if N is small enough to speed up solvers, 
-        if n_total_obs < 10000
-            A_atmos = full(A_atmos);
-        end
-    end
-    
-    % Combine Global Trend + Atmosphere
-    A_full = [A_trend, A_atmos];
-
-    % 3.3) LS with backward elimination
-    % Track which parameters are currently kept in the model (initially, everything is kept)
-    mask_params = true(size(A_full, 2), 1);
-    
-    % Loop until no more parameters can be removed
-    elimination_done = false;
-    elim_iter = 0;
-    
-    fprintf('    > Starting Backward Elimination...\n');
-    
-    while ~elimination_done
-        elim_iter = elim_iter + 1;
-        
-        % 3.3.1) Select columns for currently active parameters
-        A_curr = A_full(:, mask_params);
-        
-        % 3.3.2) Solve LS: (A' * Q^-1 * A) * x = A' * Q^-1 * y
-        W_A = Q_ll \ A_curr; 
-        N   = A_curr' * W_A;
-        rhs = W_A' * y0_lsa;
-
-        % Convert N and rhs to full matrices to avoid sparse SVD crashes.
-        % Since N is only n_params x n_params, this requires almost no RAM.
-        N = full(N);
-        rhs = full(rhs);
-        
-        % Estimate x (with stability check)
-        if cond(N) > 1e12
-             N_inv = pinv(N);
-             x_curr = N_inv * rhs;
-        else
-             N_inv = inv(N);
-             x_curr = N \ rhs;
-        end
-        
-        % 3.3.3) Compute statistics
-        % Residuals
-        v = y0_lsa - A_curr * x_curr;
-        
-        % Weighted Sum of Squared Residuals (WSSR) (v' * inv(Q) * v)
-        W_v = Q_ll \ v;
-        WSSR = v' * W_v;
-        
-        % Degrees of Freedom
-        n_params_curr = sum(mask_params);
-        dof = length(y0_lsa) - n_params_curr;
-        
-        % A Posteriori Variance Factor
-        sigma0_sq = WSSR / dof;
-        
-        % Covariance of Parameters (Cxx)
-        C_xx = sigma0_sq * N_inv;
-        
-        % T-Statistics
-        x_std = sqrt(diag(C_xx));
-        t_stats = x_curr ./ x_std;
-        
-        % Critical Value (two-tailed)
-        try
-            t_crit = tinv(1 - alpha_sig/2, dof);
-        catch
-            t_crit = 1.96; 
-        end
-        
-        % 3.3.4) Identify the smallest one
-        [min_t, min_idx_local] = min(abs(t_stats));
-        
-        % Map local index back to global index to identify what it is
-        active_global_indices = find(mask_params);
-        worst_param_global_idx = active_global_indices(min_idx_local);
-        
-        % 3.3.5) Decision Logic
-        if min_t < t_crit
-            % Determine what is removed for the log
-            if worst_param_global_idx <= n_trend_cols
-                param_type = 'TREND';
-                param_desc = sprintf('Coeff %d', worst_param_global_idx);
-            else
-                param_type = 'MEAN';
-                % Map to epoch index
-                epoch_idx = worst_param_global_idx - n_trend_cols;
-                param_desc = sprintf('Epoch %d', epoch_idx);
-            end
-            
-            fprintf('      [Elim %d] Removing %s (%s). t=%.3f < %.3f\n', ...
-                elim_iter, param_type, param_desc, min_t, t_crit);
-            
-            % Remove the parameter
-            mask_params(worst_param_global_idx) = false;
-            
-            % Safety check: if everything removed, stop
-            if ~any(mask_params)
-                elimination_done = true;
-            end
-        else
-            % All remaining parameters are significant
-            elimination_done = true;
-        end
-    end
-        
-    
-    % 3.4) Reconstruct full vectors for the rest of the processing
-    x_est_all = zeros(size(A_full, 2), 1);
-    x_est_all(mask_params) = x_curr;
-
-    switch detrend_method
-        case 'residualAtm'
-        % 3.4.1) Extract Global Orbit Trend
-        x_trend = x_est_all(1:n_trend_cols);
-        
-        % Reconstruct Global Trend Grid
-        A_red_trend = [x_full_centered, y_full_centered];
-        trend_full_col = A_red_trend * x_trend;
-        trend_grid_full = reshape(trend_full_col, length(t_relIN), [])';
-    
-        % 3.4.2) Extract Atmosphere
-        x_atmos_all = x_est_all(n_trend_cols+1:end);
-        
-        % Reconstruct Atmosphere Grid
-        if ~use_inclined_means
-            % Case: Constant means
-            % x_atmos_all is [n_epochs x 1]
-            spatialMeans_grid = repmat(x_atmos_all', size(residuals_grid_full, 1), 1);
-            
-        else
-            % Case: Inclined Planes (Ramps)
-            % x_atmos_all is [3*n_epochs x 1]
-            % Reshape to [3 x n_epochs] -> Row 1: Bias, Row 2: SlopeX, Row 3: SlopeY
-            atmos_params = reshape(x_atmos_all, 3, n_epochs);
-            
-            biases  = atmos_params(1, :); % [1 x n_epochs]
-            slopesX = atmos_params(2, :);
-            slopesY = atmos_params(3, :);
-            
-            % Construct the full grid correction
-            % Atmos(t,x,y) = Bias(t) + Sx(t)*x + Sy(t)*y
-            
-            % Grid X and Y (centered)
-            X_grid = reshape(x_full_centered, length(t_relIN), [])'; % [n_PS x n_epochs]
-            Y_grid = reshape(y_full_centered, length(t_relIN), [])';
-            
-            % Expand parameters to grid size
-            B_grid = repmat(biases, size(residuals_grid_full, 1), 1);
-            Sx_grid = repmat(slopesX, size(residuals_grid_full, 1), 1);
-            Sy_grid = repmat(slopesY, size(residuals_grid_full, 1), 1);
-            
-            spatialMeans_grid = B_grid + (Sx_grid .* X_grid) + (Sy_grid .* Y_grid);
-        end
-    
-    end
-
-end
-
-
-% 3.5) Polynomial surface fitting (empirical)
-% If 'residualAtm' was run, the polynomial is fitted on the residuals of that model.
-% If 'cleanObs' was selected, it is fitted on the raw y0_lsa.
-if exist('x_est_all', 'var') && exist('A_full', 'var')
-    % remove the previously estimated Orbit + Atmosphere
-    y_for_poly = y0_lsa - A_full * x_est_all;
+% 3.2) Background order
+% The signal background eta_sig (polynomial, retained) is always estimated
+% first. The nuisance eta_nui (residualAtm: static orbital ramp and epoch-wise
+% atmospheric terms, removed) is then estimated on the basis restricted to
+% what eta_sig cannot describe (estimateBackgroundSigNui). The splines are
+% fitted to the residuals of both; their uncertainty is conditional on them.
+use_nui = strcmp(detrend_method, 'residualAtm');
+if use_nui
+    A_nui_full = stNuisanceBasis(t_full_0, [x_full_centered, y_full_centered], t_relIN, use_inclined_means);
+    A_nui = A_nui_full(~mask_obs_col, :);
 else
-    % no previous subtraction
-    y_for_poly = y0_lsa;
+    A_nui_full = []; A_nui = [];
 end
+
 
 while true % At most one optional residual-trend refit.
 
@@ -707,69 +499,16 @@ if poly_degree >= 3
                         'y^2x', 'y^2t', 't^2x', 't^2y', 'xyt'}];
 end
 
-% 3.5.2) Backward elimination for polynomial
+% 3.5.2) Background estimate: signal first, then nuisance (backward elimination)
 mask_poly = phase_model_science.polynomialMask(size(A_poly,2),originalPolynomialDegree,protectedTemporalDegree,'2D',A_poly);
-elimination_done = false;
-elim_iter = 0;
-
-fprintf('    > Starting Backward Elimination for Polynomial...\n');
-        
-while ~elimination_done
-    elim_iter = elim_iter + 1;
-    
-    % Select active columns
-    A_curr = A_poly(:, mask_poly);
-    
-    % Solve LS
-    W_A = Q_ll \ A_curr; 
-    N   = A_curr' * W_A;
-    rhs = W_A' * y_for_poly;
-    
-    if cond(N) > 1e12
-         N_inv = pinv(N);
-         x_curr = N_inv * rhs;
-    else
-         N_inv = inv(N);
-         x_curr = N \ rhs;
-    end
-    
-    % Statistics
-    v = y_for_poly - A_curr * x_curr;
-    WSSR = v' * (Q_ll \ v);
-    dof = length(y_for_poly) - sum(mask_poly);
-    sigma0_sq = WSSR / dof;
-    C_xx = sigma0_sq * N_inv;
-    t_stats = x_curr ./ sqrt(diag(C_xx));
-    
-    try
-        t_crit = tinv(1 - alpha_sig/2, dof);
-    catch
-        t_crit = 1.96; 
-    end
-    
-    t_stats=phase_model_science.protectTemporalTerms(t_stats,mask_poly,protectedTemporalDegree,'2D');
-
-    % Identify worst parameter
-    [min_t, min_idx_local] = min(abs(t_stats));
-    active_indices = find(mask_poly);
-    worst_global_idx = active_indices(min_idx_local);
-    
-    % Decision
-    if min_t < t_crit
-        fprintf('      [Poly Elim %d] Removing %s. t=%.3f < %.3f\n', ...
-            elim_iter, param_names{worst_global_idx}, min_t, t_crit);
-        mask_poly(worst_global_idx) = false;
-        
-        if ~any(mask_poly), elimination_done = true; end
-    else
-        elimination_done = true;
-    end
-end
+bg = estimateBackgroundSigNui(y0_lsa, Q_ll, A_poly, A_nui, mask_poly, ...
+    @(ts, m) phase_model_science.protectTemporalTerms(ts, m, protectedTemporalDegree, '2D'), alpha_sig);
+mask_poly = bg.mask_sig;
+sigma0_sq = bg.sigma0_sq;
 
 % 3.5.3) Store coefficients and reconstruct full grid
 % Store the final coefficients (zeros for removed params)
-x_poly_coeffs = zeros(size(A_poly, 2), 1);
-x_poly_coeffs(mask_poly) = x_curr;
+x_poly_coeffs = bg.x_sig;
 
 % Reconstruct on the full grid (using s_full_centered, t_full_centered)
 np_full = size(residuals_grid_full, 1);
@@ -806,16 +545,16 @@ trend_poly_grid = reshape(trend_poly_col, nt_full, np_full)';   % reshape back t
 
 % 3.6) Final residuals (signal)
 % The "clean" signal is:
-% original - (orbit+atmos if exists) - (polynomial)
+% original - (polynomial) - (orbit+atmos, residualAtm only)
 
-if exist('trend_grid_full', 'var') && exist('spatialMeans_grid', 'var')
-    % If atmos method was used:
-    % total model = orbit + atmos + poly
-    full_model_grid = trend_grid_full + spatialMeans_grid + trend_poly_grid;
+if use_nui
+    % nuisance at any point: a_nui * x_nui - a_sig * (K * x_nui)
+    nui_col = A_nui_full * bg.x_nui - A_poly_full * (bg.K * bg.x_nui);
+    spatialMeans_grid = reshape(nui_col, nt_full, np_full)';
 else
-    % If only poly was used:
-    full_model_grid = trend_poly_grid;
+    spatialMeans_grid = zeros(size(trend_poly_grid));
 end
+full_model_grid = trend_poly_grid + spatialMeans_grid;
 
 % Final cleaned time series for splies
 data_final_clean = residuals_grid_full - full_model_grid;
@@ -1873,6 +1612,15 @@ n_epochs_var = length(t_full);
 
 var_spline_grid = zeros(n_spatial * n_epochs_var, 1);
 
+% Re-reference to the first epoch (consistent with final_signal_shift):
+% the variance of s(p,t) - s(p,t1) follows from the differenced basis
+% b(p,t) - b(p,t1). The spatial basis of a pixel is the same at t and t1,
+% so only the temporal weights are differenced; the result is zero at t1.
+i_t1 = floor((t_full(1) - knots_t(1)) * inv_dT);
+if i_t1 >= num_t, i_t1 = num_t - 1; end
+if i_t1 < 0, i_t1 = 0; end
+bt1 = bspline_basis(i_t1, (t_full(1) - knots_t(i_t1 + 1)) * inv_dT);
+
 for ti = 1:n_epochs_var
     curr_t = t_full(ti);
     
@@ -1883,6 +1631,17 @@ for ti = 1:n_epochs_var
     csi_t = (curr_t - knots_t(i_t + 1)) * inv_dT;
     bt = bspline_basis(i_t, csi_t);
     
+    % Differenced temporal weights over the control points: b_t - b_t1
+    tw_full = zeros(n_ctrl_t, 1);
+    for l = -1:2
+        idx_t = i_t + l + 1;
+        if idx_t >= 1 && idx_t <= n_ctrl_t, tw_full(idx_t) = tw_full(idx_t) + bt(l+2); end
+        idx_t = i_t1 + l + 1;
+        if idx_t >= 1 && idx_t <= n_ctrl_t, tw_full(idx_t) = tw_full(idx_t) - bt1(l+2); end
+    end
+    t_inds = find(tw_full);
+    t_wts  = tw_full(t_inds);
+
     % Loop space
     for pi = 1:n_pixels
         curr_x = x_vec_s(pi);
@@ -1903,23 +1662,22 @@ for ti = 1:n_epochs_var
         by = bspline_basis(i_y, csi_y);
         
         % Collect indices and weights (vectorized dot product preparation)
-        inds = zeros(64, 1);
-        wts  = zeros(64, 1);
+        inds = zeros(128, 1);
+        wts  = zeros(128, 1);
         count = 0;
         
-        for l = -1:2
-            idx_t = i_t + l + 1;
+        for m = 1:numel(t_inds)
+            idx_t = t_inds(m);
             for h = -1:2
                 idx_y = i_y + h + 1;
                 for k = -1:2
                     idx_x = i_x + k + 1;
                     if (idx_x >= 1 && idx_x <= n_ctrl_x && ...
-                        idx_y >= 1 && idx_y <= n_ctrl_y && ...
-                        idx_t >= 1 && idx_t <= n_ctrl_t)
+                        idx_y >= 1 && idx_y <= n_ctrl_y)
                         
                         count = count + 1;
                         inds(count) = idx_y + (idx_x - 1) * n_ctrl_y + (idx_t - 1) * n_ctrl_y * n_ctrl_x;
-                        wts(count)  = bx(k+2) * by(h+2) * bt(l+2);
+                        wts(count)  = bx(k+2) * by(h+2) * t_wts(m);
                     end
                 end
             end
@@ -1945,13 +1703,24 @@ end
 
 
 % 5.3) Total Variance and Reshape
-% (assuming independence between poly and spline errors)
+% Sequential estimation: the uncertainty is that of the spline stage,
+% conditional on the estimated polynomial background (not summed with it).
 var_total_col = var_spline_grid;
 
 % Reshape to [n_rows, n_cols, n_times]
 final_std = reshape(sqrt(var_total_col), n_rows, n_cols, n_times);
 
 disp('Variance propagation completed.');
+
+% Noise variance used by the cross-validation tools (tools/paper)
+try
+    noiseDir = fullfile(fileparts(figsDir),'files','residualDiagnostics');
+    if ~isfolder(noiseDir), mkdir(noiseDir); end
+    phase_project.writeJson(fullfile(noiseDir,'noise_variance.json'), ...
+        struct('noiseVariance', s02_spl, 'units', 'mm^2', 'definition', 'a posteriori variance of the spline residuals (DET)'));
+catch noiseJsonError
+    warning('PHASE:noiseVariance', 'Noise variance not saved: %s', noiseJsonError.message);
+end
 
 
 

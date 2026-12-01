@@ -1,5 +1,34 @@
 # Changelog
 
+## v7.2.7 — 2026-12-01
+
+- Spatio-temporal models (STC, DET; 1D, 2D): the polynomial signal background
+  is always estimated first and kept as deformation. With residual planes
+  enabled, the orbital ramp and the epoch-wise atmospheric terms are then
+  estimated on the basis restricted to what the polynomial cannot describe
+  (`estimateBackgroundSigNui`, `stNuisanceBasis`), so a common temporal trend
+  is no longer confused with the atmospheric offsets and temporal-trend
+  corrections are allowed in both modes. DET now uses the same order (it
+  previously fitted the planes first). In STC, the estimation error of both
+  background parts is propagated jointly to the uncertainty.
+- Export uncertainties referenced to the first output epoch, consistently with
+  the displacements: STC/DET 1D/2D propagate the covariance with the first
+  epoch (zero uncertainty there by construction); the temporal-only pathway now
+  references both displacement and uncertainty to the first epoch (previously
+  the master) and aligns the raw observations in the report accordingly.
+- STC keeps the background of the latest LSC iteration also when the two
+  iterations have not converged (previously it was discarded).
+- Save the inputs of automatic spatio-temporal runs to
+  `files/modelInputs.mat` and the estimated noise variance to
+  `files/residualDiagnostics/noise_variance.json`.
+- Add `tools/paper/benchmark_temporal_synthetic.m` (synthetic temporal
+  benchmark against linear and linear-plus-annual baselines) and
+  `tools/paper/crossvalidate_spatiotemporal.m` (leave-one-out, k-fold and
+  block cross-validation of the spatio-temporal engines with standardized
+  errors).
+- Extend the native integration self-test to both background modes, checking
+  zero displacement and uncertainty at the first output epoch.
+
 ## v7.2.6 — 2026-12-01
 
 - Stop COSMO-SkyMed preprocessing before SNAP when the stack mixes orbit
