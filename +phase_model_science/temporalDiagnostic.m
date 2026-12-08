@@ -1,7 +1,24 @@
 function info=temporalDiagnostic(times,residuals,folder,name)
-%TEMPORALDIAGNOSTIC Inspect residual means, never fit a covariance curve as a trend.
-% Residuals: PS x epochs. Block validation is a descriptive selection heuristic,
-% not an independent-sample significance test or proof of stationarity.
+%TEMPORALDIAGNOSTIC Detect a temporal drift left in model residuals.
+%   INFO = phase_model_science.temporalDiagnostic(TIMES, RESIDUALS) tests
+%   polynomials of degree 0, 1 and 2 on the residuals (PS x epochs, mm) by
+%   blocked cross-validation over contiguous time blocks, both on the AOI
+%   mean and on each PS.
+%   INFO = phase_model_science.temporalDiagnostic(..., FOLDER, NAME) also
+%   writes NAME.csv (mean per epoch), NAME_by_PS.csv and NAME.json to
+%   FOLDER (NAME defaults to 'temporal_residual').
+%
+%   Main INFO fields:
+%     suggestedDegree      - Degree suggested by the AOI mean.
+%     suggestedPointDegree - Degree suggested by single PS (catches local
+%                            drifts that cancel in the AOI mean).
+%     blockedCV_MSE, pointBlockedCV_MSE, fittedDrift_mm, pointDriftRMS_mm,
+%     mean_mm, rms_mm, slope and curvature percentiles.
+%
+%   A degree is suggested when it lowers the held-out error by 20% over a
+%   constant (quadratic: also 10% over linear) and its drift reaches
+%   max(0.5 mm, 10% of the residual RMS). This is a descriptive heuristic,
+%   not a significance or stationarity test.
 times=double(times(:));means=mean(residuals,1,'omitnan')';
 counts=sum(isfinite(residuals),1)';good=isfinite(means)&counts>0;
 t=times(good);y=means(good);scale=max(range(t),1);origin=min(times);
@@ -22,6 +39,7 @@ end
 degree=0;
 if all(isfinite(score)) && score(2)<0.8*score(1),degree=1;end
 if all(isfinite(score)) && score(3)<0.8*score(1) && score(3)<0.9*score(2),degree=2;end
+% Ignore drifts too small to matter.
 rmsValue=sqrt(mean(residuals(:).^2,'omitnan'));
 drift=0;
 if degree>0
@@ -70,6 +88,7 @@ info.suggestedPointDegree=localDegree;
 info.pointBlockedCV_MSE=localScore;info.pointDriftRMS_mm=localDrift;
 info.pointSlopePercentiles_mmYear=prctile(pointSlope,[10 50 90]);
 info.pointCurvaturePercentiles_mmYear2=prctile(pointCurvature,[10 50 90]);
+% Optional CSV/JSON export.
 if nargin<3||isempty(folder),return;end
 if ~isfolder(folder),mkdir(folder);end
 if nargin<4,name='temporal_residual';end

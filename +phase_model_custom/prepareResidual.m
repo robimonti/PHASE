@@ -1,5 +1,15 @@
 function residual=prepareResidual(c,y,ids,fit,config)
-%PREPARERESIDUAL Original residual algorithms, after one custom mean fit.
+%PREPARERESIDUAL Fit the residual model after the custom deterministic fit.
+%   RESIDUAL = phase_model_custom.prepareResidual(C, Y, IDS, FIT, CONFIG)
+%   models Y - FIT.mean with the algorithm of CONFIG.procType:
+%     'spatialDET' - native splines, see phase_model_custom.nativeDetFit;
+%     otherwise    - STC collocation: covariance fit, dense observation
+%                    covariance C (signal + noise) and its Cholesky factor.
+%
+%   For STC the dense matrices must fit in CONFIG.customMemoryGB. A small
+%   diagonal jitter is added if C is not numerically positive definite.
+%   RESIDUAL fields (STC): kind, native, settings, C, noiseMatrix, factor
+%   and alpha = C \ residuals.
 r=y-fit.mean;
 if strcmp(config.procType,'spatialDET')
     residual=phase_model_custom.nativeDetFit(c,r,ids,fit,config); return

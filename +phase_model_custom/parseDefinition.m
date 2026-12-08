@@ -1,5 +1,23 @@
 function definition = parseDefinition(config)
-%PARSEDEFINITION Validate a reproducible custom deterministic model.
+%PARSEDEFINITION Read and validate the custom deterministic model of a configuration.
+%   DEFINITION = phase_model_custom.parseDefinition(CONFIG) reads:
+%     customModelSource   - 'expression', 'function' or '' (older configs).
+%     customExpression    - Numerical expression in x, y, s, t and the
+%                           parameter names.
+%     customFunctionFile  - MATLAB .m file called as f(x,y,s,t,parameters).
+%     customParameters    - JSON array of {name, value, estimate, lower,
+%                           upper, std}.
+%     customParameterCovariance - Optional JSON covariance matrix of the
+%                           fixed parameters, in table order.
+%     customResidualMean  - 'constant' adds an estimated offset parameter.
+%
+%   DEFINITION fields: expression, functionFile, functionName, parameters
+%   and assignedCovariance.
+%
+%   Expressions may use only numbers, operators, x/y/s/t, the parameters
+%   and a whitelist of numerical functions; they are not MATLAB programs.
+%   Bounds must contain the starting value (strictly, for estimated
+%   parameters), and assigned uncertainties may refer only to fixed ones.
 definition = struct('expression',strtrim(config.customExpression), ...
     'functionFile',strtrim(config.customFunctionFile));
 % Empty source preserves pre-selector profiles and direct API configurations.
@@ -40,6 +58,7 @@ for k = 1:numel(parameters)
         error('PHASE:customBounds','Parameter %s needs valid bounds and an interior starting value.',p.name);
     end
 end
+% Assigned uncertainty of fixed parameters: std values, or a full matrix.
 assigned=zeros(numel(parameters));
 for k=1:numel(parameters)
     if isfield(parameters,'std') && ~isempty(parameters(k).std)
@@ -98,6 +117,7 @@ else
         end
     end
 end
+% Optional constant offset, estimated jointly with the model.
 if isfield(config,'customResidualMean') && strcmp(config.customResidualMean,'constant')
     p=struct('name','phaseResidualMean','value',0,'estimate',true,'lower',-Inf,'upper',Inf);
     fields=fieldnames(parameters);

@@ -1,5 +1,10 @@
 function validateOptions(config)
-%VALIDATEOPTIONS Validate custom mean and uncertainty controls.
+%VALIDATEOPTIONS Validate the custom-model options of a configuration.
+%   phase_model_custom.validateOptions(CONFIG) checks customResidualMean
+%   ('model' or 'constant'), customCoordinates ('project' or 'lonlat'),
+%   customOriginX/Y (finite, or NaN for automatic centring),
+%   customResidualField ('automatic' or 'common') and customMemoryGB
+%   (at least 0.1 GiB). Errors on the first invalid value.
 if ~ismember(config.customResidualMean,{'model','constant'})
     error('PHASE:customMean','Select model-only diagnostics or an estimated constant residual offset.');
 end

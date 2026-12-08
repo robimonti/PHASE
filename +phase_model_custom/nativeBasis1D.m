@@ -1,5 +1,11 @@
 function B=nativeBasis1D(q,state)
-% Original spline evaluation design from the automatic variance stage.
+%NATIVEBASIS1D Design matrix of the 1D residual spline (chainage x time).
+%   B = phase_model_custom.nativeBasis1D(Q, STATE) evaluates the bicubic
+%   B-splines of the native DET1D residual model at Q = [x y s t]; only s
+%   and t are used. STATE.knots_x are chainage knots (increasing) and
+%   STATE.knots_y time knots (decreasing, as written by geoSplinter).
+%   B is sparse, one row per query and one column per spline coefficient.
+%   The evaluation is copied from the automatic engine.
 knots_x=state.knots_x; knots_y=state.knots_y;
 n_params_spl=(numel(knots_x))*(numel(knots_y));
 deltaX=knots_x(2)-knots_x(1); deltaY=knots_y(1)-knots_y(2);

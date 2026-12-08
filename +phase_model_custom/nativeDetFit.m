@@ -1,5 +1,20 @@
 function residual=nativeDetFit(c,r,ids,fit,config)
-%NATIVEDETFIT Original spline selection/fit; recover its actual linear map.
+%NATIVEDETFIT Fit a DET residual model and recover its exact linear map.
+%   RESIDUAL = phase_model_custom.nativeDetFit(C, R, IDS, FIT, CONFIG) fits
+%   the native DET residual splines (nativeDet1D or nativeDet2D) to the
+%   custom-model residuals R, using the spline options of CONFIG.
+%
+%   To propagate uncertainty, the linear map from R to the spline
+%   coefficients is also needed:
+%     2D - it follows from the regularised normal equations;
+%     1D - geoSplinter applies its own Laplacian regularisation, so the map
+%          is recovered column by column by running geoSplinter on an
+%          orthonormal basis of the design's column space.
+%   The map must reproduce the native solution, otherwise an error is
+%   raised.
+%
+%   RESIDUAL fields: kind ('DET'), native, nativeState, basis,
+%   coefficientMap, coefficients, noiseVariance and lambda.
 root=phase_model_beta.projectRoot(); addpath(fullfile(root,'MatlabFunctions'));
 state=struct(); suffix=['DET' config.projDim];
 state.varNoise_method=config.(['varNoise_' suffix]);
@@ -12,6 +27,7 @@ state.num_spl_time_manual=NaN;
 if strcmp(config.projDim,'2D'), state.num_spl_time_manual=config.num_spl_t_manual_DET2D; end
 state.lambda_method=config.(['lambda_method_' suffix]);
 state.lambda_manual=config.(['lambda_manual_' suffix]);
+% Rebuild the variables expected by the copied STmodel spline step.
 state.t_relIN=fit.context.times; state.xyIN_AOI=fit.context.xy;
 state.nt=numel(state.t_relIN); state.np=size(state.xyIN_AOI,1);
 state.alpha_sig=0.05;
@@ -35,6 +51,7 @@ mask=~isnan(reshape(matrix',[],1));
 state.grid_s_flt_col=state.grid_s_flt_col(mask);state.grid_t_flt_col=state.grid_t_flt_col(mask);
 if strcmp(config.projDim,'1D'), native=phase_model_custom.nativeDet1D(state);
 else, native=phase_model_custom.nativeDet2D(state); end
+% Linear map from residuals to spline coefficients.
 basis=str2func(['phase_model_custom.nativeBasis' config.projDim]);
 B=basis(c,native);
 if strcmp(config.projDim,'2D')

@@ -1,10 +1,38 @@
 function [state,B,M]=selectResidualField(c,r,ids,dimension,referenceDay,config)
-%SELECTRESIDUALFIELD Select a low-dimensional residual mean, not a covariance.
-% Held-out contiguous time blocks guard against absorbing
-% stochastic fluctuations. Spatial holdouts describe coverage separately.
-% Selection is conditional on the upstream custom
-% fit. Fold scores are descriptive prediction diagnostics, not iid tests.
-% M is the exact linear map for the selected weighted, regularised mean fit.
+%SELECTRESIDUALFIELD Choose a smooth space-time mean for custom-model residuals.
+%   [STATE, B, M] = phase_model_science.selectResidualField(C, R, IDS,
+%   DIMENSION, REFERENCEDAY) looks for a low-dimensional deterministic field
+%   that explains a drift left in the residuals R of a custom model.
+%   [...] = phase_model_science.selectResidualField(..., CONFIG) also uses
+%   CONFIG.stopCheck and CONFIG.progressCallback.
+%
+%   Inputs:
+%     c            - Observation coordinates [x y s t] (m, m, m, days).
+%     r            - Residuals [mm], one per row of C.
+%     ids          - PS index of each row.
+%     dimension    - '1D' (uses chainage s) or '2D' (uses x, y).
+%     referenceDay - Epoch at which the field is zero.
+%
+%   Outputs:
+%     state - Field description for phase_model_science.spaceTimeBasis:
+%             degree (time), spatialDegree, spatialKind, spatialIntervals,
+%             lambda, coefficients, candidates, selected and reason.
+%             degree == 0 means that no field was accepted.
+%     B     - Basis evaluated at C (B*state.coefficients is the field).
+%     M     - Exact linear map from R to the coefficients, used to
+%             propagate uncertainty.
+%
+%   Candidates combine time degree 1-2 with a spatial polynomial of degree
+%   0-2 or cubic splines with 2-4 intervals, each with a ridge penalty.
+%   They are scored by 5-fold blocked cross-validation on contiguous time
+%   blocks and, separately, on spatial blocks along the main PS axis.
+%   A field is accepted only if it reduces the temporal error by 10%, among
+%   near-equivalent fields the simplest one wins, and its amplitude must
+%   reach max(0.5 mm, 10% of the residual RMS). Scores are descriptive and
+%   conditional on the upstream fit; they are not significance tests.
+%   At least 10 epochs and 6 PS are required.
+%
+%   See also phase_model_custom.augmentTemporalTrend.
 if nargin<6,config=struct();end
 addpath(fullfile(phase_model_beta.projectRoot(),'MatlabFunctions'));
 if strcmp(dimension,'1D'),z=c(:,3);else,z=c(:,1:2);end
@@ -35,6 +63,7 @@ for axis=1:2
         test=folds(:,axis)==fold;base(axis,fold)=weightedMSE(r(test),weights(test));
     end
 end
+% Score every identifiable candidate and ridge parameter.
 records=struct('timeDegree',{},'spatialDegree',{},'spatialKind',{},'spatialIntervals',{},'lambda',{},'timeRatio',{},'spaceRatio',{},'score',{},'coefficientCount',{});
 for timeDegree=1:2
     for candidate=1:6
@@ -102,6 +131,8 @@ state.spatialValidationRole='Diagnostic of prediction in withheld regions; does 
 state.reason='Temporal validation selects the simplest supported field; spatial validation guides regularisation among equivalent temporal fits.';
 end
 function [beta,M]=solve(A,y,w,lambda)
+%SOLVE Weighted ridge least squares through QR; also returns the linear map.
+%   Returns NaN when the system is ill-conditioned (rcond < 1e-8).
 % Penalise scaled spatial/time coefficients, while retaining exact sensitivity.
 rootWeight=sqrt(w/sum(w));
 [Q,R]=qr([rootWeight.*A;sqrt(lambda)*eye(size(A,2))],0);
@@ -111,5 +142,6 @@ end
 M=R\(Q(1:size(A,1),:)'.*rootWeight');beta=M*y;
 end
 function value=weightedMSE(y,w)
+%WEIGHTEDMSE Weighted mean of squared values.
 value=sum(w.*y.^2)/max(sum(w),eps);
 end

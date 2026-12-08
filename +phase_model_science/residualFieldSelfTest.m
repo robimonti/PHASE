@@ -1,5 +1,15 @@
 function residualFieldSelfTest()
-%RESIDUALFIELDSELFTEST Spatial generalisation, restoration and covariance oracle.
+%RESIDUALFIELDSELFTEST Self-test of the automatic residual mean field.
+%   phase_model_science.residualFieldSelfTest() checks, on synthetic data:
+%     - selection of the simplest exact space-time field, its linear map M
+%       and its prediction at locations and epochs not observed;
+%     - native cubic-spline spatial fields;
+%     - derivatives of the two-stage (custom + field) fit;
+%     - predicted variances against an independent covariance oracle, for
+%       STC and DET residuals and with/without trend restoration;
+%     - detection of local drifts that cancel in the AOI mean;
+%     - rejection of dependent terms, of pure noise and of oscillations.
+%   Run in MATLAB; it errors on the first failed assertion.
 root=phase_model_beta.projectRoot();addpath(fullfile(root,'MatlabFunctions'));
 [x,y]=ndgrid(linspace(-100,100,6),linspace(-70,70,6));
 xy=[x(:) y(:)];times=0:30:540;np=size(xy,1);nt=numel(times);

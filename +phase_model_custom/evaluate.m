@@ -1,6 +1,24 @@
 function [value,jacobian] = evaluate(definition,values,coordinates,context)
-%EVALUATE Relative LOS model. Columns: metric X, metric Y, along-track s, days.
-% Reference each location to the same acquisition epoch as the observations.
+%EVALUATE Evaluate a custom deterministic model and its Jacobian.
+%   VALUE = phase_model_custom.evaluate(DEFINITION, VALUES, COORDINATES,
+%   CONTEXT) returns the LOS displacement [mm] predicted by the model at
+%   each row of COORDINATES = [x y s t] (metric x, y, chainage s, days),
+%   for the parameter vector VALUES.
+%   [VALUE, JACOBIAN] = phase_model_custom.evaluate(...) also returns the
+%   derivatives with respect to every estimated parameter and every fixed
+%   parameter with an assigned uncertainty (central finite differences).
+%
+%   Displacements are relative: the model at CONTEXT.referenceDay is
+%   subtracted at each location, matching the observations' reference
+%   epoch. With CONTEXT.coordinateSystem = 'lonlat', x and y are converted
+%   from UTM to longitude/latitude before the model is called. Coordinates
+%   are centred on CONTEXT.origin.
+%
+%   The model is either an expression (DEFINITION.expression) or a user
+%   MATLAB function file (DEFINITION.functionFile) called as
+%   f(x, y, s, t, parameters). It must return one finite real value per row.
+%
+%   See also phase_model_custom.parseDefinition.
 value = relative(values);
 if nargout > 1
     jacobian = zeros(size(coordinates,1),numel(values));
@@ -18,12 +36,14 @@ if nargout > 1
     end
 end
     function result = relative(p)
+        %RELATIVE Model referenced to the reference epoch, plus optional offset.
         reference = coordinates; reference(:,4) = context.referenceDay;
         result = absolute(p,coordinates)-absolute(p,reference);
         nuisance=find(strcmp({definition.parameters.name},'phaseResidualMean'));
         if ~isempty(nuisance), result=result+p(nuisance); end
     end
     function result = absolute(p,c)
+        %ABSOLUTE Model value at coordinates C, before temporal referencing.
         coordinateXY=c(:,1:2);
         if isfield(context,'coordinateSystem') && strcmp(context.coordinateSystem,'lonlat')
             [latitude,longitude]=utm2deg(c(:,1),c(:,2),repmat(context.utmZone,size(c,1),1));

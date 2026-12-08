@@ -1,5 +1,16 @@
 function result=filterIntegrationSelfTest(policy,restoreTrend)
-%FILTERINTEGRATIONSELFTEST Exercise every custom entry through geoSplinter.
+%FILTERINTEGRATIONSELFTEST Run the four custom engines end to end.
+%   RESULT = phase_model_custom.filterIntegrationSelfTest() runs
+%   STmodel_DET1D_custom, STmodel_DET2D_custom, STmodel_STC1D_custom and
+%   STmodel_STC2D_custom on a small synthetic dataset, including the native
+%   geoSplinter outlier filter.
+%   RESULT = phase_model_custom.filterIntegrationSelfTest(POLICY, RESTORE)
+%   sets the temporal-trend policy ('quadratic' by default) and whether the
+%   trend is restored in the outputs (true by default).
+%
+%   Checks finite outputs, query-point exports, the component breakdown,
+%   covariance diagnostics for STC and that all four engines reject the
+%   same outliers. Requires MATLAB and the geoSplinter executables.
 if nargin<1,policy='quadratic';end
 if nargin<2,restoreTrend=true;end
 root=phase_model_beta.projectRoot(); old=pwd; cd(root);
@@ -9,6 +20,7 @@ folder=tempname; mkdir(folder); cleanup=onCleanup(@() rmdir(folder,'s')); %#ok<N
 input=fullfile(folder,'input'); output=fullfile(folder,'output');
 jobs=fullfile(folder,'jobs'); synthesis=fullfile(folder,'synthesis');
 mkdir(input); mkdir(output); mkdir(jobs); mkdir(synthesis);
+% Synthetic dataset: four PS on a 40 m square, referenced to epoch 8.
 xy=[500000 4980000;500040 4980000;500000 4980040;500040 4980040];
 times=0:30:600; dates=datetime(2020,1,1)+days(times);
 raw=repmat(0.03*(times-times(8)),4,1)+0.1*sin((1:4)'*(times+10)/40);
@@ -21,6 +33,7 @@ c=phase_model_beta.defaultConfig(); c.deterministicModelMode='custom';
 c.step_t_ST=30;c.temporalTrend=policy;c.customRestoreTrend=restoreTrend;
 resultFolder=fullfile(folder,'files','customModel');
 os=detectOS(); firstClean=[];
+% Positional arguments of each engine, in their original order.
 for dimension={'1D','2D'}
     c.projDim=dimension{1};
     for family={'DET','STC'}

@@ -1,5 +1,11 @@
 function selfTest()
-%SELFTEST Independent algebraic checks for trend removal/restoration and error.
+%SELFTEST Self-test of trend removal, restoration and uncertainty propagation.
+%   phase_model_science.selfTest() checks, on synthetic data, that a known
+%   quadratic trend is removed and restored, that the two-stage derivatives
+%   and predicted variances match independent oracles, that the temporal
+%   diagnostic picks the right degree, and that constrainCovariance honours
+%   the requested range bounds for every kernel family.
+%   Run in MATLAB; it errors on the first failed assertion.
 addpath(fullfile(phase_model_beta.projectRoot(),'MatlabFunctions'));
 c=phase_model_beta.defaultConfig();c.temporalTrend='quadratic';c.customResidualField='common';
 c.customExpression='a*t+b.*sin(t/90)';

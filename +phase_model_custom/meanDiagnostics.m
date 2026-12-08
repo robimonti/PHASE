@@ -1,5 +1,12 @@
 function info=meanDiagnostics(c,r,ids,context,folder)
-%MEANDIAGNOSTICS Descriptive checks, with no iid significance claim.
+%MEANDIAGNOSTICS Check whether the custom-model residuals have zero mean.
+%   INFO = phase_model_custom.meanDiagnostics(C, R, IDS, CONTEXT, FOLDER)
+%   computes mean, RMS and second moments of the residuals R and writes to
+%   FOLDER: custom_residual_mean_by_epoch.csv, custom_residual_mean_by_PS.csv
+%   and custom_residual_mean.json.
+%
+%   A warning is raised when |mean| exceeds 10% of the RMS. The check is
+%   descriptive and never triggers an automatic correction.
 info=struct('mean',mean(r),'rms',sqrt(mean(r.^2)), ...
     'rawSecondMoment',mean(r.^2),'centeredSecondMoment',mean((r-mean(r)).^2), ...
     'interpretation','Finite-sample descriptive diagnostics; neither proof nor rejection of a zero-mean stochastic process.');

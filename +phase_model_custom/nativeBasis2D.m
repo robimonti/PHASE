@@ -1,5 +1,11 @@
 function B=nativeBasis2D(q,state)
-% Original spline evaluation design from the automatic variance stage.
+%NATIVEBASIS2D Design matrix of the 2D residual spline (x, y, time).
+%   B = phase_model_custom.nativeBasis2D(Q, STATE) evaluates the tensor
+%   product cubic B-splines of the native DET2D residual model at
+%   Q = [x y s t]; s is ignored. STATE holds num_x/num_y/num_t (intervals)
+%   and the matching knots_x/knots_y/knots_t; each axis has num+2 basis
+%   functions. B is sparse, one row per query.
+%   The evaluation is copied from the automatic engine.
 names=fieldnames(state);
 for variableIndex=1:numel(names)
     eval([names{variableIndex} '=state.(names{variableIndex});']);

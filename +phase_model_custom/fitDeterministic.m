@@ -1,6 +1,25 @@
 function fit = fitDeterministic(definition,coordinates,observations,context)
-%FITDETERMINISTIC Stage 1 only: bounded nonlinear LS, with no covariance loop.
-% L is the local derivative of the fitted parameters with respect to y.
+%FITDETERMINISTIC Fit the custom deterministic model to the observations.
+%   FIT = phase_model_custom.fitDeterministic(DEFINITION, COORDINATES,
+%   OBSERVATIONS, CONTEXT) estimates the free parameters of DEFINITION by
+%   bounded nonlinear least squares (lsqnonlin, or fminsearch on smoothly
+%   bounded variables when the Optimization Toolbox is missing).
+%
+%   FIT fields:
+%     values, free        - All parameter values; indices of the estimated.
+%     mean                - Model at the observations.
+%     J                   - Jacobian of the estimated parameters.
+%     L                   - d(parameters)/d(observations), from the observed
+%                           Hessian; used to propagate uncertainty.
+%     assignedSensitivity - d(estimated)/d(fixed) for fixed parameters with
+%                           an assigned uncertainty.
+%     context, definition - Inputs, kept for later prediction.
+%
+%   This is stage 1 only: no covariance is iterated here. Errors when the
+%   fit does not converge, a parameter ends on a bound, or the parameters
+%   are not identifiable (rank-deficient J or ill-conditioned Hessian).
+%
+%   See also phase_model_custom.evaluate, phase_model_custom.predict.
 values = [definition.parameters.value]';
 free = find([definition.parameters.estimate]);
 fit = struct('values',values,'free',free,'context',context,'definition',definition);
@@ -55,6 +74,7 @@ sc = max(sqrt(sum(J.^2,1)),eps);
 if bad || rcond(H./(sc'*sc)) < 1e-11
     error('PHASE:customIdentifiability','The custom fit has an indefinite or ill-conditioned Hessian. Simplify or rescale its parameters.');
 end
+% Sensitivity of the estimates to observations and to assigned parameters.
 fit.values = values; fit.J = J; fit.L = H\J';
 fit.assignedSensitivity=zeros(numel(free),numel(values));
 if isfield(definition,'assignedCovariance')
@@ -66,15 +86,18 @@ if isfield(definition,'assignedCovariance')
     end
 end
     function r = residual(q)
+        %RESIDUAL Model minus observations for scaled free parameters Q.
         v = values; v(free) = p0+scale.*q;
         r = phase_model_custom.evaluate(definition,v,coordinates,context)-observations;
     end
     function g = gradientAt(v)
+        %GRADIENTAT Gradient of the half sum of squares at parameters V.
         [m,j] = phase_model_custom.evaluate(definition,v,coordinates,context);
         g = j(:,free)'*(m-observations);
     end
 end
 function z = inverseTransform(p,lo,hi)
+%INVERSETRANSFORM Map bounded parameters to unbounded variables (logit/log).
 z = p;
 for k=1:numel(p)
     if isfinite(lo(k)) && isfinite(hi(k)), z(k)=log((p(k)-lo(k))/(hi(k)-p(k)));
@@ -83,6 +106,7 @@ for k=1:numel(p)
 end
 end
 function p = transform(z,lo,hi)
+%TRANSFORM Map unbounded variables back inside the parameter bounds.
 p=z;
 for k=1:numel(z)
     if isfinite(lo(k)) && isfinite(hi(k)), p(k)=lo(k)+(hi(k)-lo(k))/(1+exp(-z(k)));

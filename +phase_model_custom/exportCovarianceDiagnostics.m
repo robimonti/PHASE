@@ -1,5 +1,11 @@
 function exportCovarianceDiagnostics(settings,folder)
-%EXPORTCOVARIANCEDIAGNOSTICS Original STmodel_STC covariance figure, unchanged.
+%EXPORTCOVARIANCEDIAGNOSTICS Save the residual covariance figure and tables.
+%   phase_model_custom.exportCovarianceDiagnostics(SETTINGS, FOLDER) plots
+%   the empirical and fitted temporal and spatial covariances in SETTINGS
+%   (see phase_model_custom.nativeCovariance) exactly like STmodel_STC, and
+%   saves STC_cov<1D|2D>.png/.fig in the figure folder of FOLDER. It also
+%   writes custom_covariance_time.csv and custom_covariance_space.csv to
+%   FOLDER with lag, empirical value, fitted signal and pair count.
 figsDir=phase_model_beta.figureFolder(folder);if ~isfolder(figsDir),mkdir(figsDir);end
 lag_t=settings.lagTime; eCovF_mean_t=settings.covarianceTime;
 lag_s=settings.lagSpace; eCovF_mean_s=settings.covarianceSpace;

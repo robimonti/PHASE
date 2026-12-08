@@ -1,5 +1,16 @@
 function result=nativeDet2D(state)
-% Original residual spline selection/fit, copied verbatim; no model reduction.
+%NATIVEDET2D Select and fit the 2D residual splines (x, y, time).
+%   RESULT = phase_model_custom.nativeDet2D(STATE) runs step 4 ("splines
+%   interpolation") of STmodel_DET2D, copied verbatim, on the residuals of a
+%   custom model. STATE carries the variables that step expects (built by
+%   phase_model_custom.nativeDetFit) and is unpacked into local variables.
+%
+%   Candidate tensor-product cubic B-spline grids are fitted in MATLAB by
+%   regularised least squares and one is selected with STATE.spline_method
+%   ('variance' or 'MDL'). No polynomial model reduction occurs.
+%
+%   RESULT fields: knots_x, knots_y, knots_t, num_x, num_y, num_t,
+%   lambda_spl, s02_spl, varNoise and coef_spl.
 names=fieldnames(state);
 for variableIndex=1:numel(names)
     eval([names{variableIndex} '=state.(names{variableIndex});']);

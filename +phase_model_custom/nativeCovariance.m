@@ -1,5 +1,24 @@
 function settings=nativeCovariance(residuals_grid_full,xyIN_AOI,t_relIN,config)
-% Native empirical product covariance and native analytical model fits.
+%NATIVECOVARIANCE Empirical and fitted residual covariance, 2D projects.
+%   SETTINGS = phase_model_custom.nativeCovariance(RESIDUALS, XY, TIMES,
+%   CONFIG) estimates the empirical temporal and spatial covariance of the
+%   residuals (PS x epochs, mm) and fits the analytical kernels chosen in
+%   CONFIG (tCovModel_STC2D, sCovModel_STC2D: exponential, gaussian or
+%   gaussian+cosine). The code is the covariance step of STmodel_STC2D.
+%
+%   Bin sizes come from CONFIG.dtCov_STC2D / dsCov_STC2D; when NaN they
+%   default to the most common epoch spacing and to one third of the median
+%   PS distance. Kernel ranges honour the user limits through
+%   phase_model_science.constrainCovariance. Both kernels share one signal
+%   variance; the noise (nugget) is the empirical lag-0 value minus the
+%   signal variance, replaced by 1e-5 when negative.
+%
+%   SETTINGS fields include timeParameters, spaceParameters, timeFunction,
+%   spaceFunction, noiseVariance, signalVariance, lagTime/covarianceTime,
+%   lagSpace/covarianceSpace, pairCountTime/pairCountSpace and the range
+%   fit reports.
+%
+%   See also phase_model_custom.nativeCovariance1D.
 addpath(fullfile(phase_model_beta.projectRoot(),'MatlabFunctions'));
 detrend_method='cleanObs';
 dtCov_STC2D=config.(['dtCov_STC' config.projDim]);

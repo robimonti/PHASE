@@ -1,7 +1,18 @@
 function result=nativeIntegrationSelfTest(trendMode,detrendMethod)
+%NATIVEINTEGRATIONSELFTEST Run the four automatic engines with residual controls.
+%   RESULT = phase_model_science.nativeIntegrationSelfTest() runs
+%   STmodel_DET1D, STmodel_DET2D, STmodel_STC1D and STmodel_STC2D on a small
+%   synthetic dataset (4 PS, 21 epochs) in a temporary folder.
+%   RESULT = phase_model_science.nativeIntegrationSelfTest(TRENDMODE,
+%   DETRENDMETHOD) selects the temporal-trend control ('quadratic' by
+%   default; 'auto' adds a local curvature hidden in the AOI mean) and the
+%   detrending method ('cleanObs' by default).
+%
+%   Each engine must return finite values, write residual diagnostics, and
+%   give zero displacement and uncertainty at the first output epoch.
+%   Requires MATLAB and the geoSplinter executables for this platform.
 if nargin<1,trendMode='quadratic';end
 if nargin<2,detrendMethod='cleanObs';end
-%NATIVEINTEGRATIONSELFTEST Exercise optional controls in the four automatic engines.
 root=phase_model_beta.projectRoot(); old=pwd; cd(root);
 pathCleanup=onCleanup(@() cd(old)); %#ok<NASGU>
 addpath(fullfile(root,'MatlabFunctions'));
@@ -9,6 +20,7 @@ folder=tempname; mkdir(folder); cleanup=onCleanup(@() rmdir(folder,'s')); %#ok<N
 input=fullfile(folder,'input'); output=fullfile(folder,'output');
 jobs=fullfile(folder,'jobs'); synthesis=fullfile(folder,'synthesis');
 mkdir(input); mkdir(output); mkdir(jobs); mkdir(synthesis);
+% Synthetic dataset: four PS on a 40 m square, referenced to epoch 8.
 xy=[500000 4980000;500040 4980000;500000 4980040;500040 4980040];
 times=0:30:600; dates=datetime(2020,1,1)+days(times);
 raw=repmat(0.03*(times-times(8)),4,1)+0.1*sin((1:4)'*(times+10)/40);
@@ -25,6 +37,7 @@ c=phase_model_beta.defaultConfig(); c.deterministicModelMode='custom';
 c.step_t_ST=30;c.temporalTrend='quadratic';
 resultFolder=fullfile(folder,'files','customModel');
 os=detectOS(); firstClean=[];
+% Positional arguments of each engine, in their original order.
 for dimension={'1D','2D'}
     c.projDim=dimension{1};
     for family={'DET','STC'}

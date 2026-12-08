@@ -1,5 +1,10 @@
 function preview(config)
-%PREVIEW Schematic response at assigned/initial parameter values, never a fit.
+%PREVIEW Plot the custom model at its starting parameter values.
+%   phase_model_custom.preview(CONFIG) draws the model of CONFIG at three
+%   illustrative positions over the time span of CONFIG.filepathIN (or one
+%   year when the file is missing), referenced to the input's zero
+%   displacement epoch. Nothing is fitted: this only helps check the
+%   expression and its parameters before a run.
 definition=phase_model_custom.parseDefinition(config);
 duration=365; reference=0;
 if isfile(config.filepathIN)

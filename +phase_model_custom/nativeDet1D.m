@@ -1,5 +1,17 @@
 function result=nativeDet1D(state)
-% Original residual spline selection/fit, copied verbatim; no model reduction.
+%NATIVEDET1D Select and fit the 1D residual splines with geoSplinter.
+%   RESULT = phase_model_custom.nativeDet1D(STATE) runs step 4 ("splines
+%   interpolation") of STmodel_DET1D, copied verbatim, on the residuals of a
+%   custom model. STATE carries the variables that step expects (built by
+%   phase_model_custom.nativeDetFit) and is unpacked into local variables.
+%
+%   The noise variance is estimated (or taken from the user), candidate
+%   numbers of splines along chainage and time are fitted with geoSplinter,
+%   and one candidate is selected with STATE.spline_method ('variance',
+%   'MDL', 'F_test' or 'chi2_test'). No polynomial model reduction occurs.
+%
+%   RESULT fields: knots_x, knots_y, lambda_spl, s02_spl, varNoise,
+%   row_col_pairs, var_idx, gS_output_path and nativeCoefficients.
 names=fieldnames(state);
 for variableIndex=1:numel(names)
     eval([names{variableIndex} '=state.(names{variableIndex});']);

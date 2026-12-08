@@ -1,5 +1,12 @@
 function settings=nativeCovariance1D(residuals_grid_full,xyIN_AOI,t_relIN,config)
-% Native empirical product covariance and native analytical model fits.
+%NATIVECOVARIANCE1D Empirical and fitted residual covariance, 1D projects.
+%   SETTINGS = phase_model_custom.nativeCovariance1D(RESIDUALS, XY, TIMES,
+%   CONFIG) is the 1D counterpart of phase_model_custom.nativeCovariance:
+%   spatial lags are measured along the chainage stored in XY(:,1). The
+%   code is the covariance step of STmodel_STC1D and uses the *_STC1D
+%   options of CONFIG.
+%
+%   See also phase_model_custom.nativeCovariance.
 addpath(fullfile(phase_model_beta.projectRoot(),'MatlabFunctions'));
 detrend_method='cleanObs'; s_SAR=xyIN_AOI(:,1);
 dtCov_STC1D=config.(['dtCov_STC' config.projDim]);

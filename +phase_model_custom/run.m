@@ -1,8 +1,36 @@
 function [lonlat,dates,times,atPS,onGrid,stdGrid,atQuery] = run( ...
     clean,raw,xy,datesIN,timesIN,centerline,xGrid,yGrid,xyAOI,xyQuery,utmZone,config,outputDir,filterFit)
-%RUN Isolated custom workflow after the original unmodified outlier filter.
-% 2) Prepare variables; 3) deterministic fit; 4) residual fit;
-% 5) joint uncertainty propagation; 6) outputs and provenance.
+%RUN Run the custom displacement model after the native outlier filter.
+%   [LONLAT, DATES, TIMES, ATPS, ONGRID, STDGRID, ATQUERY] =
+%   phase_model_custom.run(CLEAN, RAW, XY, DATESIN, TIMESIN, CENTERLINE,
+%   XGRID, YGRID, XYAOI, XYQUERY, UTMZONE, CONFIG, OUTPUTDIR, FILTERFIT)
+%   is called by the STmodel_*_custom engines once their outlier filter has
+%   produced CLEAN. Steps:
+%     1. prepare coordinates, reference epoch and prediction points;
+%     2. fit the custom deterministic model and the optional residual field;
+%     3. fit the residual model (DET splines or STC collocation);
+%     4. propagate the joint uncertainty of both stages;
+%     5. write results and provenance to OUTPUTDIR/files/customModel.
+%
+%   Main inputs:
+%     clean, raw    - PS x epoch series after / before outlier rejection.
+%     xy            - PS coordinates (UTM, m).
+%     datesIN, timesIN - Acquisition dates and days.
+%     centerline    - 1D only: chainage of PS and of the prediction line.
+%     xGrid, yGrid, xyAOI - 2D only: prediction grid and AOI polygon.
+%     xyQuery       - Optional query points (UTM), may be empty.
+%     filterFit     - Model used by the outlier filter.
+%
+%   Outputs:
+%     lonlat        - Prediction points (longitude, latitude).
+%     dates, times  - Output epochs, every CONFIG.step_t_ST days.
+%     atPS          - Prediction at the PS for the input epochs.
+%     onGrid, stdGrid - Prediction and standard deviation at the points.
+%     atQuery       - Prediction at the query points ([] if none).
+%
+%   Written files include custom_model.json, custom_model_results.mat,
+%   custom_model_components.csv, custom_observation_components.csv and,
+%   with query points, custom_query_timeseries.csv.
 fprintf('Custom model: two stages; automatic model reduction is bypassed.\n');
 outputDir=fullfile(outputDir,'files','customModel');
 if ~isfolder(outputDir), mkdir(outputDir); end
@@ -21,6 +49,7 @@ if numel(master)>1
     [~,closest]=min(abs(timesIN(master)-mean(timesIN)));
     master=master(closest);
 end
+% Model context: reference epoch, coordinate origin and system.
 context=struct('referenceDay',timesIN(master),'origin',mean(xy,1));
 context.times=timesIN; context.xy=xy; context.outputDir=outputDir;
 context.utmZone=utmZone;context.coordinateSystem=config.customCoordinates;
@@ -32,6 +61,7 @@ if isfinite(config.customOriginX),context.origin(1)=config.customOriginX;end
 if isfinite(config.customOriginY),context.origin(2)=config.customOriginY;end
 context.filterResidual=raw-filterFit';
 if isfield(config,'stopCheck'), context.stopCheck=config.stopCheck; end
+% Prediction points: centreline (1D) or grid nodes inside the AOI (2D).
 np=size(xy,1); nt=numel(timesIN);
 if strcmp(config.projDim,'1D')
     s=centerline.projected_distances(:);
@@ -52,6 +82,7 @@ if ~isempty(xyQuery)
     else, queryS=zeros(size(xyQuery,1),1); end
     context.domainCoordinates=[context.domainCoordinates;expand(xyQuery,queryS,[0,timesIN(end)])];
 end
+% Observations kept by the outlier filter.
 allIds=repmat((1:np)',nt,1);
 valid=isfinite(clean(:));
 c=allCoordinates(valid,:); y=clean(valid); ids=allIds(valid);
@@ -96,6 +127,7 @@ if any(definition.assignedCovariance(:))
         residual.whitenedAssignedJacobian=residual.factor\(residual.assignedJacobian+fit.J*fit.assignedSensitivity);
     end
 end
+% Predictions on the output grid, at the input PS and at query points.
 times=(0:config.step_t_ST:timesIN(end))';
 dates=datesIN(1)+days(times);
 q=expand(gridXY,gridS,times);
@@ -144,6 +176,7 @@ allParameterCovariance(fit.free,fit.free)=parameterCovariance(1:nFree,1:nFree);
 assignedInfluence=eye(numel(fit.values));
 assignedInfluence(fit.free,:)=fit.assignedSensitivity(1:nFree,:);
 allParameterCovariance=allParameterCovariance+assignedInfluence*definition.assignedCovariance*assignedInfluence';
+% Provenance and diagnostics.
 metadata=struct('workflow','custom two-stage','family',config.procType, ...
     'dimension',config.projDim,'definition',definition,'parameterValues',fit.values, ...
     'parameterCovariance',allParameterCovariance,'estimatedParameterIndices',fit.free, ...
@@ -189,6 +222,7 @@ componentTable.RestoredTrend_mm=prediction.restoredTrend;
 writetable(componentTable,fullfile(outputDir,'custom_model_components.csv'));
 fprintf('Custom model completed. Diagnostics: %s\n',fullfile(outputDir,'custom_model.json'));
     function p=predictBatches(query,reference,label,startPercent,endPercent)
+        %PREDICTBATCHES Run predict in memory-bounded batches with progress.
         % Bound temporary matrices while allowing efficient BLAS-sized blocks.
         p=struct(); batch=max(1,min(1024,floor(128*2^20/(8*numel(y)*8))));
         clock=tic;
@@ -214,9 +248,11 @@ fprintf('Custom model completed. Diagnostics: %s\n',fullfile(outputDir,'custom_m
     end
 end
 function c=expand(xy,s,t)
+%EXPAND Space-time coordinates [x y s t] for every point at every epoch.
 n=size(xy,1); c=[repmat(xy,numel(t),1),repmat(s(:),numel(t),1),kron(t(:),ones(n,1))];
 end
 function s=projectQueries(q,xy,chainage)
+%PROJECTQUERIES Chainage of each query point projected on the centreline.
 s=zeros(size(q,1),1);
 for k=1:size(q,1)
     a=xy(1:end-1,:); delta=diff(xy);
@@ -227,6 +263,7 @@ for k=1:size(q,1)
 end
 end
 function copyfileIfNeeded(file,outputDir)
+%COPYFILEIFNEEDED Keep a copy of the user's model function with the results.
 if isempty(file), return; end
 [~,name,ext]=fileparts(file);
 folder=fullfile(outputDir,'custom_model_source'); if ~isfolder(folder), mkdir(folder); end

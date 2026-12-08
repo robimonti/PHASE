@@ -1,6 +1,15 @@
 function B=spaceTimeBasis(c,state,referenceDay)
-%SPACETIMEBASIS Native polynomial terms, scaled and referenced as displacements.
-% A smooth spatial coefficient field multiplies each temporal power.
+%SPACETIMEBASIS Basis matrix of a residual space-time mean field.
+%   B = phase_model_science.spaceTimeBasis(C, STATE, REFERENCEDAY) evaluates
+%   at coordinates C = [x y s t] the field described by STATE (see
+%   phase_model_science.selectResidualField).
+%
+%   Each column is a spatial term times a temporal term. Spatial terms are
+%   either a polynomial of degree STATE.spatialDegree (0-2) in normalised
+%   coordinates, or native cubic B-splines over STATE.spatialBounds.
+%   Temporal terms come from phase_model_science.trendBasis and are zero at
+%   REFERENCEDAY, so the field is a displacement relative to that epoch.
+%   Columns are grouped by temporal power: [S*T1, S*T2, ...].
 if strcmp(state.dimension,'1D'),z=c(:,3);else,z=c(:,1:2);end
 z=(z-state.origin)./state.spatialScale;
 if isfield(state,'spatialKind') && strcmp(state.spatialKind,'native cubic splines')
@@ -20,6 +29,7 @@ if isfield(state,'spatialKind') && strcmp(state.spatialKind,'native cubic spline
     if size(z,2)==1,S=reshape(sum(S,2),size(z,1),n+2);
     else,S=reshape(S,size(z,1),(n+2)^2);end
 else
+% Polynomial: 1, z, then squares and the cross product in 2D.
 S=ones(size(c,1),1);
 if state.spatialDegree>=1,S=[S z];end
 if state.spatialDegree>=2

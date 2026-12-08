@@ -1,5 +1,21 @@
 function mask=polynomialMask(count,originalDegree,protectedDegree,dimension,design)
-%POLYNOMIALMASK Retain native temporal interactions without extra spatial terms.
+%POLYNOMIALMASK Select which STmodel polynomial terms enter a refit.
+%   MASK = phase_model_science.polynomialMask(COUNT, ORIGINALDEGREE,
+%   PROTECTEDDEGREE, DIMENSION) returns a logical mask over the COUNT
+%   columns of the space-time polynomial basis used by STmodel.
+%   MASK = phase_model_science.polynomialMask(..., DESIGN) also checks each
+%   added column against the design matrix DESIGN.
+%
+%   With PROTECTEDDEGREE == 0 every term is kept. Otherwise the mask keeps
+%   the complete polynomial of ORIGINALDEGREE and adds only the terms that
+%   contain time (t, and t^2 when PROTECTEDDEGREE == 2). No extra purely
+%   spatial term is introduced. The index lists below follow STmodel's
+%   term ordering for 1D (s, t) and 2D (x, y, t) polynomials.
+%
+%   When DESIGN is given, an added term is skipped if it would make the
+%   retained columns linearly dependent (sparse or degenerate geometries).
+%
+%   See also phase_model_science.nativeTrendCheck.
 mask=true(count,1);
 if protectedDegree==0,return;end
 if strcmp(dimension,'1D')

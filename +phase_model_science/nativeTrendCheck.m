@@ -1,7 +1,24 @@
 function [retry,protectedDegree,polyDegree]=nativeTrendCheck(times,residuals,options,protectedDegree,polyDegree,folder,name)
-%NATIVETRENDCHECK Reuse the automatic engine's polynomial and uncertainty path.
-% At most one optional retry: add/protect temporal terms in the existing basis.
-% This is model selection, not an edit to observations or the outlier mask.
+%NATIVETRENDCHECK Decide whether an automatic engine must refit with time terms.
+%   [RETRY, PROTECTEDDEGREE, POLYDEGREE] = phase_model_science.nativeTrendCheck(
+%   TIMES, RESIDUALS, OPTIONS, PROTECTEDDEGREE, POLYDEGREE, FOLDER, NAME)
+%   inspects the residuals (PS x epochs, mm) of an automatic DET/STC fit with
+%   phase_model_science.temporalDiagnostic and, if a temporal drift remains,
+%   asks the engine to refit its polynomial once with temporal terms kept.
+%
+%   The requested degree follows OPTIONS.temporalTrend:
+%     'auto'      - largest degree suggested for the AOI mean or single PS;
+%     'linear'    - 1;   'quadratic' - 2;   'diagnose' - never refit.
+%   A retry happens only on the first pass (PROTECTEDDEGREE == 0). The
+%   returned PROTECTEDDEGREE is the degree whose time terms must survive
+%   model reduction; POLYDEGREE is raised to at least that degree, and one
+%   degree more in 'auto' mode when single PS drift differently.
+%
+%   Diagnostics are written to FOLDER/NAME.* when FOLDER is not empty.
+%   This is model selection: observations and outlier mask are unchanged.
+%
+%   See also phase_model_science.polynomialMask,
+%   phase_model_science.protectTemporalTerms.
 info=phase_model_science.temporalDiagnostic(times,residuals,folder,name);
 requested=0;
 switch options.temporalTrend

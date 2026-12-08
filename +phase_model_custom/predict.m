@@ -1,8 +1,22 @@
 function prediction = predict(q,referenceDay,c,ids,fit,residual)
-%PREDICT Two-stage estimate and covariance, including shared-data terms.
-% F=Jq*L, G=W*(I-J*L), total influence H=F+G.
-% STC error covariance: Kqq - H*Koq - Kqo*H' + H*Cyy*H'.
-% DET sampling covariance: H*N*H'. Nonlinear results use local derivatives.
+%PREDICT Predict displacement and its variance at query coordinates.
+%   P = phase_model_custom.predict(Q, REFERENCEDAY, C, IDS, FIT, RESIDUAL)
+%   combines the deterministic fit FIT (custom model plus optional
+%   residual field) and the residual model RESIDUAL ('STC' collocation or
+%   'DET' splines) at the query coordinates Q = [x y s t]. All values are
+%   relative to REFERENCEDAY. C and IDS are the observation coordinates and
+%   PS indices used for the fit.
+%
+%   P fields (one row per query, mm or mm^2):
+%     total, deterministic, residual, customDeterministic, temporalTrend,
+%     restoredTrend, variance, deterministicVariance, residualVariance and
+%     crossCovariance (variance = det + res + 2*cross).
+%
+%   With F = Jq*L and G = W*(I - J*L), the total influence is H = F + G.
+%     STC error covariance: Kqq - H*Koq - Kqo*H' + H*Cyy*H'
+%     DET sampling covariance: H*N*H'
+%   Assigned uncertainties of fixed parameters are added on top. Results
+%   for nonlinear models rely on local derivatives.
 reference=q; reference(:,4)=referenceDay;
 [m,Jall]=phase_model_custom.evaluate(fit.definition,fit.values,q,fit.context);
 [m0,J0all]=phase_model_custom.evaluate(fit.definition,fit.values,reference,fit.context);
@@ -25,6 +39,7 @@ if isfield(fit,'temporalTrend') && fit.temporalTrend.degree>0
     % estimated from those observations. Zero only its target contribution.
     Jq=[Jq double(restore)*Bq];
 end
+% Residual signal at the queries and its prior variance.
 if strcmp(residual.kind,'STC')
     K=phase_model_custom.kernel(q,c,residual.settings) ...
         -phase_model_custom.kernel(reference,c,residual.settings);
@@ -52,6 +67,7 @@ else
     stochastic=B*residual.coefficients;
     K=zeros(size(W)); targetVariance=zeros(size(q,1),1);
 end
+% Propagate the error of both stages, including their cross-covariance.
 if strcmp(residual.kind,'STC')
     if isfield(residual,'parameterCovariance')
         Pfit=residual.parameterCovariance;
@@ -82,6 +98,7 @@ residualVariance=targetVariance+sum(GC.*G,2)-2*sum(G.*K,2);
 cross=sum(FC.*G,2)-sum(F.*K,2);
 varianceScale=sum(HC.*H,2);
 end
+% Contribution of the assigned uncertainty of fixed parameters.
 if isfield(fit.definition,'assignedCovariance') && any(fit.definition.assignedCovariance(:))
     P=fit.definition.assignedCovariance;
     if isfield(residual,'assignedJacobian'), Jobs=residual.assignedJacobian;

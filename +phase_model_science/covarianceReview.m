@@ -1,5 +1,17 @@
 function info=covarianceReview(settings,meanInfo)
-%COVARIANCEREVIEW Descriptive fit checks; never certify stationarity from a fit.
+%COVARIANCEREVIEW Summarise how well the residual covariance model fits.
+%   INFO = phase_model_science.covarianceReview(SETTINGS, MEANINFO) computes,
+%   for the temporal and spatial kernels in SETTINGS, the pair-count weighted
+%   RMS difference between empirical and fitted covariance at nonzero lags,
+%   relative to the first empirical bin. MEANINFO (mean, rms) comes from
+%   phase_model_custom.meanDiagnostics.
+%
+%   INFO fields: status, timeRelativeRMSE, spaceRelativeRMSE, meanToRMS,
+%   scope and certifiesStationarity (always false).
+%
+%   A warning is raised when |mean|/RMS > 0.1 or a relative fit error
+%   exceeds 0.5. These are descriptive checks: a good fit never proves that
+%   the residuals are stationary.
 info=struct('status','diagnostics available','certifiesStationarity',false, ...
     'scope','Weighted discrepancy and residual-mean checks only. Conditional kernel fit, not a stationarity test.');
 for axis={'Time','Space'}

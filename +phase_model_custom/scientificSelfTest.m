@@ -1,5 +1,11 @@
 function result=scientificSelfTest()
-%SCIENTIFICSELFTEST Local propagation oracle, assigned uncertainty and mean.
+%SCIENTIFICSELFTEST Self-test of the custom model's scientific core.
+%   RESULT = phase_model_custom.scientificSelfTest() checks, on synthetic
+%   data: predicted variances against an independent covariance oracle,
+%   cached whitening, exact fixed models, assigned parameter uncertainty,
+%   the optional constant offset, rejection of invalid definitions, the
+%   supplied DSC example and the expression/function source selector.
+%   Run in MATLAB; it errors on the first failed assertion.
 root=phase_model_beta.projectRoot();addpath(fullfile(root,'MatlabFunctions'));
 stream=RandStream('mt19937ar','Seed',7101);
 config=phase_model_beta.defaultConfig();config.customParameters='[{"name":"a","value":0.02,"estimate":true}]';
@@ -96,6 +102,7 @@ result=struct('ok',true,'message','Scientific tests passed: covariance oracle, M
 disp(result.message);
 end
 function mustFail(action)
+%MUSTFAIL Assert that ACTION throws an error.
 failed=false;try,action();catch,failed=true;end
 assert(failed,'Invalid scientific model accepted.');
 end

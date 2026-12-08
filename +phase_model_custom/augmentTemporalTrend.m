@@ -1,8 +1,27 @@
 function fit=augmentTemporalTrend(fit,c,y,ids,config,folder)
-%AUGMENTTEMPORALTREND A second, optional mean fit with shared-data derivatives.
-% beta = M*(y-m(theta(y))); D(beta)/D(y) = M - M*J*L.
-% Appending these derivatives preserves cross covariance with both the custom
-% fit and the residual prediction; fixed custom parameters remain fixed.
+%AUGMENTTEMPORALTREND Add a residual mean field to a custom deterministic fit.
+%   FIT = phase_model_custom.augmentTemporalTrend(FIT, C, Y, IDS, CONFIG,
+%   FOLDER) fits, on the residuals Y - FIT.mean, a second deterministic
+%   component and appends it to FIT (mean, J, L, assignedSensitivity and
+%   temporalTrend).
+%
+%   Two policies, chosen by CONFIG.customResidualField:
+%     'automatic' (default) - a space-time field selected by
+%                    phase_model_science.selectResidualField; if none is
+%                    accepted but the AOI mean drifts, a common temporal
+%                    polynomial is used instead;
+%     'common'     - a temporal polynomial of the degree set by
+%                    CONFIG.temporalTrend ('auto', 'linear', 'quadratic').
+%
+%   The coefficients are beta = M*(y - m(theta(y))), so their derivative
+%   with respect to the observations is M - M*J*L. Appending it to FIT.L
+%   keeps the cross-covariance with the custom parameters and with the
+%   residual prediction. Fixed custom parameters stay fixed.
+%
+%   Diagnostics before and after the correction are written to FOLDER as
+%   temporal_before.* and temporal_after.* (skipped when FOLDER is '').
+%
+%   See also phase_model_custom.fitDeterministic, phase_model_custom.predict.
 options=phase_model_science.options(config);
 [~,it]=ismember(c(:,4),fit.context.times);
 matrix=nan(size(fit.context.xy,1),numel(fit.context.times));
@@ -47,6 +66,7 @@ else
     M=pinv(B);
     beta=M*(y-fit.mean);
 end
+% Append the field and its sensitivities to the deterministic fit.
 Ltrend=M-(M*fit.J)*fit.L;
 [~,assignedJ]=phase_model_custom.evaluate(fit.definition,fit.values,c,fit.context);
 assignedTrend=-M*(assignedJ+fit.J*fit.assignedSensitivity);

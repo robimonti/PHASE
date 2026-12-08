@@ -1,5 +1,21 @@
 function options=options(config)
-%OPTIONS Shared residual controls for automatic/custom DET and STC.
+%OPTIONS Validated residual controls shared by automatic and custom models.
+%   OPTIONS = phase_model_science.options(CONFIG) copies the residual
+%   controls from CONFIG (any struct, e.g. a Model configuration) over the
+%   defaults below and validates them:
+%     temporalTrend        - 'auto' (default), 'diagnose', 'linear' or
+%                            'quadratic'.
+%     correlationSpace     - Suggested spatial correlation length [m], or
+%                            NaN to keep the automatic fit.
+%     correlationTime      - Suggested temporal correlation length [days].
+%     correlationTolerance - Allowed deviation from a suggested length, in
+%                            percent (0 < value < 100; default 25).
+%     correlationSpaceMax, correlationTimeMax
+%                          - Upper limits for the fitted lengths, or NaN.
+%
+%   Errors with PHASE:residualOptions or PHASE:correlationRange.
+%
+%   See also phase_model_science.constrainCovariance.
 options=struct('temporalTrend','auto','correlationSpace',NaN, ...
     'correlationTime',NaN,'correlationTolerance',25, ...
     'correlationSpaceMax',NaN,'correlationTimeMax',NaN);
