@@ -18,3 +18,13 @@ latest GitHub Release and must not run this archived executable.
 Do not copy these MLAPP files into a current installation. They remain here
 only to reproduce the extracted editable engines and to inspect historical
 projects.
+
+## Archived notes
+
+`docs/` holds the PHASE 6 implementation notes of the three standalone
+applications and the PHASE 6.1 Windows acceptance test. They describe the
+former `*_beta` launchers and are kept only as history.
+
+The `tools/apply_*.py` scripts that patched the `.mlapp` files during the
+PHASE 6 migration were removed from `tools/` once those applications were
+archived; they remain available in the git history.

@@ -94,7 +94,7 @@ deformation estimates against independent observations where possible.
 - [PHASE 7.2.6 user manual](PHASE_Manual.pdf) ([editable LaTeX source](Documenti/PHASE_Manual_LaTeX/main.tex))
 - [Release notes](RELEASE_NOTES.md)
 - [Installer and release preparation](installer/README.md)
-- [Scientific export corrections](docs/PSI_EXPORT_CORRECTIONS.md)
+- [Scientific export corrections](Documenti/PSI_EXPORT_CORRECTIONS.md)
 - [Third-party components and source code](Documenti/PHASE_7_THIRD_PARTY.md)
 - [Archived detailed PHASE 6 guide](Documenti/PHASE6_GUIDE.md)
 

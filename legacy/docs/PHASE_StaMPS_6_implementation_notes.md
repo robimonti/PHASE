@@ -103,4 +103,4 @@ Use a copy of an already completed `ASC_*`/`DSC_*` folder.
    app on the same input dataset.
 
 The complete release acceptance procedure is documented in
-`WINDOWS_ACCEPTANCE_TEST.md`.
+`PHASE_6_1_WINDOWS_ACCEPTANCE_TEST.md`.

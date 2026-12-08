@@ -46,6 +46,9 @@ PHASE_Preprocessing/snap2stamps/bin/snap2stamps_*.bat
 # Module 2 run output folders
 output_*/
 
+# ASF downloader runtime state (requests, results, login status)
+downloadasf/*.json
+
 # Log files
 *.log
 
