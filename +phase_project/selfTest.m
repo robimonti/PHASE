@@ -75,6 +75,7 @@ modules = {'model','preprocessing','stamps'};
 for k = 1:numel(modules)
     uiDir = phase_project.uiRuntime(sources{k},modules{k},uiCache);
     assert(isfile(fullfile(uiDir,'index.html')));
+    assert(isfile(fullfile(uiDir,'map.js')));
     assert(isfolder(fullfile(uiDir,'runtime_logs')));
     assert(isfolder(fullfile(uiDir,'map_tiles')));
 end

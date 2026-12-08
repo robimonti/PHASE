@@ -61,9 +61,13 @@ def test_geometry_helper_is_portable_and_matches_its_source():
     assert int.from_bytes(compiled[6:8], 'big') == 52
 
 
-def test_shared_map_controls_do_not_diverge_between_modules():
-    ui = BIN.parents[1]
-    assert (ui/'phase_preprocessing_ui/quality.js').read_bytes() == (ui/'phase_stamps_ui/quality.js').read_bytes()
+def test_shared_map_scripts_exist_once():
+    root = BIN.parents[2]
+    for name in ('map.js', 'quality.js'):
+        assert (root/'phase_shared_ui'/name).is_file()
+        for module in ('PHASE_Preprocessing/phase_preprocessing_ui',
+                       'PHASE_Preprocessing/phase_stamps_ui', 'phase_model_ui'):
+            assert not (root/module/name).exists()
 
 
 def test_cell_aggregation_does_not_wrap_invalid_coordinates_or_reverse_north():

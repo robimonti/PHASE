@@ -272,8 +272,11 @@ def test_model_app_supports_interactive_polygon_aoi(phase_root):
     assert "new PhaseMap" in js
     assert 'send("MapAoiChanged"' in js
     assert '<script src="map.js"></script>' in html
-    assert "../PHASE_Preprocessing/phase_preprocessing_ui/map.js" not in html
-    assert "copyfile(mapSource,mapTarget,'f')" in controller
+    assert "../" not in html
+    assert not (phase_root / "phase_model_ui" / "map.js").exists()
+    runtime = _text(phase_root / "+phase_project" / "uiRuntime.m")
+    assert "fullfile(phase_project.installationRoot(),'phase_shared_ui')" in runtime
+    assert runtime.index("copyFiles(sharedDir,uiDir);") < runtime.index("copyFiles(sourceDir,uiDir);")
     assert "obj.ensureAssets();" in controller
 
 

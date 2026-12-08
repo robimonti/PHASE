@@ -65,8 +65,8 @@ REQUIRED_FILES = (
     "PHASE_Preprocessing/snap2stamps/java/PhaseQualityGeometry.class",
     "PHASE_Preprocessing/snap2stamps/java/PhaseQualityGeometry.java",
     "PHASE_Preprocessing/snap2stamps/java/PhaseQualityGeometry.build.json",
-    "PHASE_Preprocessing/phase_preprocessing_ui/quality.js",
-    "PHASE_Preprocessing/phase_stamps_ui/quality.js",
+    "phase_shared_ui/map.js",
+    "phase_shared_ui/quality.js",
     "+phase_model/App.m",
     "+phase_model/ProcessingEngine.m",
 )

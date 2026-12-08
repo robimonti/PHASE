@@ -31,7 +31,7 @@ required = {
     fullfile(rootDir, 'phase_model_ui', 'index.html')
     fullfile(rootDir, 'phase_model_ui', 'app.js')
     fullfile(rootDir, 'phase_model_ui', 'styles.css')
-    fullfile(rootDir, 'PHASE_Preprocessing', 'phase_preprocessing_ui', 'map.js')
+    fullfile(rootDir, 'phase_shared_ui', 'map.js')
 };
 
 missing = required(~cellfun(@(path) exist(path, 'file') == 2 || ...

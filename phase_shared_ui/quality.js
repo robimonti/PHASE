@@ -5,7 +5,8 @@
  *
  * Geographic screening cells are drawn row by row in Mercator, so a WGS84
  * raster is never stretched as though latitude were a Mercator coordinate.
- * Shared file: phase_stamps_ui/quality.js is an identical copy.
+ * Shared by the Preprocessing and StaMPS interfaces (staged beside each page
+ * by phase_project.uiRuntime); load it after map.js.
  */
 class PhaseQualityMap extends PhaseMap {
   /** Add the screening canvas between the imagery and label tiles. */

@@ -4,8 +4,8 @@
  * Dependency-free vector map used inside MATLAB uihtml.
  * Coordinates crossing the MATLAB/JavaScript boundary are always [lon, lat].
  *
- * Shared file: phase_stamps_ui/map.js is an identical copy, and the
- * Model app copies this file into its UI folder at start-up.
+ * Shared by the Preprocessing, StaMPS and Model interfaces:
+ * phase_project.uiRuntime copies it beside each staged page.
  */
 class PhaseMap {
   /**

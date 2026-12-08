@@ -1,13 +1,17 @@
 function uiDir = uiRuntime(sourceDir, module, cacheRoot)
 %UIRUNTIME Copy a module's HTML interface to a writable per-user folder.
-%   UIDIR = phase_project.uiRuntime(SOURCEDIR, MODULE) copies the files of
-%   SOURCEDIR (and its assets/ subfolder) to <prefdir>/PHASE/ui/<MODULE>
-%   and returns that folder. UIDIR = phase_project.uiRuntime(..., CACHEROOT)
+%   UIDIR = phase_project.uiRuntime(SOURCEDIR, MODULE) copies the shared
+%   scripts of <installation>/phase_shared_ui (map.js, quality.js), then the
+%   files of SOURCEDIR (and its assets/ subfolder), to
+%   <prefdir>/PHASE/ui/<MODULE> and returns that folder. A file of SOURCEDIR
+%   replaces a shared file of the same name. UIDIR = phase_project.uiRuntime(..., CACHEROOT)
 %   uses CACHEROOT instead of <prefdir>/PHASE/ui.
 %
 %   The installation stays read-only. Generated map tiles (map_tiles/) and
 %   live logs (runtime_logs/) are written beside the staged HTML so that
-%   uihtml can load them through relative URLs.
+%   uihtml can load them through relative URLs. Shared scripts are copied
+%   rather than loaded through "../", which uihtml on Windows does not
+%   reliably allow.
 %
 %   MODULE may only contain lowercase letters, digits, '_' and '-'.
 
@@ -21,15 +25,12 @@ if nargin < 3 || isempty(cacheRoot)
 end
 uiDir = fullfile(char(string(cacheRoot)),module);
 ensureFolder(uiDir);
-sourceFiles = dir(sourceDir);
-for k = 1:numel(sourceFiles)
-    name = sourceFiles(k).name;
-    if sourceFiles(k).isdir || startsWith(name,'.'), continue; end
-    [ok,message] = copyfile(fullfile(sourceDir,name),fullfile(uiDir,name),'f');
-    if ~ok
-        error('PHASE:UiRuntimeCopyFailed','Could not stage %s: %s',name,message);
-    end
+sharedDir = fullfile(phase_project.installationRoot(),'phase_shared_ui');
+if ~isfolder(sharedDir)
+    error('PHASE:UiRuntimeMissingShared','Shared PHASE UI scripts are missing: %s',sharedDir);
 end
+copyFiles(sharedDir,uiDir);
+copyFiles(sourceDir,uiDir);
 sourceAssets = fullfile(sourceDir,'assets');
 if isfolder(sourceAssets)
     assetsDir = fullfile(uiDir,'assets');
@@ -49,6 +50,19 @@ ensureFolder(fullfile(uiDir,'runtime_logs'));
 ensureFolder(fullfile(uiDir,'map_tiles'));
 if ~isfile(fullfile(uiDir,'index.html'))
     error('PHASE:UiRuntimeMissingHtml','No index.html in %s.',uiDir);
+end
+end
+
+function copyFiles(sourceDir, targetDir)
+%COPYFILES Copy the files (not folders, not dot files) of SOURCEDIR to TARGETDIR.
+sourceFiles = dir(sourceDir);
+for k = 1:numel(sourceFiles)
+    name = sourceFiles(k).name;
+    if sourceFiles(k).isdir || startsWith(name,'.'), continue; end
+    [ok,message] = copyfile(fullfile(sourceDir,name),fullfile(targetDir,name),'f');
+    if ~ok
+        error('PHASE:UiRuntimeCopyFailed','Could not stage %s: %s',name,message);
+    end
 end
 end
 

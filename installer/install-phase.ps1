@@ -2896,8 +2896,8 @@ function Assert-PhaseStandaloneRuntime {
         'PHASE_Preprocessing\snap2stamps\java\PhaseQualityGeometry.class',
         'PHASE_Preprocessing\snap2stamps\java\PhaseQualityGeometry.java',
         'PHASE_Preprocessing\snap2stamps\java\PhaseQualityGeometry.build.json',
-        'PHASE_Preprocessing\phase_preprocessing_ui\quality.js',
-        'PHASE_Preprocessing\phase_stamps_ui\quality.js',
+        'phase_shared_ui\map.js',
+        'phase_shared_ui\quality.js',
         '+phase_model\App.m',
         '+phase_model\ProcessingEngine.m',
         '+phase_model\exportFigure.m',
@@ -2912,7 +2912,6 @@ function Assert-PhaseStandaloneRuntime {
         'PHASE_Preprocessing\phase_preprocessing_ui\index.html',
         'PHASE_Preprocessing\phase_stamps_ui\index.html',
         'phase_model_ui\index.html',
-        'PHASE_Preprocessing\phase_preprocessing_ui\map.js',
         'tools\srtm_precache.py',
         'tools\snap_dim_version_check.py'
     )

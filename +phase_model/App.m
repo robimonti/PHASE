@@ -741,7 +741,7 @@ classdef App < handle
         end
 
         function ensureAssets(obj)
-            %ENSUREASSETS Copy logos and the shared map script next to the page.
+            %ENSUREASSETS Copy the logos next to the staged page.
             assetsDir = fullfile(obj.UiDir,'assets');
             if ~isfolder(assetsDir), mkdir(assetsDir); end
             assets = {
@@ -752,23 +752,6 @@ classdef App < handle
                 if isfile(assets{k,1}) && ~isfile(assets{k,2})
                     copyfile(assets{k,1},assets{k,2});
                 end
-            end
-
-            % uihtml on Windows does not reliably allow a page to load a
-            % script through "../" from a sibling directory. Keep the shared
-            % map implementation authoritative, but stage a local copy beside
-            % the Model page before the HTML component is constructed.
-            mapSource = fullfile(obj.RootDir,'PHASE_Preprocessing', ...
-                'phase_preprocessing_ui','map.js');
-            mapTarget = fullfile(obj.UiDir,'map.js');
-            if ~isfile(mapSource)
-                error('PHASE_Model:mapRuntimeMissing', ...
-                    'The shared PHASE map runtime is missing: %s', mapSource);
-            end
-            [copied,message] = copyfile(mapSource,mapTarget,'f');
-            if ~copied
-                error('PHASE_Model:mapRuntimeCopyFailed', ...
-                    'Could not prepare the local Model map runtime: %s', message);
             end
         end
     end

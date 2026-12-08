@@ -128,7 +128,7 @@ def test_preprocessing_app_ui_uses_local_code_phase_module_1a_and_cached_esri_ti
     ui = phase_root / "PHASE_Preprocessing" / "phase_preprocessing_ui"
     html = _text(ui / "index.html")
     js = _text(ui / "app.js")
-    map_js = _text(ui / "map.js")
+    map_js = _text(phase_root / "phase_shared_ui" / "map.js")
     css = _text(ui / "styles.css")
     for asset in ("PHASE_logo.png", "PHASE_mod1a.png"):
         assert (ui / "assets" / asset).is_file()
@@ -209,9 +209,7 @@ def test_preprocessing_app_map_is_embedded_and_updates_both_aoi_contracts(phase_
     controller = _text(package / "App.m")
     footprints = _text(package / "collectFootprints.m")
     map_base = _text(package / "mapBase.m")
-    map_js = _text(
-        phase_root / "PHASE_Preprocessing" / "phase_preprocessing_ui" / "map.js"
-    )
+    map_js = _text(phase_root / "phase_shared_ui" / "map.js")
 
     assert "phase_preprocessing.mapBase()" in controller
     assert "phase_preprocessing.collectFootprints" in controller
