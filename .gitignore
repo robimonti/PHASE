@@ -75,6 +75,8 @@ Phase.zip
 *.7z
 
 # Internal/working material - keep local, never commit to the repo
+OLD/
+legacy/
 docs/
 .claude/
 Roberto*/

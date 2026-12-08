@@ -108,13 +108,9 @@ def test_production_launchers_wrap_the_validated_standalone_engines(phase_root):
     assert not (phase_root / "PHASE_Preprocessing.mlapp").exists()
     assert not (phase_root / "PHASE_model.mlapp").exists()
     assert not (phase_root / "PHASE_Preprocessing" / "PHASE_StaMPS.mlapp").exists()
-    assert (phase_root / "legacy" / "PHASE_Preprocessing.mlapp").is_file()
-    assert (phase_root / "legacy" / "PHASE_model.mlapp").is_file()
-    assert (phase_root / "legacy" / "PHASE_Preprocessing" / "PHASE_StaMPS.mlapp").is_file()
     notes = (phase_root / "RELEASE_NOTES.md").read_text(encoding="utf-8")
     readme = (phase_root / "README.md").read_text(encoding="utf-8")
     assert "Do not clone the repository" in notes
     assert "GitHub Releases" in readme
     assert "**Code → Download ZIP** as an installer" in readme
     assert not (phase_root / "installer" / "install-phase.exe").exists()
-    assert (phase_root / "legacy" / "install-phase-pre-v6.exe").is_file()

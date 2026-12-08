@@ -98,5 +98,5 @@ deformation estimates against independent observations where possible.
 - [Third-party components and source code](Documenti/PHASE_7_THIRD_PARTY.md)
 - [Archived detailed PHASE 6 guide](Documenti/PHASE6_GUIDE.md)
 
-The archived standalone PHASE 6 applications are in [`legacy/`](legacy/README.md)
-for provenance; new users should open the unified PHASE hub.
+The standalone PHASE 6 applications are no longer part of the repository;
+they remain available in the git history and in the PHASE 6 releases.

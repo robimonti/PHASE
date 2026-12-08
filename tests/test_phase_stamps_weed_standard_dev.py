@@ -1,26 +1,5 @@
-import re
-import zipfile
-
-
-def _stable_xml(phase_root):
-    path = phase_root / "legacy" / "PHASE_Preprocessing" / "PHASE_StaMPS.mlapp"
-    with zipfile.ZipFile(path) as app:
-        return app.read("matlab/document.xml").decode("utf-8")
-
-
 def _text(path):
     return path.read_text(encoding="utf-8")
-
-
-def test_stable_weed_standard_dev_uses_range_and_one_decimal(phase_root):
-    xml = _stable_xml(phase_root)
-    declarations = re.findall(
-        r"app\.weed_standard_devEditField\.Limits\s*=\s*\[([^]]+)\];",
-        xml,
-    )
-    assert declarations == ["0 100"]
-    assert "app.weed_standard_devEditField.RoundFractionalValues = 'off';" in xml
-    assert "app.weed_standard_devEditField.ValueDisplayFormat = '%.1f';" in xml
 
 
 def test_beta_weed_standard_dev_supports_two_decimal_places(phase_root):

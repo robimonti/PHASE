@@ -21,8 +21,8 @@ and [installer guide](../installer/README.md).
 
 PHASE 7 opens one hub with **Project**, **Preprocessing**, **StaMPS PSI**, and
 **Displacement Modeling** sections. One installation manages projects stored
-anywhere. The PHASE 6 applications remain in [`legacy`](legacy/README.md) for
-provenance.
+anywhere. The PHASE 6 applications are no longer in the repository; they
+remain available in the git history and in the PHASE 6 releases.
 
 ![Logo](https://github.com/user-attachments/assets/5bf0b784-c5e6-4e6c-8df5-2da8808263d3)
 

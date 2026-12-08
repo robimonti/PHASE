@@ -1,14 +1,8 @@
 import re
-import zipfile
 
 
 def _text(path):
     return path.read_text(encoding="utf-8")
-
-
-def _stable_xml(phase_root):
-    with zipfile.ZipFile(phase_root / "legacy" / "PHASE_Preprocessing" / "PHASE_StaMPS.mlapp") as app:
-        return app.read("matlab/document.xml").decode("utf-8")
 
 
 def test_beta_has_a_text_launcher_and_no_new_mlapp(phase_root):
@@ -96,30 +90,15 @@ def test_beta_backend_retains_stable_engine_with_explicit_export_customizations(
     assert "ts_export_batch" in generated
 
 
-def test_beta_backend_preserves_stable_setparm_and_stamps_calls(phase_root):
-    stable = _stable_xml(phase_root)
+def test_beta_backend_uses_density_selection_and_full_step_range(phase_root):
     backend = _text(
         phase_root
         / "PHASE_Preprocessing"
         / "+phase_stamps_beta"
         / "runProcessing.m"
     )
-    callback = stable[
-        stable.index("function StartButtonPushed(app, event)") :
-        stable.index("% Button pushed function: LoadButton")
-    ]
-    pattern = r"setparm(?:_aps)?\([^\n]+"
-    backend_calls = [call.rstrip() for call in re.findall(pattern, backend)]
-    stable_calls = [call.rstrip() for call in re.findall(pattern, callback)]
-    assert [
-        call for call in backend_calls
-        if not call.startswith("setparm('density_rand'")
-    ] == stable_calls
     assert "if strcmpi(select_method, 'DENSITY')" in backend
     assert "setparm('density_rand', density_rand)" in backend
-    assert [call.rstrip() for call in re.findall(r"stamps\([^\n]+", backend)] == [
-        call.rstrip() for call in re.findall(r"stamps\([^\n]+", callback)
-    ]
     assert "stamps(stamps_first_step, stamps_last_step); % execute the complete range" in backend
     assert "stamps(stamps_first_step,7)" not in backend
 
