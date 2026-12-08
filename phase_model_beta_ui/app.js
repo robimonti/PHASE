@@ -1,5 +1,6 @@
 "use strict";
 
+/** State of the Displacement Modeling interface (uihtml front end of phase_model_beta.App). */
 const ModelUI = {
   bridge: null,
   state: null,
@@ -17,6 +18,7 @@ const ModelUI = {
   mapAoiSignature: "",
 };
 
+/** uihtml entry point: connect the MATLAB bridge and request the first state. */
 function setup(htmlComponent) {
   ModelUI.bridge = htmlComponent;
   htmlComponent.addEventListener("DataChanged", () => receiveState(htmlComponent.Data));
@@ -29,6 +31,7 @@ function setup(htmlComponent) {
   if (htmlComponent.Data) receiveState(htmlComponent.Data);
 }
 
+/** Attach handlers to the controls in index.html and create the AOI map (runs once). */
 function wireStaticControls() {
   if (wireStaticControls.done) return;
   wireStaticControls.done = true;
@@ -70,6 +73,7 @@ function wireStaticControls() {
   }
 }
 
+/** Adopt a new state from MATLAB and redraw everything. */
 function receiveState(state) {
   if (!state || state.kind !== "state") return;
   const wasRunning = Boolean(ModelUI.state?.running);
@@ -91,6 +95,7 @@ function receiveState(state) {
   syncLiveLogPolling();
 }
 
+/** Apply a status-only update (running, progress, dirty flag). */
 function receiveStatus(status) {
   if (!status || !ModelUI.state) return;
   ModelUI.state = { ...ModelUI.state, ...status };
@@ -101,6 +106,7 @@ function receiveStatus(status) {
   syncLiveLogPolling();
 }
 
+/** Redraw every part of the interface from ModelUI. */
 function renderAll() {
   renderNavigation();
   renderPage();
@@ -112,6 +118,7 @@ function renderAll() {
   byId("version").textContent = `PHASE Model ${ModelUI.state?.version || ""}`.trim();
 }
 
+/** Settings groups that apply to the selected processing type and dimension. */
 function visibleGroups() {
   const dimension = ModelUI.config.projDim || "1D";
   const temporal = ["temporal", "temporal&NNI"].includes(ModelUI.config.procType);
@@ -125,6 +132,7 @@ function visibleGroups() {
   });
 }
 
+/** Sidebar: one entry per visible settings group, then the run monitor. */
 function renderNavigation() {
   const nav = byId("navigation");
   nav.innerHTML = `<div class="nav-label">Configuration</div>`;
@@ -145,6 +153,7 @@ function renderNavigation() {
   nav.appendChild(monitor);
 }
 
+/** Keep the edited values and show page ID. */
 function switchPage(id) {
   collectVisibleForm(false);
   ModelUI.active = id;
@@ -152,6 +161,7 @@ function switchPage(id) {
   renderPage();
 }
 
+/** Show the run monitor or the form of the active settings group. */
 function renderPage() {
   byId("form-page").classList.toggle("active", ModelUI.active !== "run");
   byId("run-page").classList.toggle("active", ModelUI.active === "run");
@@ -299,6 +309,7 @@ function renderPage() {
   if (group.id === "aoi") window.setTimeout(() => ModelUI.aoiMap?.queueRender(),30);
 }
 
+/** Explanatory note above the fields of some groups. */
 function renderContextNote(groupId) {
   const note = byId("context-note");
   let message = "";
@@ -321,6 +332,7 @@ function renderContextNote(groupId) {
   note.classList.toggle("hidden", !message);
 }
 
+/** Field card: label, unit, control, optional Browse button and description. */
 function createField(meta) {
   const card = document.createElement("div");
   card.className = `field-card${meta.type === "path" ? " wide" : ""}`;
@@ -361,6 +373,7 @@ function createField(meta) {
   return card;
 }
 
+/** Card that asks MATLAB for a padded AOI around every valid PS. */
 function createFullPsExtentAction() {
   const card = document.createElement("div");
   card.className = "field-card wide aoi-extent-card";
@@ -379,6 +392,7 @@ function createFullPsExtentAction() {
   return card;
 }
 
+/** Input control for a field: dedicated editors, toggle, choice, number, date or text. */
 function createControl(meta) {
   if (meta.id === "customParameters") return createCustomParameterEditor(meta);
   if (meta.id === "queryPoints") return createQueryPointEditor(meta);
@@ -472,6 +486,7 @@ function createControl(meta) {
   return control;
 }
 
+/** True for fields whose value changes which other fields are relevant. */
 function dependencyDriver(id) {
   return [
     "flag_AOIbb", "projDim", "procType", "varNoise_method", "coll_proc",
@@ -486,6 +501,7 @@ function dependencyDriver(id) {
   ].includes(id);
 }
 
+/** Whether a field applies to the current settings. */
 function isRelevant(meta) {
   const c = ModelUI.config;
   const spatial = ["spatialDET", "spatialSTC"].includes(c.procType);
@@ -555,6 +571,7 @@ function isRelevant(meta) {
   return true;
 }
 
+/** "method" or "value" for fields laid out as method/value pairs, else "". */
 function pairRole(id) {
   const methods = new Set([
     "varNoise_method", "coll_proc", "num_spl_method", "lambda_method",
@@ -583,17 +600,20 @@ function pairRole(id) {
   return "";
 }
 
+/** Layout class of the temporal and spatial covariance-model fields. */
 function covarianceModelRole(id) {
   if (["tCovModel_STC1D", "tCovModel_STC2D"].includes(id)) return "covariance-temporal";
   if (["sCovModel_STC1D", "sCovModel_STC2D"].includes(id)) return "covariance-spatial";
   return "";
 }
 
+/** Copy the visible form values into ModelUI.config; NOTIFY tells MATLAB. */
 function collectVisibleForm(notify = true) {
   document.querySelectorAll("[data-config-field]").forEach(collectControl);
   if (notify) localChange();
 }
 
+/** Copy one control value into ModelUI.config, with dependent resets. */
 function collectControl(control) {
   const id = control.dataset.configField;
   const type = control.dataset.controlType;
@@ -613,6 +633,7 @@ function collectControl(control) {
   }
 }
 
+/** Table editor of the query points, stored as JSON in a hidden field. */
 function createQueryPointEditor(meta) {
   const wrapper = document.createElement("div");
   wrapper.className = "custom-parameter-editor";
@@ -660,6 +681,7 @@ function createQueryPointEditor(meta) {
   draw();wrapper.append(storage,table,add);return wrapper;
 }
 
+/** Table editor of the custom-model parameters, stored as JSON in a hidden field. */
 function createCustomParameterEditor(meta) {
   const wrapper = document.createElement("div");
   wrapper.className = "custom-parameter-editor";
@@ -732,6 +754,7 @@ function createCustomParameterEditor(meta) {
   return wrapper;
 }
 
+/** Mark the settings as unsaved; NOTIFY sends them to MATLAB. */
 function localChange(notify = true) {
   ModelUI.localDirty = true;
   if (ModelUI.state) {
@@ -745,11 +768,13 @@ function localChange(notify = true) {
   if (notify) send("Changed", payload());
 }
 
+/** Send the settings to MATLAB for saving. */
 function save() {
   collectVisibleForm(false);
   send("Save", payload());
 }
 
+/** Send the settings and start modelling; show the run monitor. */
 function start() {
   collectVisibleForm(false);
   ModelUI.active = "run";
@@ -758,8 +783,10 @@ function start() {
   send("Start", payload());
 }
 
+/** Settings payload sent to MATLAB. */
 function payload() { return { config: { ...ModelUI.config } }; }
 
+/** Status indicator and button states. */
 function renderStatus() {
   const state = ModelUI.state || {};
   const status = state.status || "idle";
@@ -775,6 +802,7 @@ function renderStatus() {
   byId("stop-button").disabled = !running;
 }
 
+/** AOI map: drawn polygon or AOI shapefile, PS footprints; zoom when the AOI changes. */
 function renderMap() {
   if (!ModelUI.aoiMap || !ModelUI.state?.map) return;
   const polygon = ModelUI.config.flag_AOIbb ? matrix(ModelUI.state.map.polygon?.length
@@ -800,10 +828,12 @@ function renderMap() {
   updateMapMeta(visibleAoi, selectedFootprints.length);
 }
 
+/** Reload the basemap tiles MATLAB has cached. */
 function handleMapTilesReady(data) {
   ModelUI.aoiMap?.retryTiles(asArray(data?.keys));
 }
 
+/** Store the AOI drawn on the map (polygon and bounding box) and send it to MATLAB. */
 function handleMapPolygon(polygon) {
   const closed = closePolygon(polygon);
   if (closed.length < 4) return;
@@ -824,6 +854,7 @@ function handleMapPolygon(polygon) {
   send("MapAoiChanged", { polygon: closed, bbox });
 }
 
+/** Draw the AOI rectangle given by the bounding-box fields. */
 function useCoordinateRectangle() {
   collectVisibleForm(false);
   const values = ["lonMinAOI","lonMaxAOI","latMinAOI","latMaxAOI"]
@@ -837,6 +868,7 @@ function useCoordinateRectangle() {
   handleMapPolygon(polygon);
 }
 
+/** Bounding box and vertex (or part) count under the AOI map. */
 function updateMapMeta(polygon, partCount = 1) {
   const points = matrix(polygon);
   if (!points.length) {
@@ -851,6 +883,7 @@ function updateMapMeta(polygon, partCount = 1) {
     : `${Math.max(0,points.length-1)} vertices`;
 }
 
+/** Progress bars, phase and elapsed time (extrapolated while running). */
 function renderProgress() {
   const progress = ModelUI.state?.progress || { percentage: 0, phase: "Ready", elapsedSeconds: 0 };
   const percentage = Math.max(0, Math.min(100, Number(progress.percentage) || 0));
@@ -865,6 +898,7 @@ function renderProgress() {
   byId("run-model-summary").textContent = `${processingLabel()} · ${ModelUI.config.projDim || "1D"}`;
 }
 
+/** Readable name of the selected processing type. */
 function processingLabel() {
   const labels = {
     temporal: "Temporal",
@@ -875,6 +909,7 @@ function processingLabel() {
   return labels[ModelUI.config.procType] || textValue(ModelUI.config.procType);
 }
 
+/** Keep the last 800 log entries; redraw unless the live diary is shown. */
 function appendLog(entry) {
   if (!entry) return;
   ModelUI.logs.push(entry);
@@ -882,6 +917,7 @@ function appendLog(entry) {
   if (!ModelUI.liveLines.length) renderLogs();
 }
 
+/** Rebuild the console from the live MATLAB diary, or from the app log. */
 function renderLogs() {
   const consoleNode = byId("console");
   consoleNode.innerHTML = "";
@@ -895,6 +931,7 @@ function renderLogs() {
   consoleNode.scrollTop = consoleNode.scrollHeight;
 }
 
+/** Console line with time and message. */
 function logElement(entry) {
   const line = document.createElement("div");
   line.className = "log-line";
@@ -904,6 +941,7 @@ function logElement(entry) {
   return line;
 }
 
+/** Poll the MATLAB diary every 500 ms while running; read it once more at the end. */
 function syncLiveLogPolling() {
   const url = ModelUI.state?.liveLogUrl;
   if (!url) return;
@@ -918,6 +956,7 @@ function syncLiveLogPolling() {
   }
 }
 
+/** Fetch the diary file and show its lines. */
 async function pollLiveLog() {
   const url = ModelUI.state?.liveLogUrl;
   if (!url) return;
@@ -938,6 +977,7 @@ async function pollLiveLog() {
   }
 }
 
+/** Go to the previous (-1) or next (+1) visible settings group. */
 function moveSection(delta) {
   collectVisibleForm(false);
   const groups = visibleGroups();
@@ -945,16 +985,21 @@ function moveSection(delta) {
   if (groups[index + delta]) switchPage(groups[index + delta].id);
 }
 
+/** Send event NAME with DATA to MATLAB. */
 function send(name, data) {
   if (ModelUI.bridge) ModelUI.bridge.sendEventToMATLAB(name, data || {});
 }
 
+/** Add an event listener to element ID, if it exists. */
 function listen(id, eventName, callback) {
   const node = byId(id);
   if (node) node.addEventListener(eventName, callback);
 }
+/** document.getElementById shorthand. */
 function byId(id) { return document.getElementById(id); }
+/** VALUE as an array (MATLAB sends single structs unwrapped). */
 function asArray(value) { if (!value) return []; return Array.isArray(value) ? value : [value]; }
+/** Finite [lon, lat] rows from MATLAB JSON (N x 2, nested, or 2 x N). */
 function matrix(value) {
   if (!Array.isArray(value)) return [];
   let rows = value;
@@ -966,6 +1011,10 @@ function matrix(value) {
     .map(row => [Number(row[0]),Number(row[1])])
     .filter(row => Number.isFinite(row[0]) && Number.isFinite(row[1]));
 }
+/**
+ * Polygon from MATLAB JSON, closed on its first vertex.
+ * Note: this global replaces the homonymous helper of map.js, loaded earlier.
+ */
 function closePolygon(value) {
   const points = matrix(value).map(point => [...point]);
   if (!points.length) return [];
@@ -973,14 +1022,18 @@ function closePolygon(value) {
   if (first[0] !== last[0] || first[1] !== last[1]) points.push([...first]);
   return points;
 }
+/** VALUE as text; null and undefined become "". */
 function textValue(value) { return value === null || value === undefined ? "" : String(value); }
+/** VALUE as text for a number input ("" when not numeric). */
 function numberValue(value) { return value === null || value === undefined || Number.isNaN(Number(value)) ? "" : String(value); }
+/** Date as the YYYY-MM-DD value of a date input. */
 function dateInputValue(value) {
   const raw = textValue(value);
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   const compact = raw.replace(/[^0-9]/g, "");
   return compact.length === 8 ? `${compact.slice(0,4)}-${compact.slice(4,6)}-${compact.slice(6,8)}` : "";
 }
+/** Seconds as MM:SS or HH:MM:SS. */
 function formatDuration(value) {
   const seconds = Math.max(0, Math.floor(Number(value) || 0));
   const hours = Math.floor(seconds / 3600);
@@ -990,13 +1043,19 @@ function formatDuration(value) {
     ? `${String(hours).padStart(2,"0")}:${String(minutes).padStart(2,"0")}:${String(rest).padStart(2,"0")}`
     : `${String(minutes).padStart(2,"0")}:${String(rest).padStart(2,"0")}`;
 }
+/**
+ * VALUE as HTML-escaped text.
+ * Note: this global replaces the homonymous helper of map.js, loaded earlier.
+ */
 function escapeHtml(value) {
   const node = document.createElement("div");
   node.textContent = textValue(value);
   return node.innerHTML;
 }
+/** VALUE escaped for an HTML attribute. */
 function escapeAttribute(value) { return escapeHtml(value).replace(/`/g, "&#96;"); }
 
+/** Show uncaught interface errors in the error banner. */
 window.addEventListener("error", event => {
   const banner = byId("error-banner");
   if (!banner) return;

@@ -1,10 +1,20 @@
 "use strict";
 
-/*
+/**
  * Dependency-free vector map used inside MATLAB uihtml.
  * Coordinates crossing the MATLAB/JavaScript boundary are always [lon, lat].
+ *
+ * Shared file: phase_stamps_beta_ui/map.js is an identical copy, and the
+ * Model app copies this file into its UI folder at start-up.
  */
 class PhaseMap {
+  /**
+   * Build the map inside CONTAINER, which holds an <svg>, a .map-tooltip and a
+   * .map-coordinate element.
+   * @param {HTMLElement} container
+   * @param {{onPolygonChanged?: Function, onDrawingChanged?: Function,
+   *          onTilesRequested?: Function, maxZoom?: number}} options
+   */
   constructor(container, options = {}) {
     this.container = container;
     this.svg = container.querySelector("svg");
@@ -53,6 +63,10 @@ class PhaseMap {
     window.addEventListener("resize", () => this.queueRender());
   }
 
+  /**
+   * Replace coastlines, footprints and (unless editing) the AOI polygon, then render.
+   * @param {{coastlines?, footprints?, polygon?}} data
+   */
   setData(data = {}) {
     this.coastlines = asCollection(data.coastlines).map(item => normaliseMatrix(item?.coordinates));
     this.footprints = asCollection(data.footprints).map((item, index) => ({
@@ -72,6 +86,7 @@ class PhaseMap {
     this.render();
   }
 
+  /** Set the AOI polygon; with FIT, zoom to it. */
   setPolygon(polygon, fit = false) {
     this.polygon = closePolygon(normaliseMatrix(polygon));
     this.draft = [];
@@ -80,6 +95,7 @@ class PhaseMap {
     this.render();
   }
 
+  /** Enter polygon drawing mode (click to add vertices). */
   startDrawing() {
     this.drawing = true;
     this.draft = [];
@@ -92,6 +108,7 @@ class PhaseMap {
     this.render();
   }
 
+  /** Close the drawn polygon (at least three vertices) and report it. */
   finishDrawing() {
     const polygon = closePolygon(removeRepeatedPoints(this.draft));
     if (polygon.length < 4) {
@@ -109,6 +126,7 @@ class PhaseMap {
     this.onPolygonChanged(cloneMatrix(this.polygon));
   }
 
+  /** Leave drawing mode without changing the AOI. */
   cancelDrawing() {
     if (!this.drawing) return;
     this.drawing = false;
@@ -120,6 +138,7 @@ class PhaseMap {
     this.render();
   }
 
+  /** Zoom to the selected footprints, else to all of them, else to the AOI. */
   fitToFootprints(animate = true) {
     const selected = this.footprints.filter(item => item.selected);
     const source = selected.length ? selected : this.footprints;
@@ -128,6 +147,7 @@ class PhaseMap {
     else if (this.polygon.length) this.fitBounds(this.polygon, animate);
   }
 
+  /** Centre and zoom the view on [lon, lat] POINTS, across the antimeridian too. */
   fitBounds(points, animate = true) {
     const projected = normaliseMatrix(points).map(point => project(point[0], point[1]));
     if (!projected.length) return;
@@ -150,6 +170,7 @@ class PhaseMap {
     this.render();
   }
 
+  /** Attach pointer, wheel, click and keyboard handlers. */
   bindInteractions() {
     this.container.addEventListener("pointerdown", event => this.pointerDown(event));
     this.container.addEventListener("pointermove", event => this.pointerMove(event));
@@ -172,6 +193,7 @@ class PhaseMap {
     });
   }
 
+  /** Start dragging an AOI vertex or panning the map. */
   pointerDown(event) {
     if (event.button !== 0) return;
     const vertex = event.target.closest?.(".map-vertex");
@@ -197,6 +219,7 @@ class PhaseMap {
     this.hideTooltip();
   }
 
+  /** Drag a vertex, pan, or preview the next drawing vertex; update the readout. */
   pointerMove(event) {
     const geo = this.geoAtEvent(event);
     if (this.vertexDrag) {
@@ -230,6 +253,7 @@ class PhaseMap {
     }
   }
 
+  /** End a vertex drag (reporting the polygon) or a pan. */
   pointerUp(event) {
     if (this.vertexDrag) {
       this.container.releasePointerCapture?.(this.vertexDrag.pointerId);
@@ -245,6 +269,7 @@ class PhaseMap {
     this.container.classList.remove("panning");
   }
 
+  /** In drawing mode, add a vertex at the clicked position. */
   mapClick(event) {
     if (this.suppressClick) { this.suppressClick = false; return; }
     if (!this.drawing || event.target.closest?.(".map-vertex")) return;
@@ -258,6 +283,7 @@ class PhaseMap {
     this.updateCoordinate(geo, `${this.draft.length} ${this.draft.length === 1 ? "vertex" : "vertices"} · double-click or Enter to finish`);
   }
 
+  /** Zoom around the pointer position. */
   wheel(event) {
     event.preventDefault();
     const rect = this.container.getBoundingClientRect();
@@ -274,6 +300,7 @@ class PhaseMap {
     this.render();
   }
 
+  /** Redraw basemap tiles, graticule, coastlines, footprints and AOI. */
   render() {
     const width = Math.max(1, this.container.clientWidth);
     const height = Math.max(1, this.container.clientHeight);
@@ -285,6 +312,7 @@ class PhaseMap {
     this.renderAoi();
   }
 
+  /** Lay out the imagery and label tiles that cover the view. */
   renderBasemap(width, height) {
     if (width < 40 || height < 40) return;
     const tileZoom = clamp(Math.floor(this.zoom), 0, 18);
@@ -301,6 +329,10 @@ class PhaseMap {
     this.renderTileLayer(this.labelLayer, layout, "labels");
   }
 
+  /**
+   * Place the cached tiles of one layer and drop those no longer visible.
+   * Missing tiles are requested from MATLAB through queueTileRequest.
+   */
   renderTileLayer(layer, layout, layerName) {
     if (!layer._tileNodes) layer._tileNodes = new Map();
     const visible = new Set();
@@ -344,6 +376,7 @@ class PhaseMap {
     });
   }
 
+  /** Batch missing tiles and send them to onTilesRequested after 90 ms. */
   queueTileRequest(request) {
     if (this.requestedTiles.has(request.key)) return;
     this.pendingTileRequests.set(request.key, request);
@@ -356,6 +389,7 @@ class PhaseMap {
     }, 90);
   }
 
+  /** Reload the tiles whose cache KEYS MATLAB has just downloaded. */
   retryTiles(keys) {
     const ready = new Set(asCollection(keys).map(String));
     if (!ready.size) return;
@@ -369,6 +403,7 @@ class PhaseMap {
     });
   }
 
+  /** Draw the latitude/longitude graticule for the current zoom. */
   renderGrid() {
     clearNode(this.layers.grid);
     const interval = gridInterval(this.zoom);
@@ -398,6 +433,7 @@ class PhaseMap {
     }
   }
 
+  /** Draw the coastline polylines. */
   renderCoastlines() {
     clearNode(this.layers.coast);
     this.coastlines.forEach(line => {
@@ -405,6 +441,7 @@ class PhaseMap {
     });
   }
 
+  /** Draw the product footprints, with tooltips. */
   renderFootprints() {
     clearNode(this.layers.footprints);
     this.footprints.forEach(item => {
@@ -420,6 +457,7 @@ class PhaseMap {
     });
   }
 
+  /** Draw the AOI polygon and its vertices, or the polygon being drawn. */
   renderAoi() {
     clearNode(this.layers.aoi);
     clearNode(this.layers.vertices);
@@ -438,6 +476,7 @@ class PhaseMap {
     }
   }
 
+  /** SVG path of [lon, lat] POINTS, broken where it wraps around the world. */
   pathNode(points, className, close = false) {
     const commands = [];
     let previous = null;
@@ -451,6 +490,7 @@ class PhaseMap {
     return svgNode("path", { d: commands.join(" "), class: className });
   }
 
+  /** SVG circle of an AOI vertex. */
   vertexNode(point, index, draft) {
     const screen = this.screenAtGeo(point[0], point[1]);
     return svgNode("circle", {
@@ -459,6 +499,7 @@ class PhaseMap {
     });
   }
 
+  /** Show the name and source of a footprint. */
   showTooltip(item, event) {
     if (this.drawing || this.pan) return;
     this.tooltip.innerHTML = `<strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.source)}${item.selected ? " · selected" : ""}</span>`;
@@ -466,6 +507,7 @@ class PhaseMap {
     this.positionTooltip(event);
   }
 
+  /** Keep the tooltip next to the pointer, inside the map. */
   positionTooltip(event) {
     if (this.tooltip.classList.contains("hidden")) return;
     const rect = this.container.getBoundingClientRect();
@@ -477,10 +519,12 @@ class PhaseMap {
     this.tooltip.style.top = `${clamp(rawY, 8, rect.height - height - 8)}px`;
   }
 
+  /** Hide the footprint tooltip. */
   hideTooltip() {
     this.tooltip.classList.add("hidden");
   }
 
+  /** Show the coordinates of GEO (or a hint) in the readout. */
   updateCoordinate(geo, suffix = "") {
     if (!geo) {
       this.coordinate.textContent = suffix || "Move over the map to inspect coordinates";
@@ -490,12 +534,14 @@ class PhaseMap {
     this.coordinate.textContent = suffix ? `${base} · ${suffix}` : base;
   }
 
+  /** {lon, lat} under the pointer of EVENT. */
   geoAtEvent(event) {
     const rect = this.container.getBoundingClientRect();
     const world = this.worldAtScreen(event.clientX - rect.left, event.clientY - rect.top);
     return unproject(world.x, world.y);
   }
 
+  /** Normalised Web Mercator {x, y} at screen position (X, Y). */
   worldAtScreen(x, y) {
     const rect = this.container.getBoundingClientRect();
     const scale = this.worldScale();
@@ -505,6 +551,7 @@ class PhaseMap {
     };
   }
 
+  /** Screen {x, y} of (LON, LAT), choosing the copy of the world nearest the centre. */
   screenAtGeo(lon, lat) {
     const world = project(lon, lat);
     const scale = this.worldScale();
@@ -516,16 +563,19 @@ class PhaseMap {
     };
   }
 
+  /** Pixels per unit of normalised Web Mercator at the current zoom. */
   worldScale() {
     return 256 * (2 ** this.zoom);
   }
 
+  /** Render on the next animation frame (coalesces resize events). */
   queueRender() {
     window.cancelAnimationFrame(this.resizeFrame);
     this.resizeFrame = window.requestAnimationFrame(() => this.render());
   }
 }
 
+/** Normalised Web Mercator {x, y} in [0, 1] of (LON, LAT). */
 function project(lon, lat) {
   const latitude = clamp(Number(lat), -85.05112878, 85.05112878);
   const radians = latitude * Math.PI / 180;
@@ -535,6 +585,7 @@ function project(lon, lat) {
   };
 }
 
+/** {lon, lat} of normalised Web Mercator (X, Y). */
 function unproject(x, y) {
   const lon = wrapLongitude(x * 360 - 180);
   const n = Math.PI - 2 * Math.PI * clamp(y, 0, 1);
@@ -542,6 +593,10 @@ function unproject(x, y) {
   return { lon, lat: clamp(lat, -85.05112878, 85.05112878) };
 }
 
+/**
+ * Finite [lon, lat] rows from MATLAB JSON: N x 2 arrays, nested single
+ * cells, or a 2 x N pair of coordinate vectors.
+ */
 function normaliseMatrix(value) {
   if (!value) return [];
   let matrix = value;
@@ -556,16 +611,19 @@ function normaliseMatrix(value) {
     .filter(row => Number.isFinite(row[0]) && Number.isFinite(row[1]));
 }
 
+/** VALUE as an array (MATLAB sends single structs unwrapped). */
 function asCollection(value) {
   if (!value) return [];
   return Array.isArray(value) ? value : [value];
 }
 
+/** Relative URL of a cached basemap tile. */
 function localTileUrl(layer, zoom, x, y) {
   const extension = layer === "labels" ? "png" : "jpg";
   return `map_tiles/${layer}/${zoom}/${x}/${y}.${extension}`;
 }
 
+/** Polygon without the closing vertex. */
 function openPolygon(points) {
   const polygon = normaliseMatrix(points);
   if (polygon.length < 2) return polygon;
@@ -574,6 +632,7 @@ function openPolygon(points) {
   return polygon;
 }
 
+/** Polygon without repeated vertices, closed on its first vertex. */
 function closePolygon(points) {
   const polygon = removeRepeatedPoints(openPolygon(points));
   if (!polygon.length) return [];
@@ -581,6 +640,7 @@ function closePolygon(points) {
   return polygon;
 }
 
+/** POINTS without consecutive duplicates. */
 function removeRepeatedPoints(points) {
   const result = [];
   normaliseMatrix(points).forEach(point => {
@@ -590,10 +650,12 @@ function removeRepeatedPoints(points) {
   return result;
 }
 
+/** Deep copy of [lon, lat] POINTS. */
 function cloneMatrix(points) {
   return normaliseMatrix(points).map(point => [...point]);
 }
 
+/** Mercator xs shifted across the antimeridian when that makes them tighter. */
 function unwrapWorldXs(xs) {
   if (!xs.length) return [];
   const ordinary = [...xs];
@@ -603,6 +665,7 @@ function unwrapWorldXs(xs) {
   return span(wrapped) < span(ordinary) ? wrapped : ordinary;
 }
 
+/** Graticule spacing in degrees for ZOOM. */
 function gridInterval(zoom) {
   if (zoom < 1.4) return 60;
   if (zoom < 2.4) return 30;
@@ -615,37 +678,45 @@ function gridInterval(zoom) {
   return 0.1;
 }
 
+/** Coordinate as "12.34567°N" style text. */
 function formatHemisphere(value, positive, negative) {
   const direction = value >= 0 ? positive : negative;
   return `${Math.abs(value).toFixed(5)}°${direction}`;
 }
 
+/** Coordinate rounded to 1e-7 degrees. */
 function roundCoordinate(value) {
   return Math.round(Number(value) * 1e7) / 1e7;
 }
 
+/** Longitude wrapped to [-180, 180). */
 function wrapLongitude(lon) {
   return ((Number(lon) + 180) % 360 + 360) % 360 - 180;
 }
 
+/** VALUE wrapped to [0, 1). */
 function wrap01(value) {
   return ((value % 1) + 1) % 1;
 }
 
+/** VALUE limited to [MINIMUM, MAXIMUM]. */
 function clamp(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
 }
 
+/** New SVG element with the given attributes. */
 function svgNode(name, attributes = {}) {
   const node = document.createElementNS("http://www.w3.org/2000/svg", name);
   Object.entries(attributes).forEach(([key, value]) => node.setAttribute(key, value));
   return node;
 }
 
+/** Remove all children of NODE. */
 function clearNode(node) {
   while (node.firstChild) node.removeChild(node.firstChild);
 }
 
+/** VALUE as HTML-escaped text. */
 function escapeHtml(value) {
   const node = document.createElement("div");
   node.textContent = String(value ?? "");

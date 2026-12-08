@@ -1,9 +1,12 @@
 "use strict";
 
+/** Candidate stage names and colours, indexed by StaMPS selection stage (1-3). */
 const radarStageNames = ["", "Rejected during selection", "Rejected during weeding", "Retained after weeding"];
 const radarStageColours = ["", "#a7acb4", "#f29936", "#df408f"];
 
+/** PhaseMap that draws the radar grid and PS candidates on a canvas. */
 class PhaseRadarMap extends PhaseMap {
+  /** Add the drawing canvas; OPTIONS.viewportChanged is called after each render. */
   constructor(container, options) {
     super(container, {...options, maxZoom:23});
     this.viewportChanged = options.viewportChanged;
@@ -13,12 +16,15 @@ class PhaseRadarMap extends PhaseMap {
     this.frame = null; this.colour = "stage"; this.showGrid = true; this.hitPoints = [];
     container.addEventListener("pointermove", event => this.inspectPoint(event));
   }
+  /** Fit POINTS without animation. */
   fitBounds(points) { PhaseQualityMap.prototype.fitBounds.call(this, points); }
+  /** Visible [west, east, south, north] in degrees. */
   bounds() {
     const a=this.worldAtScreen(0,0), b=this.worldAtScreen(this.container.clientWidth,this.container.clientHeight);
     const nw=unproject(a.x,a.y), se=unproject(b.x,b.y);
     return [Math.max(-180,nw.lon),Math.min(180,se.lon),Math.max(-85,se.lat),Math.min(85,nw.lat)];
   }
+  /** Draw the base map, then grid lines and candidates (by stage or by D_A). */
   render() {
     super.render();
     if (!this.canvas) return;
@@ -51,6 +57,7 @@ class PhaseRadarMap extends PhaseMap {
       this.viewportChanged?.();
     }
   }
+  /** Show stage, D_A and radar position of the candidate under the pointer. */
   inspectPoint(event) {
     if(this.pan) return;
     const r=this.container.getBoundingClientRect(), x=event.clientX-r.left,y=event.clientY-r.top;
@@ -61,7 +68,9 @@ class PhaseRadarMap extends PhaseMap {
   }
 }
 
+/** Radar-grid page: requests visible candidates from MATLAB and exports maps. */
 class PhaseRadarGridView {
+  /** Bind the page controls; SENDEVENT(name, payload) talks to MATLAB. */
   constructor(sendEvent) {
     this.send=sendEvent;this.busy=false;this.ready=false;this.running=false;this.lastKey="";this.workDir="";this.exportBusy=false;
     this.map=new PhaseRadarMap(document.getElementById("radar-map"), {
@@ -82,6 +91,7 @@ class PhaseRadarGridView {
     };
     this.legend();
   }
+  /** Follow the app state; a new work folder or a running step clears the view. */
   setState(state) {
     this.running=Boolean(state.running);
     if(this.workDir && (this.workDir!==state.workDir || this.running)) {
@@ -89,22 +99,29 @@ class PhaseRadarGridView {
     }
     this.workDir=state.workDir;this.controls();
   }
+  /** Enable or disable the refresh and export buttons. */
   controls() {
     this.el("grid-refresh").disabled=this.running||this.busy||this.exportBusy;
     this.el("grid-export").disabled=this.running||this.busy||!this.ready||this.exportBusy;
   }
+  /** Show a status message under the map. */
   message(text) {this.el("grid-message").textContent=text;}
+  /** Render when the page is shown, loading data the first time. */
   show() {this.map.render();if(!this.ready&&!this.busy&&!this.running)this.load(false);}
+  /** Ask MATLAB for the radar geolocation and selection history. */
   load(refresh) {
     if(this.running||this.busy||this.exportBusy)return;
     this.ready=false;this.lastKey="";this.busy=true;this.controls();
     this.message("Loading radar geolocation and candidate selection history…");
     this.send("RefreshGridMap",{refresh,stage:Number(this.el("grid-stage").value)});
   }
+  /** Zoom to the extent of the loaded candidates. */
   fit() {if(this.map.frame){const b=this.map.frame.extent;this.map.fitBounds([[b[0],b[2]],[b[1],b[3]]]);}}
+  /** Request the visible candidates after the view has settled (260 ms). */
   queue() {
     clearTimeout(this.timer);this.timer=setTimeout(()=>this.request(),260);
   }
+  /** Ask MATLAB for the candidates in view, unless nothing changed. */
   request() {
     if(!this.ready||this.busy||this.running||this.exportBusy||!document.getElementById("grid-page").classList.contains("active"))return;
     const bounds=this.map.bounds(),stage=Number(this.el("grid-stage").value);
@@ -112,6 +129,7 @@ class PhaseRadarGridView {
     this.lastKey=key;this.busy=true;this.controls();
     this.send("RefreshGridMap",{bounds,stage});
   }
+  /** Draw the candidates sent by MATLAB and describe what is shown. */
   receive(data) {
     const initial=!this.ready;this.busy=false;
     if(!data?.available){this.ready=false;this.message(data?.message||"Radar-grid data unavailable.");this.controls();return;}
@@ -121,7 +139,9 @@ class PhaseRadarGridView {
     this.message(`${data.visibleCount.toLocaleString()} candidates in view. Grid lines every ${data.azimuthStep} azimuth / ${data.rangeStep} range cell(s). Geolocation: ${data.geolocationMode.replaceAll("_"," ")}.${sample}`);
     this.controls();this.queue();
   }
+  /** Report the result of a map export. */
   exported(data) {this.exportBusy=false;this.message(data.message);this.controls();this.queue();}
+  /** Rebuild the legend for the current colouring. */
   legend() {
     const node=this.el("grid-legend");node.replaceChildren();
     if(this.map.colour==="da") {node.textContent="D_A: blue = 0 → red = selection threshold or greater; grey = unavailable.";return;}

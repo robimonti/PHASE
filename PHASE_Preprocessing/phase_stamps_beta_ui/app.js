@@ -1,5 +1,6 @@
 "use strict";
 
+/** State of the StaMPS interface (uihtml front end of phase_stamps_beta.App). */
 const PhaseUI = {
   bridge: null,
   state: null,
@@ -21,6 +22,7 @@ const PhaseUI = {
   gridView: null,
 };
 
+/** uihtml entry point: connect the MATLAB bridge and request the first state. */
 function setup(htmlComponent) {
   PhaseUI.bridge = htmlComponent;
   htmlComponent.addEventListener("DataChanged", () => receiveState(htmlComponent.Data));
@@ -43,6 +45,7 @@ function setup(htmlComponent) {
   if (htmlComponent.Data) receiveState(htmlComponent.Data);
 }
 
+/** Attach handlers to the controls in index.html and create the maps (runs once). */
 function wireStaticControls() {
   if (wireStaticControls.done) return;
   wireStaticControls.done = true;
@@ -80,6 +83,7 @@ function wireStaticControls() {
   byId("next-section").addEventListener("click", () => moveSection(1));
 }
 
+/** Adopt a new state from MATLAB; reset run progress when a run starts. */
 function receiveState(state) {
   if (!state || state.kind !== "state") return;
   const wasRunning = Boolean(PhaseUI.state?.running);
@@ -107,6 +111,7 @@ function receiveState(state) {
   syncLiveLogPolling();
 }
 
+/** Redraw every part of the interface from PhaseUI. */
 function renderAll() {
   renderNavigation();
   renderPage();
@@ -122,6 +127,7 @@ function renderAll() {
   byId("version").textContent = `PHASE StaMPS ${PhaseUI.state?.version || ""}`.trim();
 }
 
+/** Sidebar: one entry per settings group, then the tools. */
 function renderNavigation() {
   const nav = byId("navigation");
   nav.innerHTML = `<div class="nav-label">Configuration</div>`;
@@ -139,6 +145,7 @@ function renderNavigation() {
   nav.appendChild(toolNav("grid", "▦", "Radar grid & PS"));
 }
 
+/** Sidebar button of a tool page. */
 function toolNav(id, icon, title) {
   const button = document.createElement("button");
   button.type = "button";
@@ -148,6 +155,7 @@ function toolNav(id, icon, title) {
   return button;
 }
 
+/** Keep the edited values and show page ID. */
 function switchPage(id) {
   collectVisibleForm();
   if (id !== "ts") send("CloseTsPicker", {});
@@ -156,6 +164,7 @@ function switchPage(id) {
   renderPage();
 }
 
+/** Show the active page: settings form, run monitor, time series or radar grid. */
 function renderPage() {
   ["form-page", "run-page", "ts-page", "grid-page"].forEach(id => byId(id).classList.remove("active"));
   if (PhaseUI.active === "grid") { byId("grid-page").classList.add("active"); PhaseUI.gridView?.show(); return; }
@@ -180,6 +189,7 @@ function renderPage() {
   byId("next-section").disabled = index >= PhaseUI.schema.groups.length - 1;
 }
 
+/** Form control for a schema item; detected values are highlighted. */
 function createField(item) {
   const wrapper = document.createElement("div");
   wrapper.className = `field${["path", "area"].includes(item.type) ? " full" : ""}${PhaseUI.detected.has(item.id) ? " detected" : ""}`;
@@ -265,10 +275,12 @@ function createField(item) {
   return wrapper;
 }
 
+/** Enabled/Disabled label of a switch. */
 function updateSwitchState(wrapper, checked) {
   wrapper.querySelector(".switch-state").textContent = checked ? "Enabled" : "Disabled";
 }
 
+/** Copy the visible form values into PhaseUI.config. */
 function collectVisibleForm() {
   document.querySelectorAll("[data-config-field]").forEach(control => {
     let value = control.type === "checkbox" ? control.checked : control.value;
@@ -277,6 +289,7 @@ function collectVisibleForm() {
   });
 }
 
+/** Record a local edit and refresh status, navigation and summary. */
 function markDirty() {
   collectVisibleForm();
   PhaseUI.localDirty = true;
@@ -285,6 +298,7 @@ function markDirty() {
   renderSummary();
 }
 
+/** Hide the random-selection field that does not apply to the selection method. */
 function isItemVisible(item) {
   if (item.id === "percent_rand") {
     return textValue(PhaseUI.config.select_method).toUpperCase() !== "DENSITY";
@@ -295,6 +309,7 @@ function isItemVisible(item) {
   return true;
 }
 
+/** Status indicator and button states. */
 function renderStatus() {
   const status = PhaseUI.state?.status || "idle";
   const detail = PhaseUI.state?.statusDetail || "Ready";
@@ -315,6 +330,7 @@ function renderStatus() {
   byId("range-label").textContent = `StaMPS steps ${first} → ${last}`;
 }
 
+/** Run summary: steps, tropospheric correction and exported output. */
 function renderSummary() {
   byId("summary-first").textContent = textValue(PhaseUI.config.stamps_first_step) || "—";
   byId("summary-last").textContent = textValue(PhaseUI.config.stamps_last_step) || "—";
@@ -328,6 +344,7 @@ function renderSummary() {
   byId("summary-output").textContent = output;
 }
 
+/** Add one log line to the console and update the progress. */
 function appendLog(entry) {
   if (!entry) return;
   PhaseUI.logs.push(entry);
@@ -336,6 +353,7 @@ function appendLog(entry) {
   if (consoleNode) { consoleNode.appendChild(logElement(entry)); consoleNode.scrollTop = consoleNode.scrollHeight; updateLogCount(); }
 }
 
+/** Rebuild the console from the live MATLAB diary, or from the app log. */
 function renderLogs() {
   const consoleNode = byId("console");
   consoleNode.innerHTML = "";
@@ -345,6 +363,7 @@ function renderLogs() {
   updateLogCount(entries.length);
 }
 
+/** Console line, coloured as error, success or step heading. */
 function logElement(entry) {
   const line = document.createElement("div");
   line.className = "log-line";
@@ -358,6 +377,7 @@ function logElement(entry) {
   return line;
 }
 
+/** Number of console lines. */
 function updateLogCount(count = null) {
   const value = count === null
     ? (PhaseUI.liveLines.length ? PhaseUI.liveLines.length : PhaseUI.logs.length)
@@ -365,6 +385,7 @@ function updateLogCount(count = null) {
   byId("log-count").textContent = `${value} line${value === 1 ? "" : "s"}`;
 }
 
+/** Poll the MATLAB diary every 500 ms while running; read it once more at the end. */
 function syncLiveLogPolling() {
   const url = PhaseUI.state?.liveLogUrl;
   if (!url) return;
@@ -383,6 +404,7 @@ function syncLiveLogPolling() {
   }
 }
 
+/** Fetch the diary file and parse any new lines for progress. */
 async function pollLiveLog() {
   const url = PhaseUI.state?.liveLogUrl;
   if (!url) return;
@@ -408,6 +430,7 @@ async function pollLiveLog() {
   }
 }
 
+/** Advance the progress bar from a StaMPS log line (steps, patches, export). */
 function updateProgressFromLine(line) {
   const progress = PhaseUI.runProgress;
   const first = Number(PhaseUI.config.stamps_first_step || 1);
@@ -453,11 +476,13 @@ function updateProgressFromLine(line) {
   renderRunProgress();
 }
 
+/** Name of StaMPS step 1-8. */
 function stampsStepLabel(step) {
   return ["","Load data","Estimate phase noise","Select PS","Weed PS",
     "Merge and correct phase","Unwrap phase","Estimate DEM error","Filter correlated noise"][step] || "Processing";
 }
 
+/** Progress bar, phase and elapsed time. */
 function renderRunProgress() {
   const progress = PhaseUI.runProgress;
   const percentage = Math.max(0,Math.min(100,Number(progress.percentage || 0)));
@@ -468,14 +493,19 @@ function renderRunProgress() {
   byId("processing-elapsed").textContent = `${Math.floor(seconds/60)}m ${String(seconds%60).padStart(2,"0")}s`;
 }
 
+/** Send the settings to MATLAB for saving (not while drawing the PSI area). */
 function save() { if (!areaDrawingFinished()) return; collectVisibleForm(); send("Save", payload()); }
+/** Send the settings and start StaMPS; show the run monitor. */
 function start() { if (!areaDrawingFinished()) return; collectVisibleForm(); PhaseUI.active = "run"; renderNavigation(); renderPage(); send("Start", payload()); }
+/** Settings payload sent to MATLAB. */
 function payload() { return { config: { ...PhaseUI.config } }; }
+/** Send event NAME with DATA to MATLAB. */
 function send(name, data) {
   if (!PhaseUI.bridge) { toast("MATLAB bridge is not connected."); return; }
   PhaseUI.bridge.sendEventToMATLAB(name, data || {});
 }
 
+/** Go to the previous (-1) or next (+1) settings group. */
 function moveSection(delta) {
   collectVisibleForm();
   const groups = PhaseUI.schema.groups;
@@ -484,29 +514,42 @@ function moveSection(delta) {
   if (next) switchPage(next.id);
 }
 
+/** Settings group with identifier ID. */
 function findGroup(id) { return PhaseUI.schema.groups.find(group => group.id === id); }
+/** document.getElementById shorthand. */
 function byId(id) { return document.getElementById(id); }
+/** VALUE as an array (MATLAB sends single structs unwrapped). */
 function asArray(value) { if (!value) return []; return Array.isArray(value) ? value : [value]; }
+/** VALUE as text; null and undefined become "". */
 function textValue(value) { return value === null || value === undefined ? "" : String(value); }
+/** YYYYMMDD as the YYYY-MM-DD value of a date input. */
 function dateInputValue(value) {
   const compact = textValue(value).replace(/[^0-9]/g, "");
   return /^\d{8}$/.test(compact)
     ? `${compact.slice(0, 4)}-${compact.slice(4, 6)}-${compact.slice(6, 8)}`
     : "";
 }
+/** Date without separators (YYYYMMDD). */
 function compactDate(value) { return textValue(value).replace(/[^0-9]/g, ""); }
+/**
+ * VALUE as HTML-escaped text.
+ * Note: this global replaces the homonymous helper of map.js, loaded earlier.
+ */
 function escapeHtml(value) { const node = document.createElement("div"); node.textContent = textValue(value); return node.innerHTML; }
+/** Show a short notification. */
 function toast(message) {
   const node = document.createElement("div"); node.className = "toast"; node.textContent = message;
   byId("toast-stack").appendChild(node); setTimeout(() => node.remove(), 3600);
 }
 
+/** Show uncaught interface errors in the error banner. */
 window.addEventListener("error", event => {
   const banner = byId("error-banner");
   if (!banner) return;
   banner.textContent = `Interface error: ${event.message}`; banner.classList.remove("hidden");
 });
 
+/** PSI sub-area map on the project page, refreshed when the dataset changes. */
 function renderAreaMap(group) {
   byId("psi-map").style.pointerEvents = PhaseUI.state?.running ? "none" : "";
   const shown = group === "project" && PhaseUI.config.psi_area_mode === "subarea";
@@ -520,12 +563,14 @@ function renderAreaMap(group) {
   }
   requestAnimationFrame(() => PhaseUI.areaMap?.render()); updateAreaMessage();
 }
+/** Explain the state of the PSI sub-area selection. */
 function updateAreaMessage() {
   const count = (PhaseUI.config.psi_polygon || []).length;
   const message = PhaseUI.state?.psiMap?.message || "Refresh coverage if the SNAP dataset changed.";
   byId("psi-map-message").textContent = `${count >= 4 ? "Polygon selected. Start prepares a separate PSI dataset." : "Draw a polygon before starting sub-area processing."} ${message}`;
 }
 
+/** False (with a notice) while a PSI polygon is still being drawn. */
 function areaDrawingFinished() {
   if (PhaseUI.areaMap?.drawing) { toast("Finish or cancel the PSI polygon before saving or starting."); return false; }
   return true;

@@ -1,5 +1,6 @@
 "use strict";
 
+/** State of the Preprocessing interface (uihtml front end of phase_preprocessing_beta.App). */
 const PhaseUI = {
   bridge: null,
   state: null,
@@ -29,6 +30,7 @@ const PhaseUI = {
   updateSortDirection: "asc",
 };
 
+/** uihtml entry point: connect the MATLAB bridge and request the first state. */
 function setup(htmlComponent) {
   PhaseUI.bridge = htmlComponent;
   htmlComponent.addEventListener("DataChanged", () => receiveState(htmlComponent.Data));
@@ -41,6 +43,7 @@ function setup(htmlComponent) {
   if (htmlComponent.Data) receiveState(htmlComponent.Data);
 }
 
+/** Attach handlers to the controls defined in index.html (runs once). */
 function wireStaticControls() {
   if (wireStaticControls.done) return;
   wireStaticControls.done = true;
@@ -135,10 +138,12 @@ function wireStaticControls() {
   }
 }
 
+/** Ask MATLAB to download missing basemap tiles. */
 function requestMapTiles(requests) {
   if (requests?.length) send("MapTilesRequested", { requests });
 }
 
+/** Reload the tiles MATLAB has cached, on every map. */
 function handleMapTilesReady(data) {
   const keys = asArray(data?.keys);
   PhaseUI.aoiMap?.retryTiles(keys);
@@ -150,6 +155,7 @@ function handleMapTilesReady(data) {
   }
 }
 
+/** Adopt a new state from MATLAB and redraw everything. */
 function receiveState(state) {
   if (!state || state.kind !== "state") return;
   const completed = PhaseUI.state?.status === "running" && state.status === "success";
@@ -164,6 +170,7 @@ function receiveState(state) {
   renderAll();
 }
 
+/** Redraw every part of the interface from PhaseUI. */
 function renderAll() {
   renderNavigation();
   renderPage();
@@ -176,6 +183,7 @@ function renderAll() {
   byId("version").textContent = `PHASE Preprocessing ${PhaseUI.state?.version || ""}`.trim();
 }
 
+/** Sidebar: one entry per settings group, then the tools. */
 function renderNavigation() {
   const nav = byId("navigation");
   nav.innerHTML = `<div class="nav-label">Preprocessing</div>`;
@@ -192,6 +200,7 @@ function renderNavigation() {
   nav.appendChild(toolNav("quality", "◈", "PSI suitability"));
 }
 
+/** Sidebar button of a tool page. */
 function toolNav(id, icon, title) {
   const button = document.createElement("button");
   button.type = "button";
@@ -201,6 +210,7 @@ function toolNav(id, icon, title) {
   return button;
 }
 
+/** Keep the edited values and show page ID. */
 function switchPage(id) {
   collectVisibleForm();
   PhaseUI.active = id;
@@ -208,6 +218,7 @@ function switchPage(id) {
   renderPage();
 }
 
+/** Show the active page: settings group form, run monitor or quality map. */
 function renderPage() {
   ["form-page", "run-page", "quality-page"].forEach(id => byId(id).classList.remove("active"));
   if (PhaseUI.active === "quality") {
@@ -237,6 +248,7 @@ function renderPage() {
   byId("next-section").disabled = index >= PhaseUI.schema.groups.length - 1;
 }
 
+/** Form control for a schema item: choice, toggle, date, path or input box. */
 function createField(item) {
   const wrapper = document.createElement("div");
   const pairedDemPath = ["dem_file", "dem_file_coreg"].includes(item.id);
@@ -335,16 +347,19 @@ function createField(item) {
   return wrapper;
 }
 
+/** Enabled/Disabled label of a switch. */
 function updateSwitchState(wrapper, checked) {
   wrapper.querySelector(".switch-state").textContent = checked ? "Enabled" : "Disabled";
 }
 
+/** YYYYMMDD (any separators) as YYYY-MM-DD, or "". */
 function toIsoDate(value) {
   const digits = String(value || "").replace(/[^0-9]/g, "");
   return /^\d{8}$/.test(digits)
     ? `${digits.slice(0,4)}-${digits.slice(4,6)}-${digits.slice(6,8)}` : "";
 }
 
+/** Sorted dates of the imported images of the current constellation. */
 function availableMasterDates() {
   const isSEN = constellationCode() === "SEN";
   return [...new Set(asArray(PhaseUI.state?.slaves)
@@ -353,6 +368,7 @@ function availableMasterDates() {
     .filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date)))].sort();
 }
 
+/** Copy the visible form values into PhaseUI.config. */
 function collectVisibleForm() {
   document.querySelectorAll("[data-config-field]").forEach(control => {
     const value = control.type === "checkbox" ? control.checked : control.value;
@@ -362,6 +378,7 @@ function collectVisibleForm() {
   applyAutomaticEpsg();
 }
 
+/** Record a local edit and refresh the dependent controls. */
 function markDirty() {
   collectVisibleForm();
   applyFieldDependencies();
@@ -369,6 +386,7 @@ function markDirty() {
   renderStatus(); renderNavigation(); renderSummary();
 }
 
+/** Enable or disable fields that depend on other settings. */
 function applyFieldDependencies() {
   const resumeSlaves = Number(PhaseUI.config.first_step || 1) > 1;
   if (resumeSlaves) {
@@ -391,6 +409,7 @@ function applyFieldDependencies() {
   updateResumeWarning();
 }
 
+/** Warn on the master/slaves pages when processing resumes after step 1. */
 function updateResumeWarning() {
   const warning = byId("resume-warning");
   if (!warning) return;
@@ -402,6 +421,7 @@ function updateResumeWarning() {
   }
 }
 
+/** Disable a field; AUTOMATIC marks its value as detected. */
 function setFieldDisabled(id, disabled, automatic = false) {
   const control = byId(`field-${id}`);
   if (!control) return;
@@ -413,6 +433,7 @@ function setFieldDisabled(id, disabled, automatic = false) {
   if (browse) browse.disabled = disabled;
 }
 
+/** With automatic EPSG, derive the code from the AOI. */
 function applyAutomaticEpsg() {
   if (!Boolean(PhaseUI.config.auto_epsg)) return;
   const code = estimateEpsg(
@@ -425,6 +446,7 @@ function applyAutomaticEpsg() {
   if (control) control.value = String(code);
 }
 
+/** UTM (or polar stereographic) EPSG code for the AOI centre; 0 if invalid. */
 function estimateEpsg(lonMin, latMin, lonMax, latMax) {
   if (![lonMin, latMin, lonMax, latMax].every(Number.isFinite)
       || lonMin >= lonMax || latMin >= latMax) return 0;
@@ -443,6 +465,7 @@ function estimateEpsg(lonMin, latMin, lonMax, latMax) {
   return (lat >= 0 ? 32600 : 32700) + zone;
 }
 
+/** Status indicator, buttons and processing-range bar. */
 function renderStatus() {
   const status = PhaseUI.state?.status || "idle";
   const detail = PhaseUI.state?.statusDetail || "Ready";
@@ -462,6 +485,7 @@ function renderStatus() {
   byId("range-label").textContent = `${PhaseUI.config.constellation || "Satellite"} · ${stepRangeLabel(first)}`;
 }
 
+/** Description of the steps run when starting at step FIRST. */
 function stepRangeLabel(first) {
   const descriptions = {
     1: "Prepare slaves", 2: "Split / subset", 3: "Coregister + IFG",
@@ -470,6 +494,7 @@ function stepRangeLabel(first) {
   return `${first} ${descriptions[first] || "Resume"} → 6 Terrain correction`;
 }
 
+/** Settings summary on the run monitor. */
 function renderSummary() {
   byId("summary-constellation").textContent = PhaseUI.config.constellation || "—";
   byId("summary-first").textContent = textValue(PhaseUI.config.first_step) || "—";
@@ -477,6 +502,7 @@ function renderSummary() {
   byId("summary-epsg").textContent = PhaseUI.config.epsg_code ? `EPSG:${PhaseUI.config.epsg_code}` : "—";
 }
 
+/** Apply a progress update from MATLAB. */
 function receiveRunProgress(progress) {
   if (!progress) return;
   PhaseUI.runProgress = { ...PhaseUI.runProgress, ...progress };
@@ -486,6 +512,7 @@ function receiveRunProgress(progress) {
   }
 }
 
+/** Advance elapsed time and countdown by one second while running. */
 function tickRunClock() {
   if (!PhaseUI.state?.running) return;
   PhaseUI.runProgress.elapsedSeconds = Number(PhaseUI.runProgress.elapsedSeconds || 0) + 1;
@@ -496,6 +523,7 @@ function tickRunClock() {
   renderRunProgress();
 }
 
+/** Progress bar, phase, elapsed time and estimated time left. */
 function renderRunProgress() {
   const progress = PhaseUI.runProgress || {};
   const percentage = Math.max(0,Math.min(100,Number(progress.percentage) || 0));
@@ -512,6 +540,7 @@ function renderRunProgress() {
     : (PhaseUI.state?.running ? "Estimating…" : "—");
 }
 
+/** Seconds as "1h 02m 03s" or "2m 03s". */
 function formatDuration(rawSeconds) {
   const total = Math.max(0,Math.round(Number(rawSeconds) || 0));
   const hours = Math.floor(total / 3600);
@@ -521,6 +550,7 @@ function formatDuration(rawSeconds) {
   return `${minutes}m ${String(seconds).padStart(2,"0")}s`;
 }
 
+/** Images page: imported files and, for Sentinel-1, downloader and stack update. */
 function renderImagesPanel() {
   const isSEN = constellationCode() === "SEN";
   byId("sentinel-tools").classList.toggle("hidden", !isSEN);
@@ -541,6 +571,7 @@ function renderImagesPanel() {
   }
 }
 
+/** AOI map with the footprints of the imported images. */
 function renderMap() {
   if (!PhaseUI.aoiMap || !PhaseUI.state?.map) return;
   const mapData = PhaseUI.state.map;
@@ -555,6 +586,7 @@ function renderMap() {
   updateMapMeta(polygon, footprints.length);
 }
 
+/** Store the AOI drawn on the map as bounding box and send it to MATLAB. */
 function handleMapPolygon(polygon) {
   if (!polygon || polygon.length < 3) return;
   const closed = closePolygon(polygon);
@@ -575,12 +607,14 @@ function handleMapPolygon(polygon) {
   send("MapAoiChanged", { polygon: closed, bbox });
 }
 
+/** Redraw the AOI from the bounding box in the settings. */
 function resetMapAoi() {
   const polygon = bboxPolygonFromConfig();
   PhaseUI.aoiMap.setPolygon(polygon, true);
   handleMapPolygon(polygon);
 }
 
+/** Bounding box and footprint count under the AOI map. */
 function updateMapMeta(polygon, footprintCount) {
   if (polygon && polygon.length) {
     const lons = polygon.map(point => Number(point[0]));
@@ -594,6 +628,7 @@ function updateMapMeta(polygon, footprintCount) {
     : "No footprint in slaves";
 }
 
+/** Open the downloader or the stack-update panel (one at a time). */
 function toggleWorkflow(kind, open) {
   if (kind === "downloader") {
     PhaseUI.downloaderOpen = open;
@@ -610,6 +645,7 @@ function toggleWorkflow(kind, open) {
   }, 30);
 }
 
+/** Table of the images in the slaves folder. */
 function renderSlaveInventory() {
   const isSEN = constellationCode() === "SEN";
   const files = asArray(PhaseUI.state?.slaves).filter(file => isSEN
@@ -628,6 +664,7 @@ function renderSlaveInventory() {
     <td>${formatBytes(file.sizeBytes)}</td></tr>`).join("");
 }
 
+/** ASF downloader: login, filters, results and map. */
 function renderDownloader() {
   const downloader = PhaseUI.state?.downloader || {};
   const results = asArray(downloader.results);
@@ -664,6 +701,7 @@ function renderDownloader() {
   byId("earthdata-login").disabled = Boolean(downloader.busy);
 }
 
+/** ASF results sorted by the selected key and direction. */
 function sortAsfResults(results) {
   const direction = PhaseUI.asfSortDirection === "desc" ? -1 : 1;
   const key = PhaseUI.asfSortKey;
@@ -677,11 +715,13 @@ function sortAsfResults(results) {
   });
 }
 
+/** Label of the sort-direction button. */
 function sortDirectionLabel(key, direction) {
   if (key === "date") return direction === "asc" ? "Oldest first" : "Newest first";
   return direction === "asc" ? "Lowest first" : "Highest first";
 }
 
+/** Footprints of the ASF results and the download AOI. */
 function renderDownloadMap(results, fitResults) {
   if (!PhaseUI.downloadMap) return;
   const selected = PhaseUI.selectedAsfNames;
@@ -704,6 +744,7 @@ function renderDownloadMap(results, fitResults) {
   }
 }
 
+/** Table of ASF results with selection checkboxes. */
 function renderAsfResults(results, busy) {
   const body = byId("asf-results-body");
   if (!results.length) {
@@ -727,6 +768,7 @@ function renderAsfResults(results, busy) {
   updateAsfSelectionControls(results, busy);
 }
 
+/** "Select all" and "Download selected" state for the ASF results. */
 function updateAsfSelectionControls(results, busy) {
   const selectedCount = results.filter(item => PhaseUI.selectedAsfNames.has(String(item.sceneName))).length;
   const selectAll = byId("asf-select-all");
@@ -738,6 +780,7 @@ function updateAsfSelectionControls(results, busy) {
   button.textContent = selectedCount ? `Download selected (${selectedCount})` : "Download selected";
 }
 
+/** Select or clear every ASF result. */
 function selectAllAsf(checked) {
   const results = asArray(PhaseUI.state?.downloader?.results);
   PhaseUI.selectedAsfNames = new Set(checked ? results.map(item => String(item.sceneName)) : []);
@@ -745,6 +788,7 @@ function selectAllAsf(checked) {
   renderDownloadMap(results, false);
 }
 
+/** Store the download AOI drawn on the map and send it to MATLAB. */
 function handleDownloadPolygon(polygon) {
   if (!polygon || polygon.length < 3) return;
   const closed = closePolygon(polygon);
@@ -753,6 +797,7 @@ function handleDownloadPolygon(polygon) {
   send("DownloadAoiChanged", { polygon: closed });
 }
 
+/** Copy the processing AOI to the download map. */
 function useProcessingAoiForDownload() {
   const polygon = matrix(PhaseUI.state?.map?.polygon);
   if (polygon.length < 4) {
@@ -763,6 +808,7 @@ function useProcessingAoiForDownload() {
   handleDownloadPolygon(polygon);
 }
 
+/** Bounding box of the download AOI. */
 function updateDownloadAoiSummary(polygon) {
   const closed = matrix(polygon);
   if (closed.length < 3) {
@@ -774,6 +820,7 @@ function updateDownloadAoiSummary(polygon) {
   byId("download-aoi-summary").textContent = `AOI ${formatCoordinate(Math.min(...lons))}, ${formatCoordinate(Math.min(...lats))} → ${formatCoordinate(Math.max(...lons))}, ${formatCoordinate(Math.max(...lats))}`;
 }
 
+/** Default ASF filters: Sentinel-1 IW SLC. */
 function defaultAsfFilters() {
   return {
     dataset: "SENTINEL-1", processingLevel: ["SLC"], beamMode: ["IW"],
@@ -783,6 +830,7 @@ function defaultAsfFilters() {
   };
 }
 
+/** Show FILTERS in the filter controls. */
 function populateAsfFilters(filters) {
   const values = { ...defaultAsfFilters(), ...(filters || {}) };
   setValue("asf-start-date", dateInputValue(values.startDate));
@@ -801,6 +849,7 @@ function populateAsfFilters(filters) {
   setCheckedValues("filter-subtype", values.subtype);
 }
 
+/** ASF filters from the filter controls. */
 function collectAsfFilters() {
   return {
     dataset: "SENTINEL-1",
@@ -821,16 +870,19 @@ function collectAsfFilters() {
   };
 }
 
+/** Restore the default ASF filters. */
 function resetAsfFilters() {
   populateAsfFilters(defaultAsfFilters());
   toast("ASF filters reset to Sentinel-1 SLC / IW.");
 }
 
+/** Ask MATLAB to search ASF with the current filters. */
 function searchAsf() {
   collectVisibleForm();
   send("DownloadSearch", { ...payload(), filters: collectAsfFilters() });
 }
 
+/** Send the Earthdata credentials to MATLAB; the password field is cleared. */
 function loginEarthdata() {
   const username = byId("earthdata-username").value.trim();
   const password = byId("earthdata-password").value;
@@ -842,11 +894,13 @@ function loginEarthdata() {
   byId("earthdata-password").value = "";
 }
 
+/** Ask MATLAB to download the selected ASF products. */
 function downloadSelectedAsf() {
   collectVisibleForm();
   send("DownloadSelected", { ...payload(), sceneNames: [...PhaseUI.selectedAsfNames] });
 }
 
+/** Stack update panel: context, search and results. */
 function renderUpdate() {
   const update = PhaseUI.state?.update || {};
   const context = update.context || {};
@@ -868,6 +922,7 @@ function renderUpdate() {
   renderUpdateResults(sortUpdateResults(results), Boolean(update.busy));
 }
 
+/** Stack-update results sorted by the selected key and direction. */
 function sortUpdateResults(results) {
   const direction = PhaseUI.updateSortDirection === "desc" ? -1 : 1;
   const key = PhaseUI.updateSortKey;
@@ -881,6 +936,7 @@ function sortUpdateResults(results) {
   });
 }
 
+/** Table of stack-update results with selection checkboxes. */
 function renderUpdateResults(results, busy) {
   const body = byId("update-results-body");
   if (!results.length) {
@@ -903,6 +959,7 @@ function renderUpdateResults(results, busy) {
   updateUpdateSelectionControls(results, busy);
 }
 
+/** "Select all" and "Download selected" state for the update results. */
 function updateUpdateSelectionControls(results, busy) {
   const selectedCount = results.filter(item => PhaseUI.selectedUpdateNames.has(String(item.sceneName))).length;
   const selectAll = byId("update-select-all");
@@ -914,26 +971,31 @@ function updateUpdateSelectionControls(results, busy) {
   button.textContent = selectedCount ? `Download selected (${selectedCount})` : "Download selected";
 }
 
+/** Select or clear every update result. */
 function selectAllUpdate(checked) {
   const results = asArray(PhaseUI.state?.update?.results);
   PhaseUI.selectedUpdateNames = new Set(checked ? results.map(item => String(item.sceneName)) : []);
   renderUpdateResults(results, Boolean(PhaseUI.state?.update?.busy));
 }
 
+/** Ask MATLAB for images newer than the stack, up to the end date. */
 function searchUpdate() {
   send("SearchUpdate", { endDate: compactDate(byId("update-end-date").value) });
 }
 
+/** Ask MATLAB to download the selected update images. */
 function downloadSelectedUpdate() {
   send("DownloadUpdate", { sceneNames: [...PhaseUI.selectedUpdateNames] });
 }
 
+/** Show the running transfer on the downloader or update card. */
 function renderTransfer() {
   const transfer = PhaseUI.state?.transfer || {};
   renderTransferCard("download", transfer, transfer.kind === "initial");
   renderTransferCard("update", transfer, transfer.kind === "update");
 }
 
+/** Progress, file, stop and retry controls of one transfer card. */
 function renderTransferCard(prefix, transfer, matches) {
   const card = byId(`${prefix}-transfer-card`);
   if (!card) return;
@@ -965,6 +1027,7 @@ function renderTransferCard(prefix, transfer, matches) {
   card.classList.toggle("stopped", transfer.phase === "stopped");
 }
 
+/** Add one log line to the console. */
 function appendLog(entry) {
   if (!entry) return;
   PhaseUI.logs.push(entry);
@@ -972,6 +1035,7 @@ function appendLog(entry) {
   if (consoleNode) { consoleNode.appendChild(logElement(entry)); consoleNode.scrollTop = consoleNode.scrollHeight; updateLogCount(); }
 }
 
+/** Rebuild the console from PhaseUI.logs. */
 function renderLogs() {
   const consoleNode = byId("console");
   consoleNode.innerHTML = "";
@@ -980,6 +1044,7 @@ function renderLogs() {
   updateLogCount();
 }
 
+/** Console line, coloured as error, success or step heading. */
 function logElement(entry) {
   const line = document.createElement("div");
   line.className = "log-line";
@@ -993,14 +1058,20 @@ function logElement(entry) {
   return line;
 }
 
+/** Number of console messages. */
 function updateLogCount() { byId("log-count").textContent = `${PhaseUI.logs.length} message${PhaseUI.logs.length === 1 ? "" : "s"}`; }
+/** Send the settings to MATLAB for saving. */
 function save() { collectVisibleForm(); send("Save", payload()); }
+/** Send the settings and start processing; show the run monitor. */
 function start() { collectVisibleForm(); PhaseUI.active = "run"; renderNavigation(); renderPage(); send("Start", payload()); }
+/** Settings payload sent to MATLAB. */
 function payload() { return { config: { ...PhaseUI.config } }; }
+/** Send event NAME with DATA to MATLAB. */
 function send(name, data) {
   if (!PhaseUI.bridge) { toast("MATLAB bridge is not connected."); return; }
   PhaseUI.bridge.sendEventToMATLAB(name, data || {});
 }
+/** Go to the previous (-1) or next (+1) settings group. */
 function moveSection(delta) {
   collectVisibleForm();
   const groups = PhaseUI.schema.groups;
@@ -1008,17 +1079,24 @@ function moveSection(delta) {
   const next = groups[index + delta];
   if (next) switchPage(next.id);
 }
+/** "CSK" for COSMO-SkyMed settings, otherwise "SEN". */
 function constellationCode() { return /^COSMO/i.test(PhaseUI.config.constellation || "") ? "CSK" : "SEN"; }
+/** Closed polygon of the AOI bounding box in the settings. */
 function bboxPolygonFromConfig() {
   const minLon = Number(PhaseUI.config.lon_min), maxLon = Number(PhaseUI.config.lon_max);
   const minLat = Number(PhaseUI.config.lat_min), maxLat = Number(PhaseUI.config.lat_max);
   return [[minLon,minLat],[maxLon,minLat],[maxLon,maxLat],[minLon,maxLat],[minLon,minLat]];
 }
+/** N x 2 numeric [lon, lat] rows from MATLAB JSON. */
 function matrix(value) {
   if (!value) return [];
   if (Array.isArray(value) && value.length && Array.isArray(value[0])) return value.map(row => [Number(row[0]), Number(row[1])]);
   return [];
 }
+/**
+ * POINTS as numbers, closed on the first vertex.
+ * Note: this global replaces the homonymous helper of map.js, loaded earlier.
+ */
 function closePolygon(points) {
   const result = points.map(point => [Number(point[0]), Number(point[1])]);
   if (!result.length) return result;
@@ -1026,35 +1104,53 @@ function closePolygon(points) {
   if (first[0] !== last[0] || first[1] !== last[1]) result.push([...first]);
   return result;
 }
+/** Coordinate with up to six decimals, without trailing zeros. */
 function formatCoordinate(value) { return Number(value).toFixed(6).replace(/0+$/, "").replace(/\.$/, ""); }
+/** Settings group with identifier ID. */
 function findGroup(id) { return PhaseUI.schema.groups.find(group => group.id === id); }
+/** document.getElementById shorthand. */
 function byId(id) { return document.getElementById(id); }
+/** Add an event listener to element ID, if it exists. */
 function listen(id, eventName, callback) {
   const node = byId(id);
   if (node) node.addEventListener(eventName, callback);
 }
+/** VALUE as an array (MATLAB sends single structs unwrapped). */
 function asArray(value) { if (!value) return []; return Array.isArray(value) ? value : [value]; }
+/** VALUE as text; null and undefined become "". */
 function textValue(value) { return value === null || value === undefined ? "" : String(value); }
+/**
+ * VALUE as HTML-escaped text.
+ * Note: this global replaces the homonymous helper of map.js, loaded earlier.
+ */
 function escapeHtml(value) { const node = document.createElement("div"); node.textContent = textValue(value); return node.innerHTML; }
+/** VALUE escaped for an HTML attribute. */
 function escapeAttribute(value) { return escapeHtml(value).replace(/`/g, "&#96;"); }
+/** Values of the checked boxes inside CONTAINERID. */
 function checkedValues(containerId) {
   return [...byId(containerId).querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
 }
+/** Check exactly the boxes inside CONTAINERID whose value is in VALUES. */
 function setCheckedValues(containerId, values) {
   const selected = new Set(asArray(values).map(String));
   byId(containerId).querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = selected.has(input.value); });
 }
+/** Set the value of input ID ("" for null). */
 function setValue(id, value) { byId(id).value = value === null || value === undefined ? "" : String(value); }
+/** Date without separators (YYYYMMDD). */
 function compactDate(value) { return String(value || "").replace(/[^0-9]/g, ""); }
+/** YYYYMMDD as the YYYY-MM-DD value of a date input. */
 function dateInputValue(value) {
   const raw = compactDate(value);
   return raw.length === 8 ? `${raw.slice(0,4)}-${raw.slice(4,6)}-${raw.slice(6,8)}` : "";
 }
+/** Today's local date as YYYY-MM-DD. */
 function todayInputValue() {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
   return local.toISOString().slice(0, 10);
 }
+/** Byte count as B, KB, MB or GB. */
 function formatBytes(value) {
   const bytes = Number(value) || 0;
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
@@ -1062,18 +1158,22 @@ function formatBytes(value) {
   if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${bytes} B`;
 }
+/** Size in GB with two decimals. */
 function formatGigabytes(value) { return `${(Number(value) || 0).toFixed(2)} GB`; }
+/** Show a short notification. */
 function toast(message) {
   const node = document.createElement("div"); node.className = "toast"; node.textContent = message;
   byId("toast-stack").appendChild(node); setTimeout(() => node.remove(), 3600);
 }
 
+/** Show uncaught interface errors in the error banner. */
 window.addEventListener("error", event => {
   const banner = byId("error-banner");
   if (!banner) return;
   banner.textContent = `Interface error: ${event.message}`; banner.classList.remove("hidden");
 });
 
+/** PSI suitability page: quality map, controls and build button. */
 function renderQuality() {
   const data = PhaseUI.state?.quality;
   byId("build-quality").disabled = Boolean(PhaseUI.state?.running);

@@ -1,11 +1,15 @@
 "use strict";
 
-/* COSMO-SkyMed master selection panel: perpendicular baselines against
+/**
+ * COSMO-SkyMed master selection panel: perpendicular baselines against
  * time, the expected-coherence ranking of master candidates and the weather
  * screening of the AOI. Data come from csk_master_selection.json, written by
- * cskBaselines.m and completed by the master selector or the preview. */
+ * cskBaselines.m and completed by the master selector or the preview.
+ */
 
+/** PhaseMap that shows weather cells instead of product footprints. */
 class PhaseWeatherMap extends PhaseMap {
+  /** Draw the weather cells, coloured by status (dry, wet, snow, unknown). */
   renderFootprints() {
     clearNode(this.layers.footprints);
     this.footprints.forEach(item => {
@@ -21,6 +25,7 @@ class PhaseWeatherMap extends PhaseMap {
     });
   }
 
+  /** Draw the AOI outline only (not editable here). */
   renderAoi() {
     clearNode(this.layers.aoi);
     clearNode(this.layers.vertices);
@@ -28,20 +33,24 @@ class PhaseWeatherMap extends PhaseMap {
   }
 }
 
+/** Controller of the COSMO-SkyMed master selection panel. */
 const CskMasterPanel = {
   map: null,
   focusDate: "",
 
+  /** Create the weather map; ONTILESREQUESTED forwards tile requests to MATLAB. */
   init(onTilesRequested) {
     this.map = new PhaseWeatherMap(byId("csk-weather-map"), { onTilesRequested });
   },
 
+  /** Parsed csk_master_selection.json from the app state, or null. */
   data() {
     const text = PhaseUI.state?.cskMaster;
     if (!text) return null;
     try { return JSON.parse(text); } catch { return null; }
   },
 
+  /** Show or hide the panel and redraw chart, ranking, weather map and notes. */
   render() {
     const panel = byId("csk-master-panel");
     const visible = PhaseUI.active === "master" && constellationCode() === "CSK";
@@ -90,6 +99,7 @@ const CskMasterPanel = {
       `Weather: Open-Meteo archive, precipitation in the 24 h before acquisition (ERA5, ~25 km) and snow depth (ERA5-Land, ~9 km).`;
   },
 
+  /** One-line explanation of how the master was chosen. */
   summary(data, selection, master, automatic) {
     const rank = asArray(data.ranking).indexOf(master) + 1;
     const where = rank ? `rank ${rank} of ${asArray(data.ranking).length} by expected coherence` : "not ranked";
@@ -104,6 +114,7 @@ const CskMasterPanel = {
     return `Recommended by baselines: ${isoDate(data.recommended)}. Weather is screened when preprocessing starts.`;
   },
 
+  /** Perpendicular baseline (relative to MASTER) against time, coloured by score. */
   renderChart(data, acquisitions, master, selectable) {
     const svg = byId("csk-baseline-chart");
     clearNode(svg);
@@ -157,6 +168,7 @@ const CskMasterPanel = {
     });
   },
 
+  /** Table of the five best candidates plus MASTER, with weather results. */
   renderRanking(data, acquisitions, master, selection, selectable, label = "Master") {
     const body = byId("csk-ranking-body");
     body.innerHTML = "";
@@ -186,6 +198,7 @@ const CskMasterPanel = {
     });
   },
 
+  /** Show the weather cells screened for DATE on the map. */
   renderWeather(data, date) {
     const entry = asArray(data.selection?.weather?.candidates).find(candidate => candidate.date === date);
     const half = Number(data.selection?.weather?.cellDegrees || 0.1) / 2;
@@ -212,6 +225,7 @@ const CskMasterPanel = {
     if (firstFit && map.initialised) map.fitBounds(cells.length ? cells.flatMap(cell => cell.coordinates) : aoi, false);
   },
 
+  /** Use DATE as manual master (only when automatic selection is off). */
   chooseManual(date) {
     const control = byId("field-master_date");
     if (!control || PhaseUI.config.auto_master) return;
@@ -223,11 +237,16 @@ const CskMasterPanel = {
   },
 };
 
+/** YYYYMMDD as YYYY-MM-DD, or "—". */
 function isoDate(date) { return toIsoDate(date) || "—"; }
+/** Milliseconds since the epoch (UTC) of a YYYYMMDD date. */
 function dateValue(date) { return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(4, 6)) - 1, Number(date.slice(6, 8))); }
+/** Rounded VALUE with an explicit "+" sign when positive. */
 function signed(value) { const rounded = Math.round(value); return `${rounded > 0 ? "+" : ""}${rounded}`; }
+/** VALUE as "1,234 m", or "—". */
 function formatMetres(value) { return Number.isFinite(Number(value)) ? `${Math.round(Number(value)).toLocaleString("en-GB")} m` : "—"; }
 
+/** Axis {min, max, ticks} with round steps covering [LOW, HIGH]. */
 function niceRange(low, high) {
   if (high - low < 1) { low -= 50; high += 50; }
   const raw = (high - low) / 5, magnitude = 10 ** Math.floor(Math.log10(raw));
@@ -238,6 +257,7 @@ function niceRange(low, high) {
   return { min, max, ticks };
 }
 
+/** First-of-month ticks between START and END (ms), at most about eight. */
 function monthTicks(start, end) {
   const months = (end - start) / (30.44 * 864e5), every = [1, 2, 3, 6, 12].find(m => months / m <= 8) || 12;
   const ticks = [], date = new Date(start);
@@ -250,8 +270,10 @@ function monthTicks(start, end) {
   return ticks;
 }
 
-/* Sequential scale from pale grey-blue (lowest expected coherence in the
- * stack) to PHASE blue (highest). */
+/**
+ * Sequential scale from pale grey-blue (lowest expected coherence in the
+ * stack) to PHASE blue (highest).
+ */
 function scoreColour(fraction) {
   const f = Math.min(1, Math.max(0, fraction));
   const from = [196, 205, 222], to = [53, 101, 207];
