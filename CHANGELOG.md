@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+Code reorganization; processing and results are unchanged. Requires an
+installation updated to v7.2.9 or later (older updaters reject the new
+folder layout).
+
+- Drop the `_beta` suffix: packages `phase_model`, `phase_preprocessing`
+  and `phase_stamps`; interface folders `phase_model_ui`,
+  `phase_preprocessing_ui` and `phase_stamps_ui`. `PHASE_Model`,
+  `PHASE_Preprocessing` and `PHASE_StaMPS` hold the launcher code; the
+  `*_beta` launchers are removed.
+- `MatlabFunctions/` is renamed `science/`.
+- `map.js` and `quality.js` exist once, in `phase_shared_ui/`;
+  `phase_project.uiRuntime` copies them beside each staged page.
+- README: code layout table.
+
 ## v7.2.9 — 2026-12-08
 
 - Updater: an update package lists its required files in

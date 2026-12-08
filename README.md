@@ -78,8 +78,7 @@ in the [project architecture](Documenti/PHASE_7_Architettura_Progetti.md).
 **Check for updates** in the hub downloads and verifies a compatible stable
 v7 engine from GitHub. Close PHASE and launch it again from the installed
 shortcut to apply the update. Project folders and installed StaMPS/TRAIN
-runtimes are left untouched. The first compatible update asset will arrive
-with the first v7 release. The previous engine is retained as a backup.
+runtimes are left untouched. The previous engine is retained as a backup.
 
 ## Science and documentation
 
@@ -91,7 +90,7 @@ end-to-end software run establishes operational compatibility, not scientific
 accuracy for every dataset; users should inspect warnings and validate
 deformation estimates against independent observations where possible.
 
-- [PHASE 7.2.6 user manual](PHASE_Manual.pdf) ([editable LaTeX source](Documenti/PHASE_Manual_LaTeX/main.tex))
+- [PHASE user manual](PHASE_Manual.pdf) ([editable LaTeX source](Documenti/PHASE_Manual_LaTeX/main.tex))
 - [Release notes](RELEASE_NOTES.md)
 - [Installer and release preparation](installer/README.md)
 - [Scientific export corrections](Documenti/PSI_EXPORT_CORRECTIONS.md)
@@ -100,3 +99,25 @@ deformation estimates against independent observations where possible.
 
 The standalone PHASE 6 applications are no longer part of the repository;
 they remain available in the git history and in the PHASE 6 releases.
+
+## Code layout
+
+| Path | Contents |
+| --- | --- |
+| `PHASE_Hub.m` | Entry point: the hub window that hosts every module |
+| `PHASE_Preprocessing.m`, `PHASE_Preprocessing/PHASE_StaMPS.m`, `PHASE_Model.m` | Open one module on its own (diagnosis) |
+| `+phase_hub`, `+phase_project` | Hub window; project folders, versions, runtime paths, UI staging |
+| `PHASE_Preprocessing/+phase_preprocessing` | Module 1a: SAR download and SNAP preprocessing |
+| `PHASE_Preprocessing/+phase_stamps` | Module 1b: StaMPS PSI processing and export |
+| `+phase_model` | Module 2: Displacement Modeling application and engine |
+| `+phase_model_science`, `+phase_model_custom` | Model options and residual fields; user-defined models |
+| `science/` | Spatio-temporal model engines (`STmodel_*`), covariance estimation, geoSplinter wrappers |
+| `phase_shared_ui/`, `*_ui/` | HTML/JavaScript interfaces; `phase_shared_ui` holds the map scripts used by all modules |
+| `PHASE_Preprocessing/snap2stamps/` | SNAP graphs and Python processing steps |
+| `pythonScripts/`, `downloadasf/` | Excel report, map tiles, ASF search and downloads |
+| `geoSplinter/` | geoSplinter executables per platform |
+| `Extra/NaturalEarth/` | Country borders for the Model maps |
+| `installer/`, `phase_update.py` | Installers, release packaging and the in-app updater |
+| `tests/`, `tools/` | Automated tests; diagnostics and paper benchmarks |
+
+Coding conventions are in [Documenti/CODE_STYLE.md](Documenti/CODE_STYLE.md).
