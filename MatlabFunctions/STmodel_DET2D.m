@@ -1852,7 +1852,7 @@ for t = 1:length(t_full)
 
     % clear only gif figure
     if t==numel(dates_full)
-        phase_model_beta.exportFigure(gif_fig,fullfile(figsDir,'STdet_displ2d.png'));
+        phase_model.exportFigure(gif_fig,fullfile(figsDir,'STdet_displ2d.png'));
     end
     clf(gif_fig);
 

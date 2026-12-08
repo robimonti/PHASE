@@ -2,8 +2,8 @@
 
 
 def test_custom_controls_use_ram_and_no_separate_time_offset(phase_root):
-    schema = (phase_root / "+phase_model_beta/schema.m").read_text()
-    defaults = (phase_root / "+phase_model_beta/defaultConfig.m").read_text()
+    schema = (phase_root / "+phase_model/schema.m").read_text()
+    defaults = (phase_root / "+phase_model/defaultConfig.m").read_text()
     assert "{'Automatic','Custom'}" in schema
     assert "customTimeOffset" not in schema + defaults
     assert "customMaxObservations" not in schema + defaults
@@ -14,7 +14,7 @@ def test_custom_controls_use_ram_and_no_separate_time_offset(phase_root):
 def test_custom_prediction_reports_to_host_and_avoids_dense_repeated_products(phase_root):
     run = (phase_root / "+phase_model_custom/run.m").read_text()
     predict = (phase_root / "+phase_model_custom/predict.m").read_text()
-    engine = (phase_root / "+phase_model_beta/ProcessingEngine.m").read_text()
+    engine = (phase_root / "+phase_model/ProcessingEngine.m").read_text()
     assert "customConfig.progressCallback" in engine
     assert "Custom prediction:" not in run
     for phase in ("Output grid", "Input PS", "Query points"):
@@ -44,7 +44,7 @@ def test_private_student_input_excluded(phase_root):
 
 
 def test_coordinate_overrides_are_optional_and_saved_origins_are_expanded(phase_root):
-    ui = (phase_root / "phase_model_beta_ui/app.js").read_text()
+    ui = (phase_root / "phase_model_ui/app.js").read_text()
     assert "Coordinate settings · optional" in ui
     assert 'details.open = c.customCoordinates === "lonlat"' in ui
     assert "explicitOrigin(c.customOriginX)" in ui

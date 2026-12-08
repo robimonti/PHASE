@@ -9,7 +9,7 @@ if nargin < 3 || isempty(stopCheck)
     stopCheck = @() [];
 end
 
-runtimeRoot = phase_model_beta.projectRoot();
+runtimeRoot = phase_model.projectRoot();
 executable = canonicalPath(executable,runtimeRoot);
 if ispc && ~endsWith(lower(executable),'.exe')
     executable = [executable '.exe'];
@@ -17,11 +17,11 @@ end
 jobFile = canonicalPath(jobFile,runtimeRoot);
 
 if ~isfile(executable)
-    error('PHASE_Model_beta:geoSplinterMissing', ...
+    error('PHASE_Model:geoSplinterMissing', ...
         'geoSplinter executable was not found: %s',executable);
 end
 if ~isfile(jobFile)
-    error('PHASE_Model_beta:geoSplinterJobMissing', ...
+    error('PHASE_Model:geoSplinterJobMissing', ...
         'geoSplinter job file was not created: %s',jobFile);
 end
 
@@ -33,7 +33,7 @@ builder.redirectErrorStream(true);
 try
     process = builder.start();
 catch ME
-    error('PHASE_Model_beta:geoSplinterStartFailed', ...
+    error('PHASE_Model:geoSplinterStartFailed', ...
         'Could not start geoSplinter: %s',ME.message);
 end
 

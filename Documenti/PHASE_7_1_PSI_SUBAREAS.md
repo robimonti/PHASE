@@ -19,7 +19,7 @@ All StaMPS parameters are now always shown. Method-dependent choices (for exampl
 
 ## Verification
 
-- MATLAB: `phase_stamps_beta.selfTest`, `phase_stamps_beta.psiAreaSelfTest`, `phase_stamps_beta.projectSelfTest`.
+- MATLAB: `phase_stamps.selfTest`, `phase_stamps.psiAreaSelfTest`, `phase_stamps.projectSelfTest`.
 - Native runtime: set `PHASE_TEST_STAMPS_ROOT` to the StaMPS runtime and run `python -m pytest -q tests/test_phase_stamps_area_native.py`. Synthetic tests cover the actual `mt_prep_snap` dispatch and native normalization/extraction. Only its MATLAB initial-parameter-script invocation is bypassed in that preparation test.
 - Real-image PSI scientific results and the complete Windows/Linux runs still require end-to-end validation.
 

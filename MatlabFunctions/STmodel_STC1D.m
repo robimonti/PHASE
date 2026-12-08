@@ -836,7 +836,7 @@ yl = [ ...
 ylim(ax1, yl)
 ylim(ax2, yl)
 
-phase_model_beta.exportFigure(gcf, fullfile(figsDir, 'STC_cov1D.png'))
+phase_model.exportFigure(gcf, fullfile(figsDir, 'STC_cov1D.png'))
 
 
 % --- end ---
@@ -1495,7 +1495,7 @@ for t = 1:length(t_full)
 
     % clear only gif figure
     if t==numel(dates_full)
-        phase_model_beta.exportFigure(gif_fig,fullfile(figsDir,'STstc_displ1d.png'));
+        phase_model.exportFigure(gif_fig,fullfile(figsDir,'STstc_displ1d.png'));
     end
     clf(gif_fig);
 
@@ -1521,7 +1521,7 @@ c.Label.FontSize = 15;
 title(c, '[mm]', 'FontSize', 15);
 set(gca, 'FontSize', 15)
 filename = strcat(figsDir, filesep, 'STstc_displ1D.png');
-phase_model_beta.exportFigure(gcf, filename)
+phase_model.exportFigure(gcf, filename)
 delete(gif_fig)
 
 disp('GIF creation completed.');

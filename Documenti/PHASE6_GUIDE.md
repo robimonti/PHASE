@@ -143,9 +143,9 @@ installer above instead.
    - At the preprocessing handoff, PHASE opens `PHASE_StaMPS` for the generated `ASC_*` or `DSC_*` dataset. It may also be launched manually with `PHASE_StaMPS(datasetFolder)`.
    - Run `PHASE_Model` for geospatial analysis of the exported PS displacement time series.
 
-The three launcher files are small production wrappers around the validated
-editable engines. Internal package names retain the `_beta` suffix only for
-backward compatibility with configurations and existing installations.
+The three launcher files open the applications on their own (packages
+`phase_preprocessing`, `phase_stamps` and `phase_model`); in PHASE 7 the hub
+(`PHASE_Hub`) is the normal entry point.
 
 ### Processing Steps
 

@@ -9,9 +9,9 @@ def test_all_module_versions_use_shared_release_metadata(phase_root):
     assert "phase-release.json" in resolver
     sources = (
         phase_root / "+phase_hub" / "App.m",
-        phase_root / "PHASE_Preprocessing" / "+phase_preprocessing_beta" / "App.m",
-        phase_root / "PHASE_Preprocessing" / "+phase_stamps_beta" / "App.m",
-        phase_root / "+phase_model_beta" / "App.m",
+        phase_root / "PHASE_Preprocessing" / "+phase_preprocessing" / "App.m",
+        phase_root / "PHASE_Preprocessing" / "+phase_stamps" / "App.m",
+        phase_root / "+phase_model" / "App.m",
     )
     for source in sources:
         text = source.read_text(encoding="utf-8")

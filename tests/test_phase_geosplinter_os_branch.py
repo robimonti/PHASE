@@ -45,7 +45,7 @@ def test_model_jobs_support_absolute_project_paths(phase_root: Path):
     for name in GEOSPLINTER_FILES:
         source = (functions / name).read_text(encoding="utf-8")
         assert "fullfile('.', gS_" not in source
-    smoke = (phase_root / "+phase_model_beta" / "geoSplinterSelfTest.m").read_text(
+    smoke = (phase_root / "+phase_model" / "geoSplinterSelfTest.m").read_text(
         encoding="utf-8"
     )
     assert "absoluteRoot = [tempname ' PHASE model test']" in smoke

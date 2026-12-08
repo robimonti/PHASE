@@ -268,7 +268,7 @@ phase_model_science.selfTest
 phase_model_science.nativeIntegrationSelfTest
 phase_model_custom.scientificSelfTest
 phase_model_custom.filterIntegrationSelfTest
-phase_model_beta.selfTest
+phase_model.selfTest
 ```
 
 Tests cover a covariance matrix oracle and 20,000 Monte Carlo draws, assigned

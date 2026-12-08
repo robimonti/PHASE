@@ -7,9 +7,9 @@ classdef App < handle
     %   The hub is a single uifigure with an HTML navigation bar and four
     %   stacked panels:
     %     Home          - project summary and workflow progress
-    %     Preprocessing - phase_preprocessing_beta.App embedded in a panel
-    %     StaMPS PSI    - phase_stamps_beta.App for the selected dataset
-    %     Modeling      - phase_model_beta.App embedded in a panel
+    %     Preprocessing - phase_preprocessing.App embedded in a panel
+    %     StaMPS PSI    - phase_stamps.App for the selected dataset
+    %     Modeling      - phase_model.App embedded in a panel
     %
     %   Modules are created lazily the first time their section is shown and
     %   are destroyed whenever another project is opened. Project data always
@@ -127,7 +127,7 @@ classdef App < handle
 
         function adoptStampsDataset(obj,pathValue)
             %ADOPTSTAMPSDATASET Follow the StaMPS module to another dataset.
-            %   Called by phase_stamps_beta.App when it moves its processing
+            %   Called by phase_stamps.App when it moves its processing
             %   to an isolated AOI dataset, so the selector stays in sync.
             obj.SelectedStampsDir=pathValue;
             obj.CurrentStampsDir=pathValue;
@@ -331,12 +331,12 @@ classdef App < handle
             try
                 if tab == obj.PreprocessingTab
                     if isempty(obj.PreprocessingApp) || ~isvalid(obj.PreprocessingApp)
-                        obj.PreprocessingApp = phase_preprocessing_beta.App( ...
+                        obj.PreprocessingApp = phase_preprocessing.App( ...
                             obj.InstallRoot,obj.ProjectRoot,obj.PreprocessingHost);
                     end
                 elseif tab == obj.ModelTab
                     if isempty(obj.ModelApp) || ~isvalid(obj.ModelApp)
-                        obj.ModelApp = phase_model_beta.App( ...
+                        obj.ModelApp = phase_model.App( ...
                             obj.InstallRoot,obj.ProjectRoot,obj.ModelHost);
                     end
                 elseif tab == obj.StampsTab
@@ -437,7 +437,7 @@ classdef App < handle
             end
             obj.StampsPlaceholder.Visible = 'off';
             try
-                obj.StampsApp = phase_stamps_beta.App(selected, ...
+                obj.StampsApp = phase_stamps.App(selected, ...
                     fullfile(obj.InstallRoot,'PHASE_Preprocessing'),obj.StampsHost);
                 obj.CurrentStampsDir = selected;
             catch ME

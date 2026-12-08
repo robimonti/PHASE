@@ -1,14 +1,14 @@
 def test_manual_points_materialize_through_existing_file_path(phase_root):
-    defaults=(phase_root / "+phase_model_beta/defaultConfig.m").read_text()
-    schema=(phase_root / "+phase_model_beta/schema.m").read_text()
+    defaults=(phase_root / "+phase_model/defaultConfig.m").read_text()
+    schema=(phase_root / "+phase_model/schema.m").read_text()
     assert "'queryPointSource','file'" in defaults
     assert "'queryPoints','[]'" in defaults
     assert "'queryPointSource'" in schema and "'queryPoints'" in schema
-    save=(phase_root / "+phase_model_beta/saveConfig.m").read_text()
+    save=(phase_root / "+phase_model/saveConfig.m").read_text()
     assert "materializeQueryPoints(config,rootDir)" in save
-    writer=(phase_root / "+phase_model_beta/materializeQueryPoints.m").read_text()
+    writer=(phase_root / "+phase_model/materializeQueryPoints.m").read_text()
     assert "query_points_gui.txt" in writer and "parseQueryPoints" in writer
-    ui=(phase_root / "phase_model_beta_ui/app.js").read_text()
+    ui=(phase_root / "phase_model_ui/app.js").read_text()
     assert "createQueryPointEditor" in ui and "+ Add point" in ui
 
 

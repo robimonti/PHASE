@@ -23,9 +23,9 @@ def test_custom_filter_and_automatic_filter_remain_verbatim(phase_root):
 
 
 def test_automatic_mode_remains_default(phase_root):
-    defaults = (phase_root / "+phase_model_beta/defaultConfig.m").read_text()
+    defaults = (phase_root / "+phase_model/defaultConfig.m").read_text()
     assert "'deterministicModelMode','automatic'" in defaults
-    engine = (phase_root / "+phase_model_beta/ProcessingEngine.m").read_text()
+    engine = (phase_root / "+phase_model/ProcessingEngine.m").read_text()
     for name in ("DET1D", "DET2D", "STC1D", "STC2D"):
         assert f"STmodel_{name}(" in engine
         assert f"STmodel_{name}_custom(" in engine

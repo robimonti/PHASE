@@ -6,8 +6,8 @@ function selfTest()
 %   diagnostic picks the right degree, and that constrainCovariance honours
 %   the requested range bounds for every kernel family.
 %   Run in MATLAB; it errors on the first failed assertion.
-addpath(fullfile(phase_model_beta.projectRoot(),'MatlabFunctions'));
-c=phase_model_beta.defaultConfig();c.temporalTrend='quadratic';c.customResidualField='common';
+addpath(fullfile(phase_model.projectRoot(),'MatlabFunctions'));
+c=phase_model.defaultConfig();c.temporalTrend='quadratic';c.customResidualField='common';
 c.customExpression='a*t+b.*sin(t/90)';
 c.customParameters='[{"name":"a","value":0.02,"estimate":true,"std":null},{"name":"b","value":0.2,"estimate":false,"std":0.1}]';
 d=phase_model_custom.parseDefinition(c);times=0:30:600;

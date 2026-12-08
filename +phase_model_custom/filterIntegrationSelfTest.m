@@ -13,7 +13,7 @@ function result=filterIntegrationSelfTest(policy,restoreTrend)
 %   same outliers. Requires MATLAB and the geoSplinter executables.
 if nargin<1,policy='quadratic';end
 if nargin<2,restoreTrend=true;end
-root=phase_model_beta.projectRoot(); old=pwd; cd(root);
+root=phase_model.projectRoot(); old=pwd; cd(root);
 pathCleanup=onCleanup(@() cd(old)); %#ok<NASGU>
 addpath(fullfile(root,'MatlabFunctions'));
 folder=tempname; mkdir(folder); cleanup=onCleanup(@() rmdir(folder,'s')); %#ok<NASGU>
@@ -29,7 +29,7 @@ center=struct('projected_distances',[0;40;0;40], ...
     'xy_centerline',xy(1:2,:),'s',[0;40]);
 [xg,yg]=meshgrid([500000 500040],[4980000 4980040]);
 aoi=xy([1,2,4,3,1],:);
-c=phase_model_beta.defaultConfig(); c.deterministicModelMode='custom';
+c=phase_model.defaultConfig(); c.deterministicModelMode='custom';
 c.step_t_ST=30;c.temporalTrend=policy;c.customRestoreTrend=restoreTrend;
 resultFolder=fullfile(folder,'files','customModel');
 os=detectOS(); firstClean=[];

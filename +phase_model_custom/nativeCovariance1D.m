@@ -7,7 +7,7 @@ function settings=nativeCovariance1D(residuals_grid_full,xyIN_AOI,t_relIN,config
 %   options of CONFIG.
 %
 %   See also phase_model_custom.nativeCovariance.
-addpath(fullfile(phase_model_beta.projectRoot(),'MatlabFunctions'));
+addpath(fullfile(phase_model.projectRoot(),'MatlabFunctions'));
 detrend_method='cleanObs'; s_SAR=xyIN_AOI(:,1);
 dtCov_STC1D=config.(['dtCov_STC' config.projDim]);
 dsCov_STC1D=config.(['dsCov_STC' config.projDim]);

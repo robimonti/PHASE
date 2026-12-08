@@ -39,7 +39,7 @@ end
 job_file = fullfile(gS_job_path, [output_file, '.job']);
 fid = fopen(job_file, 'w');
 if fid == -1
-    error('PHASE_Model_beta:geoSplinterJobWriteFailed', ...
+    error('PHASE_Model:geoSplinterJobWriteFailed', ...
         'Cannot create geoSplinter job file: %s',job_file);
 end
 

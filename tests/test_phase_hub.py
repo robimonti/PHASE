@@ -9,9 +9,9 @@ def test_hub_has_one_project_scoped_window_and_lazy_modules(phase_root):
     assert "obj.PreprocessingTab = uipanel(shell" in hub
     assert "obj.StampsTab = uipanel(shell" in hub
     assert "obj.ModelTab = uipanel(shell" in hub
-    assert "phase_preprocessing_beta.App( ..." in hub
-    assert "phase_model_beta.App( ..." in hub
-    assert "phase_stamps_beta.App(selected" in hub
+    assert "phase_preprocessing.App( ..." in hub
+    assert "phase_model.App( ..." in hub
+    assert "phase_stamps.App(selected" in hub
     assert "obj.hasActiveWork()" in hub
     assert "obj.StampsApp.IsRunning" in hub
 
@@ -59,9 +59,9 @@ def test_hub_progress_uses_published_outputs_and_highlights_next_stage(phase_roo
 
 def test_modules_can_embed_without_taking_ownership_of_hub_figure(phase_root):
     files = [
-        phase_root / "PHASE_Preprocessing" / "+phase_preprocessing_beta" / "App.m",
-        phase_root / "PHASE_Preprocessing" / "+phase_stamps_beta" / "App.m",
-        phase_root / "+phase_model_beta" / "App.m",
+        phase_root / "PHASE_Preprocessing" / "+phase_preprocessing" / "App.m",
+        phase_root / "PHASE_Preprocessing" / "+phase_stamps" / "App.m",
+        phase_root / "+phase_model" / "App.m",
     ]
     for path in files:
         controller = path.read_text(encoding="utf-8")
@@ -74,11 +74,11 @@ def test_modules_can_embed_without_taking_ownership_of_hub_figure(phase_root):
 
 def test_completed_modules_offer_next_section_inside_hub(phase_root):
     hub = (phase_root / "+phase_hub" / "App.m").read_text(encoding="utf-8")
-    preprocessing = (phase_root / "PHASE_Preprocessing" / "+phase_preprocessing_beta" / "App.m").read_text(encoding="utf-8")
-    stamps = (phase_root / "PHASE_Preprocessing" / "+phase_stamps_beta" / "App.m").read_text(encoding="utf-8")
+    preprocessing = (phase_root / "PHASE_Preprocessing" / "+phase_preprocessing" / "App.m").read_text(encoding="utf-8")
+    stamps = (phase_root / "PHASE_Preprocessing" / "+phase_stamps" / "App.m").read_text(encoding="utf-8")
     assert "function offerNextStage(obj, completed)" in hub
     assert "obj.refreshDatasets();" in hub
     assert "obj.showSection(next);" in hub
     assert "obj.UIFigure.UserData.offerNextStage('preprocessing')" in preprocessing
     assert "obj.UIFigure.UserData.offerNextStage('stamps')" in stamps
-    assert "PHASE_Model_beta();" not in stamps
+    assert "PHASE_Model();" not in stamps

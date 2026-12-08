@@ -6,7 +6,7 @@ function exportCovarianceDiagnostics(settings,folder)
 %   saves STC_cov<1D|2D>.png/.fig in the figure folder of FOLDER. It also
 %   writes custom_covariance_time.csv and custom_covariance_space.csv to
 %   FOLDER with lag, empirical value, fitted signal and pair count.
-figsDir=phase_model_beta.figureFolder(folder);if ~isfolder(figsDir),mkdir(figsDir);end
+figsDir=phase_model.figureFolder(folder);if ~isfolder(figsDir),mkdir(figsDir);end
 lag_t=settings.lagTime; eCovF_mean_t=settings.covarianceTime;
 lag_s=settings.lagSpace; eCovF_mean_s=settings.covarianceSpace;
 c1_t=settings.timeParameters; c1_s=settings.spaceParameters;

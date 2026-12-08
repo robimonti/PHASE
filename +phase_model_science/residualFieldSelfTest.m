@@ -10,7 +10,7 @@ function residualFieldSelfTest()
 %     - detection of local drifts that cancel in the AOI mean;
 %     - rejection of dependent terms, of pure noise and of oscillations.
 %   Run in MATLAB; it errors on the first failed assertion.
-root=phase_model_beta.projectRoot();addpath(fullfile(root,'MatlabFunctions'));
+root=phase_model.projectRoot();addpath(fullfile(root,'MatlabFunctions'));
 [x,y]=ndgrid(linspace(-100,100,6),linspace(-70,70,6));
 xy=[x(:) y(:)];times=0:30:540;np=size(xy,1);nt=numel(times);
 c=[repmat(xy,nt,1),repmat((1:np)',nt,1),repelem(times(:),np)];
@@ -36,7 +36,7 @@ assert(max(abs(Anative*native.coefficients-localSignal))<1e-6);
 [none,~,~]=phase_model_science.selectResidualField(c,zeros(size(r)),ids,'2D',ref);
 assert(none.degree==0);
 % Full two-stage influence, including an estimated upstream custom parameter.
-config=phase_model_beta.defaultConfig();config.projDim='2D';
+config=phase_model.defaultConfig();config.projDim='2D';
 config.customExpression='a*t+b.*sin(t/100)';
 config.customParameters='[{"name":"a","value":0,"estimate":true,"std":null},{"name":"b","value":0.2,"estimate":false,"std":0.1}]';
 definition=phase_model_custom.parseDefinition(config);

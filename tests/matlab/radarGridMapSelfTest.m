@@ -15,20 +15,20 @@ save(fullfile(patch,'ps1.mat'),'ij','lonlat','n_ps');
 D_A=[.1;.2;.3];save(fullfile(patch,'da1.mat'),'D_A');
 ix=[1;2;3];keep_ix=[false;true;true];save(fullfile(patch,'select1.mat'),'ix','keep_ix');
 ix_weed=[false;true];save(fullfile(patch,'weed1.mat'),'ix_weed');
-cfg=phase_stamps_beta.defaultConfig();cfg.export_name='fixture';
+cfg=phase_stamps.defaultConfig();cfg.export_name='fixture';
 legacy=cfg;legacy.export_grid_diagnostics=true;
 save(fullfile(root,'input_StaMPS.mat'),'-struct','legacy');
-loaded=phase_stamps_beta.loadConfig(root);
+loaded=phase_stamps.loadConfig(root);
 assert(~isfield(loaded,'export_grid_diagnostics'));
 assert(strcmp(loaded.export_name,cfg.export_name));
-source=phase_stamps_beta.exportGridDiagnostics(root,cfg,[],struct('interactiveOnly',true));
+source=phase_stamps.exportGridDiagnostics(root,cfg,[],struct('interactiveOnly',true));
 assert(~isfolder(fullfile(root,'EXPORT')),'Viewing must not write diagnostic exports.');
 assert(isequal(source.candidates.stage,[1;2;3]));
-frame=phase_stamps_beta.radarGridMap(source,struct('bounds',[8.99 9.01 44.99 45.01]));
+frame=phase_stamps.radarGridMap(source,struct('bounds',[8.99 9.01 44.99 45.01]));
 assert(frame.visibleCount==3&&isequal(frame.stageCounts,[1 1 1]));
 assert(frame.azimuthStep==1&&frame.rangeStep==1);
 % At high zoom a cell remains visible even with no centre or candidate in view.
-edge=phase_stamps_beta.radarGridMap(source,struct('bounds',[9.00045 9.00055 45.00045 45.00055]));
+edge=phase_stamps.radarGridMap(source,struct('bounds',[9.00045 9.00055 45.00045 45.00055]));
 assert(edge.visibleCount==0&&~isempty(edge.lines));
 assert(edge.azimuthStep==1&&edge.rangeStep==1);
 % Grid lines run at half-pixel boundaries around zero-based pixel centres.
@@ -36,25 +36,25 @@ assert(max(abs(frame.lines{1}(1,:)-[8.9995 44.9995]))<2e-6);
 % Missing geolocation breaks curves rather than drawing a line to (0,0).
 withHole=source;withHole.geo.lon(3,2)=NaN;withHole.geo.lat(3,2)=NaN;
 withHole.geo.lonF.Values=withHole.geo.lon;withHole.geo.latF.Values=withHole.geo.lat;
-hole=phase_stamps_beta.radarGridMap(withHole,struct('bounds',[8.99 9.01 44.99 45.01]));
+hole=phase_stamps.radarGridMap(withHole,struct('bounds',[8.99 9.01 44.99 45.01]));
 assert(any(cellfun(@(line)any(isnan(line),'all'),hole.lines)));
-one=phase_stamps_beta.radarGridMap(source,struct('stage',3));assert(size(one.points,1)==1&&one.points(1,4)==3);
-empty=phase_stamps_beta.radarGridMap(source,struct('bounds',[10 11 46 47]));
+one=phase_stamps.radarGridMap(source,struct('stage',3));assert(size(one.points,1)==1&&one.points(1,4)==3);
+empty=phase_stamps.radarGridMap(source,struct('bounds',[10 11 46 47]));
 assert(empty.visibleCount==0&&isempty(empty.lines));
 % The browser payload stays bounded on large candidate sets without changing counts.
 names=fieldnames(source.candidates);
 for k=1:numel(names),source.candidates.(names{k})=repmat(source.candidates.(names{k}),15000,1);end
-many=phase_stamps_beta.radarGridMap(source,struct('bounds',[8.99 9.01 44.99 45.01]));
+many=phase_stamps.radarGridMap(source,struct('bounds',[8.99 9.01 44.99 45.01]));
 assert(many.visibleCount==45000&&many.displayedCount==40000&&size(many.points,1)==40000);
 try
-    phase_stamps_beta.radarGridMap(source,struct('bounds',[11 10 46 47]));
+    phase_stamps.radarGridMap(source,struct('bounds',[11 10 46 47]));
     error('Test:ExpectedFailure','Invalid bounds were accepted.');
 catch ME
     assert(strcmp(ME.identifier,'PHASE:GridMapBounds'));
 end
 if nargin>0
     write(fullfile(outputDir,'phase-radar-grid-ui-fixture.json'),jsonencode(frame));
-    exported=phase_stamps_beta.exportGridDiagnostics(root,cfg,[],struct('bounds',frame.bounds));
+    exported=phase_stamps.exportGridDiagnostics(root,cfg,[],struct('bounds',frame.bounds));
     assert(isfile(exported.daFigure)&&isfile(exported.stageFigure));
     assert(isfile(strrep(exported.daFigure,'.png','.fig')));
     assert(isfile(strrep(exported.stageFigure,'.png','.fig')));

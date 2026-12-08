@@ -74,9 +74,9 @@ PHASE_ImportLegacy('/percorso/vecchio/PHASE', '/percorso/NuovoProgetto')
 phase_project.runtime('/percorso/NuovoProgetto')
 phase_project.importedResults('/percorso/NuovoProgetto')
 phase_project.selfTest()
-phase_preprocessing_beta.projectPathsSelfTest()
-PHASE_Preprocessing_beta('/percorso/NuovoProgetto')
-phase_stamps_beta.projectSelfTest()
+phase_preprocessing.projectPathsSelfTest()
+PHASE_Preprocessing('/percorso/NuovoProgetto')
+phase_stamps.projectSelfTest()
 ```
 
 ## Gate prima di usare il nuovo layout per il processing
@@ -89,8 +89,8 @@ phase_stamps_beta.projectSelfTest()
 
 `PHASE_StaMPS(projectRoot)` apre il dataset presente in `processing/stamps` (o permette di sceglierlo se sono più di uno). Il runtime risolve gli export SNAP in `processing/preprocessing/INSAR_<data>` e, a elaborazione conclusa, copia i prodotti finali da `EXPORT` a `results/exports/<dataset>`, preservando gli originali usati da StaMPS. Il progetto salva una copia del log in `logs`. Questo adattatore è stato provato con dati sintetici, non con una pipeline PSI completa.
 
-`PHASE_Preprocessing_beta(projectRoot)` apre un progetto PHASE 7. Le immagini e `input_preprocessing.mat` risiedono in `processing/preprocessing`; i dataset creati per StaMPS in `processing/stamps`. Il motore scrive le configurazioni SNAP e gli script wrapper nel progetto, invocando gli script Python e i graph template dall'installazione. I file ASF del downloader sono conservati nella cartella `downloadasf` del progetto, mentre il codice del downloader rimane nell'installazione. Il launcher senza argomenti conserva il layout PHASE 6.
+`PHASE_Preprocessing(projectRoot)` apre un progetto PHASE 7. Le immagini e `input_preprocessing.mat` risiedono in `processing/preprocessing`; i dataset creati per StaMPS in `processing/stamps`. Il motore scrive le configurazioni SNAP e gli script wrapper nel progetto, invocando gli script Python e i graph template dall'installazione. I file ASF del downloader sono conservati nella cartella `downloadasf` del progetto, mentre il codice del downloader rimane nell'installazione. Il launcher senza argomenti conserva il layout PHASE 6.
 
-`PHASE_Hub()` apre una singola finestra dalla quale scegliere o creare il progetto. `PHASE_Hub(projectRoot)` apre direttamente il progetto indicato. La navigazione persistente Project, Preprocessing, StaMPS PSI e Displacement Modeling monta le rispettive interfacce nella stessa finestra; i moduli vengono caricati su richiesta. La sezione StaMPS PSI consente di scegliere tra i dataset trovati in `processing/stamps`; prima che il Preprocessing ne abbia prodotto uno, resta disponibile con un messaggio esplicativo. Il cambio progetto è impedito mentre un'elaborazione o un download è in corso. I launcher beta standalone restano funzionanti per confronto e diagnosi.
+`PHASE_Hub()` apre una singola finestra dalla quale scegliere o creare il progetto. `PHASE_Hub(projectRoot)` apre direttamente il progetto indicato. La navigazione persistente Project, Preprocessing, StaMPS PSI e Displacement Modeling monta le rispettive interfacce nella stessa finestra; i moduli vengono caricati su richiesta. La sezione StaMPS PSI consente di scegliere tra i dataset trovati in `processing/stamps`; prima che il Preprocessing ne abbia prodotto uno, resta disponibile con un messaggio esplicativo. Il cambio progetto è impedito mentre un'elaborazione o un download è in corso. I launcher `PHASE_Preprocessing`, `PHASE_StaMPS` e `PHASE_Model` aprono i singoli moduli anche fuori dall'hub, per diagnosi.
 
 Questa è ancora una modalità di sviluppo: sono stati verificati apertura UI, percorsi e configurazioni sintetiche, non una pipeline SNAP/StaMPS completa su immagini reali né Windows/Linux. I file finali scientifici non sono da considerare validati solo perché la UI si avvia. Prima di usarla in produzione servono le prove indicate sopra.

@@ -13,7 +13,7 @@ runtime.project = project;
 runtime.paths = p;
 runtime.installation = installation;
 runtime.preprocessingCode = fullfile(installation,'PHASE_Preprocessing');
-runtime.modelCode = fullfile(installation,'+phase_model_beta');
+runtime.modelCode = fullfile(installation,'+phase_model');
 runtime.pythonScripts = fullfile(installation,'pythonScripts');
 runtime.snapGraphs = fullfile(installation,'PHASE_Preprocessing', ...
     'snap2stamps','graphs');

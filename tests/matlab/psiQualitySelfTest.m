@@ -19,7 +19,7 @@ for name={'suitability','geometry','stability','coverage','coherence'}
 end
 path=fullfile(export,'quality','quality.json');fid=fopen(path,'w');fwrite(fid,jsonencode(report));fclose(fid);
 data=phase_project.readPsiQuality(export);assert(data.available,data.message);
-phase_preprocessing_beta.exportQualityFigure(data);
+phase_preprocessing.exportQualityFigure(data);
 assert(isfile(fullfile(data.folder,'figures','PSI_quality.png')));
 assert(isfile(fullfile(data.folder,'figures','PSI_quality.fig')));
 invalid=report;invalid.layers.coverage.values(1)=2;

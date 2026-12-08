@@ -97,14 +97,19 @@ def test_installer_compiler_resolves_defaults_after_parameter_binding(phase_root
     assert "$Output = Join-Path $scriptDir 'install-phase.exe'" in compiler
 
 
-def test_production_launchers_wrap_the_validated_standalone_engines(phase_root):
+def test_production_launchers_open_the_standalone_applications(phase_root):
     prep = (phase_root / "PHASE_Preprocessing.m").read_text(encoding="utf-8")
     stamps = (phase_root / "PHASE_Preprocessing" / "PHASE_StaMPS.m").read_text(encoding="utf-8")
     model = (phase_root / "PHASE_Model.m").read_text(encoding="utf-8")
 
-    assert "PHASE_Preprocessing_beta()" in prep
-    assert "PHASE_StaMPS_beta(workDir)" in stamps
-    assert "PHASE_Model_beta()" in model
+    assert "app = phase_preprocessing.App(rootDir,projectRoot);" in prep
+    assert "app = phase_stamps.App(workDir, launcherDir);" in stamps
+    assert "app = phase_model.App(rootDir,projectRoot);" in model
+    for retired in ("PHASE_Preprocessing_beta.m", "PHASE_Model_beta.m",
+                    "PHASE_Preprocessing/PHASE_StaMPS_beta.m", "+phase_model_beta",
+                    "PHASE_Preprocessing/+phase_preprocessing_beta",
+                    "PHASE_Preprocessing/+phase_stamps_beta"):
+        assert not (phase_root / retired).exists()
     assert not (phase_root / "PHASE_Preprocessing.mlapp").exists()
     assert not (phase_root / "PHASE_model.mlapp").exists()
     assert not (phase_root / "PHASE_Preprocessing" / "PHASE_StaMPS.mlapp").exists()

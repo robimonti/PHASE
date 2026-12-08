@@ -16,13 +16,13 @@ function ensurePythonDependencies(installRoot,figure)
 %   Quality screening repeats the check for its own interpreter, which can
 %   differ between projects.
 %
-%   See also phase_preprocessing_beta.resolvePython.
+%   See also phase_preprocessing.resolvePython.
 prefix=fileparts(installRoot);
 if ~isfile(fullfile(prefix,'install.json')),return;end
 progress=[];
 showUI=~isempty(figure)&&isvalid(figure)&&strcmp(figure.Visible,'on');
 try
-    python=phase_preprocessing_beta.resolvePython(getenv('PHASE_PYTHON'));
+    python=phase_preprocessing.resolvePython(getenv('PHASE_PYTHON'));
     version=phase_project.displayVersion(installRoot);
     marker=fullfile(prefix,'python-dependencies.json');
     if isfile(marker)

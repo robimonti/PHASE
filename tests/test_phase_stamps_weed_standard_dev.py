@@ -3,13 +3,13 @@ def _text(path):
 
 
 def test_beta_weed_standard_dev_supports_two_decimal_places(phase_root):
-    package = phase_root / "PHASE_Preprocessing" / "+phase_stamps_beta"
+    package = phase_root / "PHASE_Preprocessing" / "+phase_stamps"
     schema = _text(package / "schema.m")
     conversion = _text(package / "uiToConfig.m")
     validation = _text(package / "validateConfig.m")
     self_test = _text(package / "selfTest.m")
     ui = _text(
-        phase_root / "PHASE_Preprocessing" / "phase_stamps_beta_ui" / "app.js"
+        phase_root / "PHASE_Preprocessing" / "phase_stamps_ui" / "app.js"
     )
 
     assert "'Range 0–100; up to two decimal places.'" in schema

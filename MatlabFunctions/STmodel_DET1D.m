@@ -1649,7 +1649,7 @@ for t = 1:length(t_full)
 
     % clear only gif figure
     if t==numel(dates_full)
-        phase_model_beta.exportFigure(gif_fig,fullfile(figsDir,'STdet_displ1d.png'));
+        phase_model.exportFigure(gif_fig,fullfile(figsDir,'STdet_displ1d.png'));
     end
     clf(gif_fig);
 
@@ -1675,7 +1675,7 @@ c.Label.FontSize = 15;
 title(c, '[mm]', 'FontSize', 15);
 set(gca, 'FontSize', 15)
 filename = strcat(figsDir, filesep, 'STdet_displ1D.png');
-phase_model_beta.exportFigure(gcf, filename)
+phase_model.exportFigure(gcf, filename)
 delete(gif_fig)
 
 disp('GIF creation completed.');
