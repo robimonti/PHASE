@@ -1,5 +1,7 @@
-### Python script to use SNAP as InSAR processor compatible with StaMPS PSI processing
-# Modified for Flat Architecture and Regex Date Extraction
+"""COSMO-SkyMed slaves: crop each image to the master's radar region (step 2).
+
+Usage: python CSK_subset_slaves.py project.conf
+"""
 
 import os
 import sys

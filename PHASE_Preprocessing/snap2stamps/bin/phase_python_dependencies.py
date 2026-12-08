@@ -11,6 +11,7 @@ RASTERIO_PACKAGE = 'rasterio>=1.3.10,<2'
 
 
 def configure_bundled_data():
+    """Point PROJ/GDAL data variables at the databases shipped with rasterio."""
     # MATLAB/Conda may export PROJ_LIB/GDAL_DATA for another GDAL build.
     # Wheels carry matching databases: use them only inside this process.
     spec = importlib.util.find_spec('rasterio')
@@ -42,6 +43,11 @@ def check_geotiff():
 
 
 def ensure_geotiff(install=True):
+    """Make Rasterio/NumPy GeoTIFF support usable in this interpreter.
+
+    Missing packages are installed with pip when INSTALL is true (and verified in
+    a fresh process); otherwise RuntimeError is raised.
+    """
     configure_bundled_data()
     missing = False
     try:

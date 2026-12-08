@@ -1,10 +1,20 @@
+"""Format the 'General' sheet of the Model Excel report.
+
+Usage: python reportSheet1.py REPORT FIGURES SHEET_NAME
+
+Called by the Model engine after MATLAB has written the sheet contents.
+FIGURES is "path,cell,width,height;..." for each figure to embed.
+"""
+
 from reportColumnWidths import autofit_numeric_columns
 import sys
 import openpyxl
 from openpyxl.drawing.image import Image
 from openpyxl.styles import Font, Alignment
 
+
 def format_excel(report_path, figures_and_positions, sheet_name):
+    """Embed the figures and style the title, parameter table and columns."""
     # Load the workbook and select the specified sheet
     wb = openpyxl.load_workbook(report_path)
     sheet = wb[sheet_name]

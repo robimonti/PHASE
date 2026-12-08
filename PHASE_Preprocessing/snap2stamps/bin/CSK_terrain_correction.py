@@ -1,5 +1,7 @@
-### Python script to use SNAP as InSAR processor compatible with StaMPS PSI processing
-# Modified to prevent recursive `.data` folder scanning
+"""Terrain-corrected coherence and local incidence angle GeoTIFFs (step 6).
+
+Usage: python CSK_terrain_correction.py project.conf
+"""
 
 import os
 import sys

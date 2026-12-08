@@ -1,17 +1,10 @@
-### Python script to use SNAP as InSAR processor compatible with StaMPS PSI processing
-# Author: Jose Manuel Delgado Blasco
-# Modified by: Roberto Monti
-# Date: 13/10/2018
-# Version: 2.0
+"""Export the COSMO-SkyMed interferograms for StaMPS PSI (step 4).
 
-# Step 1 : preparing slaves in folder structure
-# Step 2 : TOPSAR Splitting (Assembling) and Apply Orbit
-# Step 3 : Coregistration and Interferogram generation
-# Step 4 : StaMPS export
+Usage: python CSK_stamps_export.py project.conf
 
-# Added option for CACHE and CPU specification by user
-# Planned support for DEM selection and ORBIT type selection
-
+Based on snap2stamps by Jose Manuel Delgado Blasco; adapted for PHASE by
+Roberto Monti.
+"""
 
 import os
 from phase_subprocess import live_popen

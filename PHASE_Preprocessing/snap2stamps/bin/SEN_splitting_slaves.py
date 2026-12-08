@@ -1,7 +1,10 @@
-### Python script to use SNAP as InSAR processor compatible with StaMPS PSI processing
-# Author: Jose Manuel Delgado Blasco
-# Modified by: Roberto Monti
-# Automated Multi-Swath AOI Bounding Box Update
+"""Sentinel-1 slaves: TOPSAR split over the AOI and orbit correction (step 2).
+
+Usage: python SEN_splitting_slaves.py project.conf
+
+Based on snap2stamps by Jose Manuel Delgado Blasco; adapted for PHASE by
+Roberto Monti.
+"""
 
 import os
 from pathlib import Path

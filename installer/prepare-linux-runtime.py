@@ -29,6 +29,7 @@ CORE_TOOLS = (
 
 
 def require_tools() -> None:
+    """Fail unless running on x86_64/aarch64 Linux with the build tools installed."""
     if platform.system() != "Linux" or platform.machine() not in {"x86_64", "aarch64"}:
         raise RuntimeError("Linux StaMPS build requires x86_64 or aarch64 Linux.")
     missing = [name for name in ("git", "cmake", "ctest", "c++", "snaphu", "gawk", "csh")
@@ -38,6 +39,7 @@ def require_tools() -> None:
 
 
 def fetch_pinned(repo: str, commit: str, destination: Path) -> None:
+    """Shallow-fetch REPO at the pinned COMMIT into DESTINATION and verify it."""
     subprocess.run(["git", "init", str(destination)], check=True)
     subprocess.run(["git", "-C", str(destination), "remote", "add", "origin", repo], check=True)
     subprocess.run(["git", "-C", str(destination), "fetch", "--depth", "1", "origin", commit],
@@ -51,6 +53,7 @@ def fetch_pinned(repo: str, commit: str, destination: Path) -> None:
 
 
 def prepare(output: Path) -> Path:
+    """Build and test the pinned StaMPS fork and fetch TRAIN into OUTPUT."""
     require_tools()
     output = output.expanduser().resolve()
     if output.exists():
@@ -101,6 +104,7 @@ def prepare(output: Path) -> Path:
 
 
 def main() -> None:
+    """Command-line entry point; prints the prepared runtime folder."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     args = parser.parse_args()

@@ -12,6 +12,7 @@ def geotiff_nodata(path):
     """
     with Path(path).open('rb') as stream:
         def read(count):
+            """Read exactly COUNT bytes from the header."""
             data = stream.read(count)
             if len(data) != count:
                 raise ValueError(f'Truncated GeoTIFF header: {path}')
@@ -99,6 +100,7 @@ def prepare_external_dem(dem_name, dem_file, project):
     import numpy as np
 
     def digest(path):
+        """SHA-256 of a file, read in 1 MiB blocks."""
         h = hashlib.sha256()
         with Path(path).open('rb') as stream:
             for block in iter(lambda: stream.read(1024 * 1024), b''):
@@ -134,10 +136,12 @@ def prepare_external_dem(dem_name, dem_file, project):
             from rasterio.windows import Window
 
             def windows():
+                """Full-width strips of 128 rows."""
                 for row in range(0, src.height, 128):
                     yield Window(0, row, src.width, min(128, src.height-row))
 
             def read(window):
+                """Band-1 values and their validity mask in WINDOW."""
                 values = src.read(1, window=window)
                 valid = (src.read_masks(1, window=window) > 0) & np.isfinite(values)
                 return values, valid

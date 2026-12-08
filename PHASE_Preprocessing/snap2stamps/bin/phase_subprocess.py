@@ -35,6 +35,7 @@ def live_popen(*args, **kwargs):
 
 
 def _size_bytes(value):
+    """Bytes of a "4G"/"512M"/"64K" size, or None."""
     match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([KMG])\s*", str(value), re.I)
     if not match:
         return None
@@ -42,6 +43,7 @@ def _size_bytes(value):
 
 
 def _mac_physical_memory():
+    """Physical memory of a Mac (8 GiB when it cannot be read)."""
     try:
         return int(subprocess.check_output(
             ["/usr/sbin/sysctl", "-n", "hw.memsize"], text=True, timeout=3).strip())
@@ -83,6 +85,7 @@ def _physical_memory():
 
 
 def _gpt_heap_bytes(gpt):
+    """GPT -Xmx heap from gpt.vmoptions (5 GiB by default)."""
     options = Path(str(gpt)).with_name("gpt.vmoptions")
     try:
         content = options.read_text(encoding="utf-8", errors="replace")
@@ -143,6 +146,7 @@ def macos_gpt_command(command, physical_bytes=None, heap_bytes=None):
 
 
 class _LiveProcess(object):
+    """Popen wrapper whose communicate() streams output while collecting it."""
     def __init__(self, process):
         self._process = process
 
@@ -155,6 +159,7 @@ class _LiveProcess(object):
         return self._process.stdout
 
     def communicate(self, input=None, timeout=None):
+        """Stream stdout to the console and return it like Popen.communicate."""
         if input is not None or timeout is not None or self._process.stdout is None:
             return self._process.communicate(input=input, timeout=timeout)
 
@@ -175,6 +180,7 @@ class _LiveProcess(object):
 
 
 def _forward(chunk):
+    """Write a raw output chunk to the console immediately."""
     stream = getattr(sys.stdout, "buffer", None)
     if stream is not None:
         stream.write(chunk)
@@ -186,6 +192,7 @@ def _forward(chunk):
 
 
 class _LogTee:
+    """Text stream that writes to the console and to a log file."""
     def __init__(self, stream, log):
         self.stream, self.log = stream, log
 

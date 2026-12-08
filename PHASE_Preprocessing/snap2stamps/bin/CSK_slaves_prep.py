@@ -1,5 +1,7 @@
-### Python script to use SNAP as InSAR processor compatible with StaMPS PSI processing
-# Preserves Date Subfolder Architecture, upgraded with Regex Date Extraction
+"""Sort the COSMO-SkyMed slave images into one folder per date (step 1).
+
+Usage: python CSK_slaves_prep.py project.conf
+"""
 
 import os
 import shutil

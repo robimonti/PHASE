@@ -1,16 +1,10 @@
-### Python script to use SNAP as InSAR processor compatible with StaMPS PSI processing
-# Author Jose Manuel Delgado Blasco
-# Date: 21/06/2018
-# Version: 1.0
+"""Sort the Sentinel-1 slave images into one folder per date (step 1).
 
-# Step 1 : preparing slaves in folder structure
-# Step 2 : TOPSAR Splitting (Assembling) and Apply Orbit
-# Step 3 : Coregistration and Interferogram generation
-# Step 4 : StaMPS export
+Usage: python SEN_slaves_prep.py project.conf
 
-# Added option for CACHE and CPU specification by user
-# Planned support for DEM selection and ORBIT type selection 
-
+Based on snap2stamps by Jose Manuel Delgado Blasco; adapted for PHASE by
+Roberto Monti.
+"""
 
 import os
 from pathlib import Path

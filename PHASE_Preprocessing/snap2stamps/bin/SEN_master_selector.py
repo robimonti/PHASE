@@ -1,5 +1,12 @@
-### Python script to auto-select the optimal InSAR Master image
-# Evaluates temporal baseline, seasonality (Aug/Sept), and precipitation (Open-Meteo API)
+"""Sentinel-1 master selection (preprocessing step 0).
+
+Uses the manual master when configured; otherwise ranks the downloaded
+acquisitions by distance from the median date, preferring late summer
+(August/September), and picks the first candidate without precipitation
+(Open-Meteo), or else the driest one. The chosen acquisition is moved to the master folder.
+
+Usage: python SEN_master_selector.py project.conf
+"""
 
 import os
 import sys

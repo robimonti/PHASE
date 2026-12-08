@@ -15,6 +15,7 @@ REGISTRATION_HALO = 128
 
 
 def snap_runtime(gpt):
+    """SNAP's bundled Java executable and microwave-toolbox jars next to GPT."""
     configured = os.environ.get('PHASE_SNAP_HOME')
     roots = [Path(configured)] if configured else list(Path(gpt).resolve().parents)[:4]
     for root in roots:
@@ -68,6 +69,12 @@ def classpath_jar(helper, jars, project):
 
 
 def calculate_region(source, config, destination):
+    """Radar crop of the CSK master that covers the ground AOI.
+
+    Runs the PhaseCskGeometry Java helper (checked against its checksum
+    manifest) with the SNAP DEM and orbit model; writes and returns the result
+    JSON, including the DEM and helper provenance.
+    """
     required = ['DEMNAME','DEMFILE','LONMIN','LONMAX','LATMIN','LATMAX','GPTBIN_PATH','PROJECTFOLDER']
     missing = [key for key in required if key not in config]
     if missing:

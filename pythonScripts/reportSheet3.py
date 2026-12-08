@@ -1,10 +1,19 @@
+"""Format the 'Modelled displacement' sheet of the Model Excel report.
+
+Usage: python reportSheet3.py REPORT FIGURE SHEET_NAME
+
+Called by the Model engine after MATLAB has written the sheet contents.
+"""
+
 from reportColumnWidths import autofit_numeric_columns
 import sys
 import openpyxl
 from openpyxl.drawing.image import Image
 from openpyxl.styles import Font, Alignment, numbers
 
+
 def format_excel_sheet3(report_path, figure_path, sheet_name):
+    """Embed the figure and style the titles and the table below it."""
     # Load the workbook and select the sheet
     wb = openpyxl.load_workbook(report_path)
     sheet = wb[sheet_name]

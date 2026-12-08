@@ -15,6 +15,11 @@ import zipfile
 
 
 def main() -> None:
+    """Copy the checkout as the installer does and zip it as phase7-engine.zip.
+
+    Requires a clean checkout at the given tag unless --dev-build; prints the
+    asset path and its SHA-256.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", required=True, help="Release tag, e.g. v7.0.0")
     parser.add_argument("--output", required=True, type=Path)

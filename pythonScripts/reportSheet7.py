@@ -1,9 +1,18 @@
+"""Format the 'Modelled PS' sheet of the Model Excel report.
+
+Usage: python reportSheet7.py REPORT SHEET_NAME
+
+Called by the Model engine after MATLAB has written the sheet contents.
+"""
+
 from reportColumnWidths import autofit_numeric_columns
 import sys
 import openpyxl
 from openpyxl.styles import Font, Alignment
 
+
 def format_excel_sheet7(report_path, sheet_name):
+    """Style the titles and the table of modelled PS series."""
     # Load the workbook and select the sheet
     wb = openpyxl.load_workbook(report_path)
     sheet = wb[sheet_name]
@@ -12,7 +21,7 @@ def format_excel_sheet7(report_path, sheet_name):
     if sheet['A1'].value:
         sheet['A1'].font = Font(size=20, bold=True)
         sheet['A1'].alignment = Alignment(horizontal='left', vertical='center')
-        
+
     # Format the first subtitle (A2)
     if sheet['A2'].value:
         sheet['A2'].font = Font(size=16, bold=False)
@@ -31,16 +40,16 @@ def format_excel_sheet7(report_path, sheet_name):
             if cell.value is not None:
                 cell.font = Font(size=12)
                 cell.alignment = Alignment(horizontal='left', vertical='center')
-                
+
                 # Apply number formats based on the column index
                 if isinstance(cell.value, (int, float)):
-                    if cell.column >= 6: 
+                    if cell.column >= 6:
                         # Displacement data (Column F onwards) -> 3 decimals
                         cell.number_format = '0.000'
-                    elif cell.column in [2, 3]: 
+                    elif cell.column in [2, 3]:
                         # Lat / Lon -> 6 decimals for coordinate precision
                         cell.number_format = '0.000000'
-                    elif cell.column in [4, 5]: 
+                    elif cell.column in [4, 5]:
                         # UTM X / Y -> 2 decimals
                         cell.number_format = '0.00'
 

@@ -1,5 +1,7 @@
-### Python script to use SNAP as InSAR processor compatible with StaMPS PSI processing
-# Modified for Flat Architecture and Regex Date Extraction
+"""COSMO-SkyMed coregistration and interferogram generation (step 3).
+
+Usage: python CSK_coreg_ifg.py project.conf
+"""
 
 import os
 import sys

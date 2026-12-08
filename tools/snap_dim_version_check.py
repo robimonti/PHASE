@@ -60,6 +60,7 @@ _DIM_VERSION_LEGACY_RX_ALT = re.compile(
 
 
 def _version_tuple(ver: str) -> tuple[int, ...]:
+    """"9.0.1" -> (9, 0, 1)."""
     return tuple(int(x) for x in ver.split("."))
 
 

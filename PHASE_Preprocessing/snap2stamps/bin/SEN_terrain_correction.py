@@ -1,3 +1,8 @@
+"""Terrain-corrected coherence and local incidence angle GeoTIFFs (step 6).
+
+Usage: python SEN_terrain_correction.py project.conf
+"""
+
 import os
 from pathlib import Path
 import sys

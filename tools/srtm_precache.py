@@ -204,6 +204,7 @@ def precache(latmin: float, latmax: float, lonmin: float, lonmax: float,
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command line: srtm_precache.py <project.conf>; returns the exit code."""
     argv = argv if argv is not None else sys.argv[1:]
     if len(argv) != 1:
         print("Usage: srtm_precache.py <project.conf>", file=sys.stderr)

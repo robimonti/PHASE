@@ -50,6 +50,7 @@ def copy_runtime_file(source: str, destination: str) -> str:
 
 
 def read_json(path: Path) -> dict:
+    """Read a JSON object (BOM tolerated); reject other JSON values."""
     data = json.loads(path.read_text(encoding="utf-8-sig"))
     if not isinstance(data, dict):
         raise RuntimeError(f"Invalid JSON object: {path}")
@@ -57,6 +58,7 @@ def read_json(path: Path) -> dict:
 
 
 def managed_prefix(path: str) -> tuple[Path, dict]:
+    """Resolved prefix and install.json of a managed, updatable PHASE 7 installation."""
     prefix = Path(path).expanduser().resolve()
     metadata = prefix / "install.json"
     if not metadata.is_file() or not (prefix / "engine" / "PHASE_Hub.m").is_file():
@@ -68,6 +70,7 @@ def managed_prefix(path: str) -> tuple[Path, dict]:
 
 
 def version_tuple(tag: str) -> tuple[int, int, int]:
+    """(major, minor, patch) of a vX.Y.Z release tag; PHASE 7 or newer only."""
     match = RELEASE_TAG.fullmatch(tag)
     if not match or int(match.group(1)) < 7:
         raise RuntimeError(f"Unsupported PHASE release tag: {tag}")
@@ -92,6 +95,7 @@ def tls_context() -> ssl.SSLContext:
 
 
 def release_info() -> dict:
+    """Version, asset URL and SHA-256 digest of the latest stable GitHub release."""
     request = urllib.request.Request(API_URL, headers={
         "Accept": "application/vnd.github+json", "User-Agent": "PHASE-7-Updater"
     })
@@ -116,6 +120,7 @@ def release_info() -> dict:
 
 
 def check(prefix: Path, installed: dict) -> dict:
+    """Installed and available versions, and whether an update is available."""
     current = installed.get("version", "dev")
     try:
         available = release_info()
@@ -129,6 +134,7 @@ def check(prefix: Path, installed: dict) -> dict:
 
 
 def download_verified(url: str, digest: str, destination: Path) -> None:
+    """Download URL to DESTINATION, enforcing the size limit and the SHA-256 digest."""
     request = urllib.request.Request(url, headers={"User-Agent": "PHASE-7-Updater"})
     hash_value = hashlib.sha256()
     total = 0
@@ -147,6 +153,7 @@ def download_verified(url: str, digest: str, destination: Path) -> None:
 
 
 def extract_engine(archive: Path, destination: Path, tag: str) -> None:
+    """Extract the release archive into DESTINATION, rejecting unsafe entries."""
     destination.mkdir()
     total = 0
     with zipfile.ZipFile(archive) as package:
@@ -185,6 +192,10 @@ def extract_engine(archive: Path, destination: Path, tag: str) -> None:
 
 
 def prepare(prefix: Path, installed: dict) -> dict:
+    """Download, verify and stage the latest release in <prefix>/pending-update.
+
+    The staged engine is applied by apply() the next time PHASE starts.
+    """
     release = release_info()
     current = installed.get("version", "dev")
     if current != "dev" and version_tuple(release["version"]) <= version_tuple(current):
@@ -235,6 +246,11 @@ def prepare(prefix: Path, installed: dict) -> dict:
 
 
 def apply(prefix: Path, installed: dict) -> dict:
+    """Replace the engine with the staged update, keeping a backup of the old one.
+
+    StaMPS/TRAIN runtimes and local configuration files are carried over from
+    the installed engine. On failure the original engine is restored.
+    """
     pending = prefix / "pending-update"
     if not pending.exists():
         return {"applied": False, "reason": "no pending update"}
@@ -293,6 +309,7 @@ def apply(prefix: Path, installed: dict) -> dict:
 
 
 def main() -> int:
+    """Command line: check | prepare | apply --prefix PREFIX; prints one JSON result."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("check", "prepare", "apply"))
     parser.add_argument("--prefix", required=True)

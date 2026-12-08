@@ -39,6 +39,7 @@ def grid_cells(bounds):
     lon_min, lon_max, lat_min, lat_max = [float(v) for v in bounds]
 
     def centres(low, high):
+        """Cell centres along one axis, thinned to MAX_AXIS_POINTS."""
         first = math.ceil((low - CELL_DEGREES / 2) / CELL_DEGREES - 1e-9)
         last = math.floor((high + CELL_DEGREES / 2) / CELL_DEGREES + 1e-9)
         values = [round(i * CELL_DEGREES, 4) for i in range(first, last + 1)]
@@ -51,6 +52,7 @@ def grid_cells(bounds):
 
 
 def acquisition_time(date, time='00:00:00'):
+    """Datetime of an acquisition from YYYYMMDD and HH:MM:SS (UTC)."""
     return datetime.strptime(f'{date} {time or "00:00:00"}', '%Y%m%d %H:%M:%S')
 
 
@@ -93,6 +95,7 @@ def summarise_cell(location, moment):
 
 
 def classify(cells):
+    """AOI weather status (dry, wet, snow or unknown) and its statistics."""
     known = [c for c in cells if c['precipitation24h'] is not None]
     if not known:
         return {'status': 'unknown', 'meanPrecipitation24h': None, 'maxPrecipitation24h': None,
@@ -143,6 +146,7 @@ def choose(ranked, weather):
 
 
 def main():
+    """Command-line preview: screen the best candidates and store the selection."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--selection', required=True, help='csk_master_selection.json written by PHASE')
     parser.add_argument('--master', default='', help='manual master date YYYYMMDD, if any')

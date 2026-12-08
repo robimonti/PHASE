@@ -25,6 +25,7 @@ MAX_REQUESTS = 120
 
 
 def normalize_request(raw):
+    """Validate one {layer, z, x, y} tile request and add its cache key."""
     layer = str(raw.get("layer", ""))
     if layer not in SERVICES:
         raise ValueError(f"Unsupported map layer: {layer}")
@@ -41,6 +42,7 @@ def normalize_request(raw):
 
 
 def tile_path(cache_root, tile):
+    """Cache file of a tile: <root>/<layer>/<z>/<x>/<y>.<ext>."""
     return (
         Path(cache_root)
         / tile["layer"]
@@ -51,10 +53,12 @@ def tile_path(cache_root, tile):
 
 
 def valid_image(payload):
+    """True when PAYLOAD starts with a JPEG or PNG signature."""
     return payload.startswith(b"\xff\xd8\xff") or payload.startswith(b"\x89PNG\r\n\x1a\n")
 
 
 def cache_one(cache_root, tile, timeout=25):
+    """Download one tile into the cache unless it is already there (atomic write)."""
     destination = tile_path(cache_root, tile)
     if destination.is_file() and destination.stat().st_size > 0:
         return {"key": tile["key"], "status": "cached", "path": str(destination)}
@@ -84,6 +88,10 @@ def cache_one(cache_root, tile, timeout=25):
 
 
 def cache_tiles(cache_root, raw_requests, workers=8):
+    """Cache up to MAX_REQUESTS unique tiles in parallel.
+
+    Returns {"successful": [...], "failed": [{"key", "message"}]}, sorted by key.
+    """
     if len(raw_requests) > MAX_REQUESTS:
         raise ValueError(f"At most {MAX_REQUESTS} map tiles can be requested at once.")
     unique = {}
@@ -109,6 +117,7 @@ def cache_tiles(cache_root, raw_requests, workers=8):
 
 
 def main(argv=None):
+    """Command-line entry point: read the request JSON, cache, write the result JSON."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache-root", required=True)
     parser.add_argument("--requests", required=True)

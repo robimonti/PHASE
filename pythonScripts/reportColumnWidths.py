@@ -6,6 +6,7 @@ from math import ceil
 
 
 def autofit_numeric_columns(sheet):
+    """Widen columns to fit their numbers and dates as displayed; text is ignored."""
     # Report tables can be transposed: coordinates are not always columns D/E.
     # Ignore prose and figure captions, which would make the whole sheet wide.
     for cells in sheet.iter_cols():

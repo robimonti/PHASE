@@ -1,9 +1,18 @@
+"""Format the 'AOI anomalies' sheet of the Model Excel report.
+
+Usage: python reportSheet5.py REPORT SHEET_NAME
+
+Called by the Model engine after MATLAB has written the sheet contents.
+"""
+
 from reportColumnWidths import autofit_numeric_columns
 import sys
 import openpyxl
 from openpyxl.styles import Font, Alignment, PatternFill
 
+
 def format_excel_sheet5(report_path, sheet_name):
+    """Style the titles and the anomaly table."""
     # Load the workbook and select the sheet
     wb = openpyxl.load_workbook(report_path)
     sheet = wb[sheet_name]

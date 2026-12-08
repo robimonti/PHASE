@@ -10,6 +10,7 @@ from phase_csk_geometry import subset_product
 
 
 def subset(config):
+    """Crop the CSK master to the terrain-aware radar region of the AOI."""
     required = ['PROJECTFOLDER', 'GRAPHSFOLDER', 'GPTBIN_PATH', 'LONMIN', 'LONMAX', 'LATMIN', 'LATMAX', 'CACHE', 'CPU']
     missing = [key for key in required if not config.get(key)]
     if missing:
@@ -43,6 +44,7 @@ def subset(config):
 
 
 def main():
+    """Read project.conf and run subset(), logging to logs/CSK_subsetM_proc_stdout.log."""
     config = {}
     for line in Path(sys.argv[1]).read_text(encoding='utf-8-sig').splitlines():
         if line.strip() and not line.lstrip().startswith('#') and '=' in line:

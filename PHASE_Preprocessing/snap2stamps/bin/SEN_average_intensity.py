@@ -1,5 +1,10 @@
-### Python script to compute Full-Stack Average Intensity for Sentinel-1
-# Upgraded to bypass SNAP 9 BandMerge conflicts and robust Band Extraction
+"""Full-stack average intensity of the Sentinel-1 stack (step 5).
+
+Intensities are computed before merging, which avoids SNAP 9 BandMerge
+conflicts; the result is terrain-corrected to AverageIntensity_TC.tif.
+
+Usage: python SEN_average_intensity.py project.conf
+"""
 
 import os
 import sys
@@ -60,6 +65,7 @@ print(f"- Found {len(coreg_files)} coregistered pairs for Full-Stack Average Int
 
 # 2. BULLETPROOF DYNAMIC BAND EXTRACTION
 def get_iq_bands(dim_file):
+    """Names of the i_* and q_* bands listed in a BEAM-DIMAP header."""
     with open(dim_file, 'r', encoding='utf-8') as f:
         content = f.read()
     bands = re.findall(r'<BAND_NAME>(.*?)</BAND_NAME>', content)

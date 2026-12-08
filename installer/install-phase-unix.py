@@ -77,6 +77,7 @@ ROOT_IGNORED = {
 
 
 def system_name() -> str:
+    """"macos" (Apple Silicon only) or "linux"; Windows uses install-phase.ps1."""
     if sys.platform == "darwin":
         if platform.machine() != "arm64":
             raise RuntimeError("PHASE for macOS requires Apple Silicon (arm64).")
@@ -87,12 +88,14 @@ def system_name() -> str:
 
 
 def default_prefix(system: str) -> Path:
+    """Default per-user installation folder of SYSTEM."""
     if system == "macos":
         return Path.home() / "Library" / "Application Support" / "PHASE"
     return Path.home() / ".local" / "share" / "PHASE"
 
 
 def find_matlab(system: str, specified: str | None) -> Path:
+    """MATLAB executable: the given path, or the newest standard installation."""
     if specified:
         candidates = [Path(specified).expanduser()]
     elif system == "macos":
@@ -107,6 +110,7 @@ def find_matlab(system: str, specified: str | None) -> Path:
 
 
 def find_gpt(system: str, specified: str | None) -> Path:
+    """ESA SNAP gpt executable: the given path, or the standard installation."""
     if specified:
         candidates = [Path(specified).expanduser()]
     elif system == "macos":
@@ -123,6 +127,7 @@ def find_gpt(system: str, specified: str | None) -> Path:
 
 
 def find_python(specified: str | None) -> Path:
+    """Python executable (3.10 or newer): the given one, or this interpreter."""
     candidate = Path(specified).expanduser() if specified else Path(sys.executable)
     if not candidate.is_file():
         raise RuntimeError(f"Python executable not found: {candidate}")
@@ -137,12 +142,14 @@ def find_python(specified: str | None) -> Path:
 
 
 def validate_runtime(source: Path) -> None:
+    """Fail when a local source checkout lacks any required PHASE file."""
     missing = [name for name in REQUIRED_FILES if not (source / name).is_file()]
     if missing:
         raise RuntimeError("Incomplete PHASE source: " + ", ".join(missing))
 
 
 def validate_external(path: str | None, kind: str) -> Path | None:
+    """Resolved StaMPS or TRAIN runtime folder after checking its key files."""
     if not path:
         return None
     root = Path(path).expanduser().resolve()
@@ -167,6 +174,7 @@ def validate_external(path: str | None, kind: str) -> Path | None:
 def macos_psi_missing(stamps: Path | None, train: Path | None) -> list[str]:
     """Report prerequisites before claiming an Apple Silicon PSI runtime."""
     def native(path: Path) -> bool:
+        """True when PATH is an executable that contains arm64 code."""
         if not path.is_file() or not os.access(path, os.X_OK):
             return False
         result = subprocess.run(["lipo", "-archs", str(path)],
@@ -227,6 +235,7 @@ def trust_bundled_macos_tools(stamps_source: Path, train_source: Path,
 
 
 def ignored(directory: str, names: list[str]) -> set[str]:
+    """shutil.copytree ignore callback: skip caches, archives and development-only files."""
     current = Path(directory)
     blocked = {name for name in names if name in {"__pycache__", ".DS_Store"}
                or name.endswith((".pyc", ".docx", ".zip"))}
@@ -245,6 +254,7 @@ SOURCE_FOR_COPY = Path("/")
 
 
 def write_launcher(path: Path, prefix: Path, matlab: Path, gpt: Path, python: Path) -> None:
+    """Write launch-phase.sh, which starts MATLAB with the PHASE paths and tools."""
     engine = prefix / "engine"
     stamps = engine / "StaMPS"
     train = engine / "TRAIN"
@@ -322,6 +332,7 @@ def embed_release_metadata(engine: Path, checkout: Path) -> None:
 
 
 def payload_version(engine: Path) -> str:
+    """Release tag recorded in the engine (phase-release.json), or "dev"."""
     manifest = engine / "phase-release.json"
     if not manifest.is_file():
         return "dev"
@@ -336,6 +347,7 @@ def payload_version(engine: Path) -> str:
 
 
 def create_macos_app(stage: Path, prefix: Path) -> None:
+    """Create the PHASE.app bundle that runs launch-phase.sh."""
     bundle = stage / "PHASE.app" / "Contents"
     executable = bundle / "MacOS" / "PHASE"
     executable.parent.mkdir(parents=True)
@@ -363,6 +375,7 @@ def create_macos_app(stage: Path, prefix: Path) -> None:
 
 
 def create_linux_desktop(stage: Path, prefix: Path) -> None:
+    """Create the PHASE.desktop entry that runs launch-phase.sh."""
     executable = str(prefix / "launch-phase.sh").replace('\\', '\\\\').replace('"', '\\"')
     (stage / "PHASE.desktop").write_text(
         "[Desktop Entry]\nType=Application\nName=PHASE\n"
@@ -373,6 +386,7 @@ def create_linux_desktop(stage: Path, prefix: Path) -> None:
 
 
 def ensure_safe_prefix(prefix: Path, source: Path | None) -> None:
+    """Refuse "/", the home folder, overlaps with the source and unmanaged folders."""
     prohibited = {Path("/"), Path.home().resolve()}
     if prefix in prohibited:
         raise RuntimeError(f"Unsafe installation prefix: {prefix}")
@@ -385,6 +399,11 @@ def ensure_safe_prefix(prefix: Path, source: Path | None) -> None:
 
 
 def create_shortcut(system: str, prefix: Path) -> str:
+    """Link the app (macOS) or desktop entry (Linux) into the user's menu.
+
+    On Linux, ~/.local/bin/phase is also created. Existing unrelated items are
+    never replaced; a message is returned instead.
+    """
     if system == "macos":
         folder = Path.home() / "Applications"
         link = folder / "PHASE.app"
@@ -409,6 +428,7 @@ def create_shortcut(system: str, prefix: Path) -> str:
 
 
 def install(args: argparse.Namespace) -> dict[str, str]:
+    """Stage and install PHASE into the prefix; return a summary of what was done."""
     system = system_name()
     prefix = Path(args.prefix).expanduser().resolve() if args.prefix else default_prefix(system)
     matlab = find_matlab(system, args.matlab)
@@ -522,6 +542,7 @@ def install(args: argparse.Namespace) -> dict[str, str]:
 
 
 def main() -> int:
+    """Command-line entry point; prints the installation summary as JSON."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", help="Local PHASE checkout; default clones GitHub")
     parser.add_argument("--branch", default="main", help="Git branch for remote installation")

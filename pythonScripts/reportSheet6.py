@@ -1,10 +1,20 @@
+"""Format the 'Interpolation' sheet of the Model Excel report.
+
+Usage: python reportSheet6.py REPORT SHEET_NAME FIGURES
+
+Called by the Model engine after MATLAB has written the sheet contents.
+FIGURES is a comma-separated list of figure paths.
+"""
+
 from reportColumnWidths import autofit_numeric_columns
 import sys
 import openpyxl
 from openpyxl.drawing.image import Image
 from openpyxl.styles import Font, Alignment, numbers
 
+
 def format_excel_sheet6(report_path, sheet_name, figure_paths):
+    """Style the time-series tables and embed one figure per point."""
     # Load the workbook and select the sheet
     wb = openpyxl.load_workbook(report_path)
     sheet = wb[sheet_name]

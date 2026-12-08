@@ -1,4 +1,10 @@
 #!/usr/bin/env python3
+"""Search ASF for Sentinel-1 images that extend an existing stack.
+
+The new images share flight direction, path and frame with the reference
+(master) scene. Results are written as JSON for the Model app.
+"""
+
 import argparse
 import json
 import os
@@ -15,6 +21,7 @@ SENTINEL_PLATFORMS = [
 
 
 def _load_asf_search():
+    """Import asf_search, with an actionable message when it is missing."""
     try:
         import asf_search as asf
     except ImportError as exc:
@@ -27,11 +34,13 @@ def _load_asf_search():
 
 
 def _write_json(path, payload):
+    """Write PAYLOAD as indented UTF-8 JSON."""
     with open(path, "w", encoding="utf-8") as stream:
         json.dump(payload, stream, indent=2)
 
 
 def _scene_datetime(value):
+    """Scene time as datetime, or None when it cannot be parsed."""
     if value is None:
         return None
     if isinstance(value, datetime):
@@ -44,6 +53,7 @@ def _scene_datetime(value):
 
 
 def _scene_date_yyyymmdd(properties):
+    """Acquisition date as YYYYMMDD ("" when unknown)."""
     start_time = _scene_datetime(properties.get("startTime"))
     if start_time is None:
         return ""
@@ -51,6 +61,7 @@ def _scene_date_yyyymmdd(properties):
 
 
 def _scene_start_text(properties):
+    """Acquisition start as "YYYY-MM-DD HH:MM:SS UTC"."""
     start_time = _scene_datetime(properties.get("startTime"))
     if start_time is None:
         return str(properties.get("startTime", ""))
@@ -60,6 +71,7 @@ def _scene_start_text(properties):
 
 
 def _as_text(value):
+    """VALUE as text; lists are joined with ", "."""
     if value is None:
         return ""
     if isinstance(value, (list, tuple)):
@@ -68,6 +80,7 @@ def _as_text(value):
 
 
 def _scene_download_url(scene_name, properties):
+    """Download URL from the metadata, or the ASF datapool URL of the scene."""
     url = properties.get("url") or properties.get("downloadUrl")
     if url:
         return _as_text(url)
@@ -85,6 +98,7 @@ def _scene_download_url(scene_name, properties):
 
 
 def _reference_parameters(reference_zip):
+    """Flight direction, path and frame of the reference granule."""
     asf = _load_asf_search()
     granule_id = os.path.splitext(os.path.basename(reference_zip))[0]
     reference_results = asf.granule_search(granule_id)
@@ -119,6 +133,7 @@ def _reference_parameters(reference_zip):
 
 
 def search(args):
+    """Search IW SLC scenes of the reference track between the dates; write JSON."""
     asf = _load_asf_search()
     params = _reference_parameters(args.reference)
     excluded_dates = {item for item in args.exclude_dates.split(",") if item}
@@ -166,6 +181,7 @@ def search(args):
 
 
 def build_parser():
+    """Command-line arguments of the search."""
     parser = argparse.ArgumentParser(
         description="Search Sentinel-1 update imagery from ASF."
     )
@@ -178,6 +194,7 @@ def build_parser():
 
 
 def main(argv=None):
+    """Command-line entry point."""
     parser = build_parser()
     args = parser.parse_args(argv)
     search(args)

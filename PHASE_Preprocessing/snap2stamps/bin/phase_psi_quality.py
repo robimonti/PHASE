@@ -58,6 +58,7 @@ class BoundedStack:
         self.maps.clear()
 
     def raster(self, path):
+        """Lazily memory-mapped complex raster; at most LIMIT stay open."""
         owner = self
         class Raster:
             def __getitem__(self, selection):
@@ -73,12 +74,18 @@ class BoundedStack:
 
 
 def fingerprint(path):
+    """Resolved path, size and modification time, to detect changed inputs."""
     p = Path(path).resolve()
     s = p.stat()
     return dict(path=str(p), bytes=s.st_size, modified=s.st_mtime)
 
 
 def grid_definition(bounds, sensor):
+    """Geographic screening grid of the AOI.
+
+    At most 96 cells on the longer side, with cells of at least 100 m
+    (Sentinel-1) or 50 m (CSK).
+    """
     west, east, south, north = map(float, bounds)
     if not (-180 <= west < east <= 180 and -85 < south < north < 85 and east-west < 180):
         raise ValueError('Quality screening requires a non-dateline AOI between 85 S and 85 N.')
@@ -95,6 +102,7 @@ def grid_definition(bounds, sensor):
 
 
 def cell_indices(lon, lat, grid):
+    """Flat grid cell of each lon/lat sample and a mask of samples inside the grid."""
     w, e, s, n = grid['bounds']; nx, ny = grid['columns'], grid['rows']
     valid = np.isfinite(lon) & np.isfinite(lat) & ~((lon == 0) & (lat == 0))
     valid &= (lon >= w) & (lon <= e) & (lat >= s) & (lat <= n)
@@ -104,16 +112,19 @@ def cell_indices(lon, lat, grid):
 
 
 def aggregate(values, cells, valid, size):
+    """Sum of VALUES per grid cell over the valid samples."""
     return np.bincount(cells[valid], weights=np.asarray(values)[valid], minlength=size)
 
 
 def ratio(numerator, denominator):
+    """numerator / denominator, NaN where the denominator is not positive."""
     out = np.full(np.shape(numerator), np.nan, dtype=float)
     np.divide(numerator, denominator, out=out, where=np.asarray(denominator) > 0)
     return out
 
 
 def read_grid(export, master):
+    """Radar width, height, lon/lat raster paths and .par file of the master export."""
     export = Path(export)
     pars = sorted(export.glob(f'*slc/{master}.*slc.par'))
     if not pars:
@@ -123,6 +134,7 @@ def read_grid(export, master):
                          f'Expected rslc/{master}.rslc.par or slc/{master}.slc.par.'+extra)
     text = pars[0].read_text(errors='replace')
     def number(key):
+        """Integer value of KEY in the master .par file."""
         match = re.search(r'^\s*'+key+r'\s*:?\s*(\d+)', text, re.M)
         if not match:
             raise ValueError('Missing '+key+' in master radar parameters.')
@@ -142,6 +154,11 @@ def read_grid(export, master):
 
 
 def stack_statistics(slcs, lon, lat, grid, progress=print):
+    """Per-cell sample count, stack coverage and amplitude stability.
+
+    Each acquisition is normalised by its mean amplitude in the AOI; stable
+    pixels have amplitude dispersion below THRESHOLDS["amplitudeDispersion"].
+    """
     size = grid['rows']*grid['columns']; total = len(lon)
     counts = np.zeros(size); coverage = np.zeros(size); usable = np.zeros(size); stable = np.zeros(size)
     scales = []
@@ -205,6 +222,7 @@ def coherence_products(project, master, dates, width, height):
 
 
 def coherence_statistics(products, lon, lat, grid, pair_stack=None):
+    """Median over interferograms of the per-cell mean coherence."""
     size = grid['rows']*grid['columns']; values = []
     for path, dtype, _ in products:
         raster = np.memmap(path, dtype=dtype, mode='r'); summed = np.zeros(size); counts = np.zeros(size)
@@ -230,6 +248,7 @@ def coherence_statistics(products, lon, lat, grid, pair_stack=None):
 
 
 def bilinear(raster, x, y, width, height):
+    """Bilinear interpolation of a raster at (x, y); NaN outside it."""
     good = np.isfinite(x) & np.isfinite(y) & (x >= 0) & (x < width-1) & (y >= 0) & (y < height-1)
     xx = np.clip(np.nan_to_num(x), 0, width-2); yy = np.clip(np.nan_to_num(y), 0, height-2)
     i, j = np.floor(xx).astype(int), np.floor(yy).astype(int); fx, fy = xx-i, yy-j
@@ -304,6 +323,7 @@ def geometry_statistics(request, lon, lat, width, height, grid, products, folder
         q = np.loadtxt(projected, delimiter=',', skiprows=1)
         x, y, fx, fy = [q[:, k].reshape(gy, gx) for k in (3, 4, 5, 6)]
         def determinant(a, b):
+            """Jacobian determinant of the mapping (a, b) on the grid."""
             ay, ax = np.gradient(a); by, bx = np.gradient(b)
             return ax*by-ay*bx
         det, reference = determinant(x, y), determinant(fx, fy)
@@ -338,6 +358,12 @@ def geometry_statistics(request, lon, lat, width, height, grid, products, folder
 
 
 def classify(data, geometry, coherence, acquisitions):
+    """Screening class and reason bits of every cell.
+
+    Classes: 0 not evaluated, 1 favourable, 2 intermediate, 3 unfavourable.
+    Reason bits: 1 coverage, 2 stability, 4 coherence, 8 terrain risk,
+    16 insufficient observations, 32 indicator unavailable.
+    """
     t = THRESHOLDS; n = len(geometry); classes = np.zeros(n, dtype=np.uint8); reasons = np.zeros(n, dtype=np.uint8)
     enough = (data['samples'] >= t['minRadarSamples']) & (acquisitions >= t['minAcquisitions'])
     reasons[~enough] |= 16
@@ -358,11 +384,13 @@ def classify(data, geometry, coherence, acquisitions):
 
 
 def json_matrix(array, grid):
+    """Grid values as nested lists (rows), with None for missing values."""
     return [[None if not np.isfinite(v) else float(v) for v in row]
             for row in np.asarray(array).reshape(grid['rows'], grid['columns'])]
 
 
 def export_layers(folder, grid, layers):
+    """Write each layer as a float32 EPSG:4326 GeoTIFF in FOLDER."""
     import rasterio
     from rasterio.transform import from_bounds
     w, e, s, n = grid['bounds']
@@ -378,6 +406,11 @@ def export_layers(folder, grid, layers):
 
 
 def run(request):
+    """Screen the exported stack of REQUEST and write <export>/quality.
+
+    The report (quality.json) and GeoTIFF layers are staged and replaced
+    together; the run fails if any input changes meanwhile.
+    """
     project, master = Path(request['project']), str(request['master'])
     export = project/('INSAR_'+master); output = export/'quality'
     width, height, paths, par = read_grid(export, master); grid = grid_definition(request['bounds'], request.get('sensor', ''))

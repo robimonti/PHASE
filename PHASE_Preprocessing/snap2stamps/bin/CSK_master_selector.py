@@ -1,9 +1,14 @@
-### Python script to auto-select the optimal CSK Master image
-# With csk_master_selection.json (written by PHASE from the orbit metadata) the
-# candidates are the five acquisitions with the highest expected coherence as
-# master (temporal, perpendicular and Doppler baselines; Hooper et al., 2007),
-# screened for rain and snow over the AOI (phase_csk_weather.py).  Without it,
-# the legacy rule applies: temporal centre, late summer, and daily rain.
+"""COSMO-SkyMed master selection (preprocessing step 0).
+
+With csk_master_selection.json (written by PHASE from the orbit metadata)
+the candidates are the five acquisitions with the highest expected
+coherence as master (temporal, perpendicular and Doppler baselines; Hooper
+et al., 2007), screened for rain and snow over the AOI
+(phase_csk_weather.py). Without it, the legacy rule applies: temporal
+centre, late summer, and daily rain.
+
+Usage: python CSK_master_selector.py project.conf
+"""
 
 import os
 import sys
@@ -18,6 +23,7 @@ from phase_subprocess import log_console
 
 
 def load_ranking(project):
+    """Path of csk_master_selection.json and its content (None if unreadable)."""
     path = os.path.join(project, 'csk_master_selection.json')
     if not os.path.isfile(path):
         return path, None
@@ -30,6 +36,7 @@ def load_ranking(project):
 
 
 def save_selection(path, ranking, selection):
+    """Store the final selection in the ranking file, when there is one."""
     if ranking is None:
         return
     ranking['selection'] = selection
@@ -38,6 +45,7 @@ def save_selection(path, ranking, selection):
 
 
 def acquisition_clock(ranking, date, files):
+    """Acquisition time HH:MM:SS from the ranking, else from the file name."""
     for item in (ranking or {}).get('acquisitions') or []:
         if item.get('date') == date and item.get('time'):
             return item['time']

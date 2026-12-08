@@ -29,6 +29,7 @@ TRAIN_COMMIT = "6d0273ae67d2a9f07a696b6a14298ef2c31607d8"
 
 
 def require_revision(path: Path, expected: str, label: str) -> None:
+    """Fail unless the Git checkout at PATH is at the EXPECTED commit."""
     result = subprocess.run(["git", "-C", str(path), "rev-parse", "HEAD"],
                             capture_output=True, text=True, check=False)
     if result.returncode != 0 or result.stdout.strip() != expected:
@@ -36,6 +37,7 @@ def require_revision(path: Path, expected: str, label: str) -> None:
 
 
 def arm64_executable(path: Path) -> bool:
+    """True when PATH is an executable that contains arm64 code."""
     if not path.is_file() or not os.access(path, os.X_OK):
         return False
     result = subprocess.run(["lipo", "-archs", str(path)],
@@ -45,6 +47,7 @@ def arm64_executable(path: Path) -> bool:
 
 def prepare(stamps_source: Path, train_source: Path, snaphu: Path,
             triangle: Path, gawk: Path, output: Path) -> Path:
+    """Copy the pinned StaMPS/TRAIN checkouts, build StaMPS and add the arm64 tools into OUTPUT."""
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         raise RuntimeError("This runtime build requires an Apple Silicon Mac.")
     stamps_source = stamps_source.expanduser().resolve()
@@ -129,6 +132,7 @@ def prepare(stamps_source: Path, train_source: Path, snaphu: Path,
 
 
 def main() -> None:
+    """Command-line entry point; prints the prepared runtime folder."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stamps-source", required=True, type=Path)
     parser.add_argument("--train-source", required=True, type=Path)

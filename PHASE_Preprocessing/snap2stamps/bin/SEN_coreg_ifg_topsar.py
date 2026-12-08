@@ -1,7 +1,13 @@
-### Python script to use SNAP as InSAR processor compatible with StaMPS PSI processing
-# Author: Jose Manuel Delgado Blasco
-# Modified by: Roberto Monti
-# Automated Multi-Swath Dynamic Graph Generator (Memory-Safe Chunking & Band Preservation Edition)
+"""Sentinel-1 coregistration and interferogram generation (step 3).
+
+Builds the SNAP graph for the swaths and bursts of each master/slave pair,
+in memory-safe chunks, preserving the bands StaMPS needs.
+
+Usage: python SEN_coreg_ifg_topsar.py project.conf
+
+Based on snap2stamps by Jose Manuel Delgado Blasco; adapted for PHASE by
+Roberto Monti.
+"""
 
 import os
 import sys

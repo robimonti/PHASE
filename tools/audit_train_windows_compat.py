@@ -74,6 +74,7 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class Finding:
+    """One audit hit: location, matched pattern, severity and a 3-line snippet."""
     file: Path
     line: int
     pattern: str
@@ -124,6 +125,7 @@ _PATTERNS_RAW: list[tuple[str, str, re.Pattern[str]]] = [
 
 
 def _read_text(path: Path) -> str:
+    """File text as UTF-8, falling back to latin-1 with a warning."""
     try:
         return path.read_text(encoding="utf-8")
     except UnicodeDecodeError:
@@ -140,6 +142,7 @@ def _snippet(lines: list[str], lineno: int) -> str:
 
 
 def scan_linux_patterns(file_path: Path) -> list[Finding]:
+    """Linux-only constructs found in one MATLAB file."""
     raw = _read_text(file_path)
     stripped = strip_matlab_noise(raw)
     raw_lines = raw.splitlines()
@@ -286,6 +289,7 @@ TRAIN_REPO_URL = "https://github.com/dbekaert/TRAIN.git"
 
 
 def _default_git_runner(cmd: list[str]) -> None:
+    """Run a git command, raising on failure."""
     subprocess.run(cmd, check=True)
 
 
@@ -344,6 +348,7 @@ def render_report(
     files_scanned: int,
     train_root: Path,
 ) -> str:
+    """Markdown audit report: commit, counts per severity, limits and findings."""
     today = date.today().isoformat()
     counts = {s: sum(1 for f in findings if f.severity == s)
               for s in _SEVERITY_ORDER}
@@ -402,6 +407,7 @@ DEFAULT_COMMIT = "6c93feb"
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Command-line entry point; returns the process exit code."""
     parser = argparse.ArgumentParser(
         description="Audit TRAIN's Windows compatibility, scoped to the "
                     "transitive closure of the TRAIN functions invoked by PHASE."

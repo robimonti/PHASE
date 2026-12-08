@@ -17,6 +17,7 @@ import tempfile
 
 
 def main() -> None:
+    """Assemble the installer app, optionally sign and notarize it, and write the DMG."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--sign-identity", help="Developer ID Application identity")

@@ -8,6 +8,7 @@ import sys
 
 
 def missing_packages():
+    """Report packages (Pillow, openpyxl) that cannot be imported."""
     missing = []
     for package, module in (("Pillow", "PIL.Image"), ("openpyxl", "openpyxl")):
         try:
@@ -18,6 +19,7 @@ def missing_packages():
 
 
 def check_images():
+    """Embed a PNG in an in-memory workbook and save it, as the report does."""
     from PIL import Image
     from openpyxl import Workbook
     from openpyxl.drawing.image import Image as ExcelImage
@@ -31,6 +33,7 @@ def check_images():
 
 
 def main():
+    """Verify the report packages; with --ensure, install missing ones and re-check."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ensure", action="store_true", help="Install missing report packages in this interpreter")
     args = parser.parse_args()

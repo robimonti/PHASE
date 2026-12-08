@@ -18,10 +18,11 @@ MAX_ATTEMPTS = 5
 
 
 class StopRequested(Exception):
-    pass
+    """Raised when the stop file appears, to end the transfer cleanly."""
 
 
 def atomic_json(path, payload):
+    """Write PAYLOAD as JSON through a unique temporary file and os.replace."""
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
@@ -53,11 +54,13 @@ def atomic_json(path, payload):
 
 
 def load_json(path):
+    """Read a UTF-8 JSON file."""
     with open(path, "r", encoding="utf-8") as stream:
         return json.load(stream)
 
 
 def safe_name(raw):
+    """Plain .zip file name of a manifest entry; reject path-like names."""
     name = os.path.basename(str(raw or "").strip())
     if not name:
         raise ValueError("A download entry has no file name.")
@@ -69,6 +72,7 @@ def safe_name(raw):
 
 
 def normalize_entries(raw):
+    """Validated, de-duplicated manifest entries {name, url, sizeBytes}."""
     if not isinstance(raw, list) or not raw:
         raise ValueError("The download manifest contains no files.")
     entries = []
@@ -94,6 +98,7 @@ def normalize_entries(raw):
 
 
 def authenticated_session(credentials_path):
+    """asf_search session logged in with the saved Earthdata credentials."""
     try:
         import asf_search as asf
     except ImportError as exc:
@@ -110,6 +115,7 @@ def authenticated_session(credentials_path):
 
 
 class Progress:
+    """Transfer state written to the progress JSON polled by MATLAB."""
     def __init__(self, path, entries, kind):
         self.path = Path(path)
         self.entries = entries
@@ -130,6 +136,7 @@ class Progress:
         self.expected_total = sum(item["sizeBytes"] for item in entries)
 
     def percentage(self):
+        """Overall progress in percent, counting the current file fraction."""
         fraction = 0
         if self.current_total > 0:
             fraction = min(1, self.current_bytes / self.current_total)
@@ -137,6 +144,7 @@ class Progress:
         return round(max(0, min(100, value)), 2)
 
     def payload(self):
+        """Progress dictionary as written to the JSON file."""
         return {
             "kind": self.kind,
             "phase": self.phase,
@@ -159,6 +167,7 @@ class Progress:
         }
 
     def write(self, force=False):
+        """Write the progress file, at most every PROGRESS_INTERVAL unless FORCE."""
         now = time.monotonic()
         if force or now - self.last_write >= PROGRESS_INTERVAL:
             self.last_write = now
@@ -173,11 +182,13 @@ class Progress:
 
 
 def stop_if_requested(stop_path):
+    """Raise StopRequested when the stop file exists."""
     if stop_path and Path(stop_path).exists():
         raise StopRequested("Download stopped by the user.")
 
 
 def response_total(response, offset):
+    """Full file size from Content-Range or Content-Length (0 if unknown)."""
     content_range = response.headers.get("Content-Range", "")
     match = re.search(r"/(\d+)$", content_range)
     if match:
@@ -191,6 +202,12 @@ def response_total(response, offset):
 def download_one(
     session, entry, destination, stop_path, progress, session_factory=None
 ):
+    """Download one entry into DESTINATION, resuming a .part file if present.
+
+    Complete files are skipped. Failed attempts are retried up to MAX_ATTEMPTS
+    times with a fresh session from SESSION_FACTORY. Returns (status, size,
+    session) with status "downloaded" or "skipped".
+    """
     target = destination / entry["name"]
     partial = target.with_name(target.name + ".part")
     expected = entry["sizeBytes"]
@@ -283,6 +300,7 @@ def download_one(
 
 
 def run(args, session=None):
+    """Download every manifest entry; write progress and the result JSON."""
     manifest = load_json(args.manifest)
     entries = normalize_entries(manifest.get("files", manifest))
     destination = Path(args.destination)
@@ -369,6 +387,7 @@ def run(args, session=None):
 
 
 def build_parser():
+    """Command-line arguments of the download manager."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True)
     parser.add_argument("--destination", required=True)
@@ -381,6 +400,7 @@ def build_parser():
 
 
 def main(argv=None):
+    """Entry point; exit code 0 completed, 1 failed, 2 stopped by the user."""
     args = build_parser().parse_args(argv)
     try:
         result = run(args)
