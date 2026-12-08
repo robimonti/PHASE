@@ -1,5 +1,6 @@
 function cskStackSelfTest()
 %CSKSTACKSELFTEST Check validateCskStack on synthetic CSK/CSG HDF5 headers.
+%   phase_preprocessing_beta.cskStackSelfTest()
 root = tempname; mkdir(root);
 cleanup = onCleanup(@() rmdir(root, 's')); %#ok<NASGU>
 quiet = @(message) [];
@@ -43,6 +44,7 @@ disp('PHASE CSK stack geometry self-test passed.');
 end
 
 function expectFailure(root, name, odd, expected)
+%EXPECTFAILURE Build a stack with one ODD file and expect the EXPECTED error.
 project = newProject(root, name);
 writeHeader(project, 'slaves', 'CSKS1_SCS_B_20250501051200_20250501051207.h5', ...
     struct('mission','CSK','orbit','ASCENDING','look','RIGHT','pol','HH', ...
@@ -52,6 +54,7 @@ assertError(@() phase_preprocessing_beta.validateCskStack(project, @(message) []
 end
 
 function assertError(action, expected)
+%ASSERTERROR Assert that ACTION raises an error with identifier EXPECTED.
 try
     action();
 catch err
@@ -63,11 +66,13 @@ error('PHASE:SelfTest', 'Inconsistent CSK stack was accepted (%s).', expected);
 end
 
 function project = newProject(root, name)
+%NEWPROJECT Create an empty master/slaves folder tree.
 project = fullfile(root, name);
 mkdir(project);
 end
 
 function writeHeader(project, subfolder, name, spec)
+%WRITEHEADER Write a synthetic CSK/CSG HDF5 header described by SPEC.
 folder = fullfile(project, subfolder);
 if ~isfolder(folder), mkdir(folder); end
 path = fullfile(folder, name);

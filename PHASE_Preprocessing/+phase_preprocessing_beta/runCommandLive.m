@@ -1,8 +1,17 @@
 function [status, output] = runCommandLive(engine, command, phase, ...
         rangeStart, rangeEnd, firstStep, lastStep)
-%RUNCOMMANDLIVE Run a generated preprocessing script without a terminal.
-% stdout and stderr are merged and forwarded line-by-line to the beta Run
-% monitor. The generated BAT/SH logic remains the same as in the stable app.
+%RUNCOMMANDLIVE Run a generated step script and stream its output.
+%   [STATUS, OUTPUT] = phase_preprocessing_beta.runCommandLive(ENGINE,
+%   COMMAND, PHASE, RANGESTART, RANGEEND, FIRSTSTEP, LASTSTEP) runs the
+%   script file COMMAND (cmd.exe on Windows, bash elsewhere) without a
+%   terminal. Each output line is sent to ENGINE.updateOutput. Progress is
+%   reported between RANGESTART and RANGEEND percent: '### STEP n ###'
+%   lines (FIRSTSTEP..LASTSTEP) and '[k] ...' item lines printed by the
+%   snap2stamps scripts move it forward. The process is kept in
+%   ENGINE.ActiveProcess so it can be force-stopped.
+%
+%   A stop request raises PHASE:ProcessingStopped; a non-zero exit code
+%   raises PHASE:ExternalCommandFailed with the last output lines.
 
 arguments
     engine
@@ -126,6 +135,7 @@ engine.updateOutput(sprintf('%s completed in %s.',phase,durationText(elapsed)));
 end
 
 function array = javaStrings(values)
+%JAVASTRINGS Convert a cell array of char to a java.lang.String[] array.
 array = javaArray('java.lang.String',numel(values));
 for k = 1:numel(values)
     array(k) = java.lang.String(values{k});
@@ -133,6 +143,7 @@ end
 end
 
 function command = stripTrailingBackgroundOperator(command)
+%STRIPTRAILINGBACKGROUNDOPERATOR Remove a trailing '&' from COMMAND.
 command = strtrim(command);
 if endsWith(command,'&')
     command = strtrim(command(1:end-1));
@@ -140,6 +151,7 @@ end
 end
 
 function [lines,reader] = drainReadyLines(reader)
+%DRAINREADYLINES Read the lines available without blocking.
 lines = {};
 while reader.ready()
     value = reader.readLine();
@@ -149,6 +161,7 @@ end
 end
 
 function step = parseStep(line,firstStep,lastStep)
+%PARSESTEP Step number of a '### STEP n ###' line, or [].
 step = [];
 token = regexp(line, ...
     '#{3,}\s*STEP\s+([1-6])(?:\s*\([^)]*\))?\s*#{3,}', ...
@@ -161,6 +174,7 @@ end
 end
 
 function [index,name] = parseItem(line)
+%PARSEITEM Item number and date of a '[k] Processing ...' line, or [].
 index = []; name = '';
 token = regexp(strtrim(line), ...
     '^\[(\d+)\]\s+(?:Folder:|Processing Master|Processing slave file:|Processing interferogram file:|Exporting pair:)', ...
@@ -172,6 +186,7 @@ if ~isempty(dates), name = dates{end}; end
 end
 
 function label = stageLabel(step,constellation)
+%STAGELABEL Display name of a preprocessing step.
 if strcmp(char(string(constellation)),'CSK')
     labels = {'Prepare acquisitions','Subset slave images', ...
         'Coregistration and interferograms','Export StaMPS inputs', ...
@@ -185,12 +200,14 @@ label = labels{step};
 end
 
 function label = unitLabel(step)
+%UNITLABEL Name of the items processed by a step (slave, pair, ...).
 if step == 4, label = 'pair';
 elseif step == 6, label = 'interferogram';
 else, label = 'slave'; end
 end
 
 function total = stageItemTotal(engine,step)
+%STAGEITEMTOTAL Expected number of items of a step, from the data folders.
 total = 0;
 root = phase_preprocessing_beta.dataFolder(engine.ProjectRoot);
 switch step
@@ -214,6 +231,7 @@ end
 end
 
 function notifyProgress(engine,percentage,phase,indeterminate)
+%NOTIFYPROGRESS Send progress to the engine callback, ignoring its errors.
 if isempty(engine.ExternalProgressCallback), return; end
 try
     engine.ExternalProgressCallback(struct( ...
@@ -227,6 +245,7 @@ end
 end
 
 function text = durationText(seconds)
+%DURATIONTEXT Duration as '1h 02m 03s', '2m 03s' or '3s'.
 seconds = max(0,round(seconds));
 hours = floor(seconds/3600);
 minutes = floor(mod(seconds,3600)/60);
@@ -241,6 +260,7 @@ end
 end
 
 function text = lastUsefulOutput(lines)
+%LASTUSEFULOUTPUT Last non-empty output lines (at most 8), for error messages.
 useful = lines(~cellfun(@(line) isempty(strtrim(line)),lines));
 if isempty(useful)
     text = 'No diagnostic output was produced.';
@@ -251,9 +271,11 @@ end
 end
 
 function closeReader(reader)
+%CLOSEREADER Close the output reader, ignoring errors.
 try, reader.close(); catch, end
 end
 
 function clearActiveProcess(engine)
+%CLEARACTIVEPROCESS Forget the process once the step is over.
 try, engine.ActiveProcess = []; catch, end
 end

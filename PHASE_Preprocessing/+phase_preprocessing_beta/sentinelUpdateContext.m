@@ -1,5 +1,13 @@
 function context = sentinelUpdateContext(rootDir)
-%SENTINELUPDATECONTEXT Find the reference and dates used by stack update.
+%SENTINELUPDATECONTEXT Local Sentinel-1 stack used to search for newer images.
+%   CONTEXT = phase_preprocessing_beta.sentinelUpdateContext(ROOTDIR)
+%   collects the acquisition dates of the master and slaves ZIP files and
+%   of the slaves date folders. CONTEXT has fields:
+%     available    - true if a date and a reference ZIP were found
+%     latestDate   - latest local date (yyyymmdd)
+%     referenceZip - a local ZIP giving track and frame for the search
+%     localDates   - all local dates
+%     message      - text shown in the interface
 
 projectFolder = phase_preprocessing_beta.dataFolder(rootDir);
 slavesFolder = fullfile(projectFolder,'slaves');
@@ -34,6 +42,7 @@ context = struct('available',available,'latestDate',latest,'referenceZip',refere
 end
 
 function value = basename(pathValue)
+%BASENAME File name and extension of PATHVALUE.
 [name,base,ext] = fileparts(pathValue); %#ok<ASGLU>
 value = [base ext];
 end

@@ -1,5 +1,9 @@
 function projectPathsSelfTest()
-%PROJECTPATHSSELFTEST Verify data helpers in an isolated PHASE 7 project.
+%PROJECTPATHSSELFTEST Self-test of the project folder helpers.
+%   phase_preprocessing_beta.projectPathsSelfTest() creates a temporary
+%   PHASE project and checks dataFolder, stampsFolder, configuration
+%   save/load, image inventory, update context, and that a generated
+%   script command runs from paths containing spaces.
 
 temporaryRoot = tempname();
 mkdir(temporaryRoot);

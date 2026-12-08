@@ -1,49 +1,90 @@
 classdef App < handle
-    %APP Modern controller around the headless MATLAB preprocessing engine.
+    %APP Controller of the Preprocessing user interface.
+    %   APP = phase_preprocessing_beta.App(ROOTDIR) opens the Preprocessing
+    %   module in its own window, using ROOTDIR (the PHASE installation) for
+    %   both code and data.
+    %   APP = phase_preprocessing_beta.App(ROOTDIR, PROJECTDIR) works on the
+    %   PHASE project PROJECTDIR.
+    %   APP = phase_preprocessing_beta.App(ROOTDIR, PROJECTDIR, PARENT) embeds
+    %   the interface in the container PARENT (used by the PHASE hub).
+    %
+    %   The interface is an HTML page (phase_preprocessing_beta_ui) shown in
+    %   a uihtml component. The page sends events handled by onHtmlEvent;
+    %   this class answers by pushing the full state with sendState.
+    %   Besides the configuration and the SNAP run itself (done by
+    %   phase_preprocessing_beta.ProcessingEngine), the app manages:
+    %     - local Sentinel-1 / COSMO-SkyMed images (import, inventory);
+    %     - Sentinel-1 search and download from ASF (Earthdata login),
+    %       run as a background Python process polled by a timer;
+    %     - the search for newer acquisitions to update an existing stack;
+    %     - the AOI map, the preliminary PSI quality screening and the
+    %       COSMO-SkyMed baseline preview.
+    %
+    %   The configuration is stored as input_preprocessing.mat in the
+    %   project data folder and must be saved before a run can start.
+    %
+    %   See also phase_preprocessing_beta.ProcessingEngine, phase_hub.App.
 
     properties (SetAccess = private)
-        UIFigure
-        HTML
-        HostContainer
-        ContentGrid
-        OwnsFigure = true
-        Engine
-        RootDir
-        ProjectDir
-        UiDir
-        Config
-        SavedConfig
-        Logs = {}
-        Status = 'idle'
-        StatusDetail = 'Initialising preprocessing engine'
-        IsDirty = false
-        IsRunning = false
-        StopRequested = false
-        RunStartedAt = []
+        % --- User interface ---------------------------------------------
+        UIFigure                % Figure hosting the interface
+        HTML                    % uihtml component with the page
+        HostContainer           % Container the interface is placed in
+        ContentGrid             % 1x1 grid holding HTML inside the container
+        OwnsFigure = true       % False when embedded in the hub
+
+        % --- Engine, folders and configuration ---------------------------
+        Engine                  % phase_preprocessing_beta.ProcessingEngine
+        RootDir                 % Installation folder (code)
+        ProjectDir              % Project folder (data), or RootDir
+        UiDir                   % Writable copy of the HTML interface
+        Config                  % Configuration shown in the interface
+        SavedConfig             % Configuration last saved to disk
+
+        % --- Run state and logs ------------------------------------------
+        Logs = {}               % Log entries (time, message)
+        Status = 'idle'         % idle | saved | running | success | error
+        StatusDetail = 'Initialising preprocessing engine' % Status text
+        IsDirty = false         % Visible configuration differs from saved one
+        IsRunning = false       % A run (or a long action) is in progress
+        StopRequested = false   % The user force-stopped the run
+        RunStartedAt = []       % Start time of the current run
         RunProgress = struct('percentage',0,'phase','Ready', ...
             'elapsedSeconds',0,'etaSeconds',-1,'startedAt','', ...
             'indeterminate',false)
-        MapBase
-        MapFootprints
-        MapPolygon
-        SlaveFiles
-        Downloader
-        UpdateContext
-        UpdateResults = struct([])
+
+        % --- Map and local images ----------------------------------------
+        MapBase                 % Coastline vectors for the map background
+        MapFootprints           % Footprints of the local images
+        MapPolygon              % AOI polygon (lon, lat), closed
+        SlaveFiles              % Inventory of the images in 'slaves'
+        MapTileBusy = false     % A satellite-tile download is in progress
+
+        % --- ASF download and stack update ------------------------------
+        Downloader              % ASF search filters, results, login state
+        UpdateContext           % Local stack used to search newer images
+        UpdateResults = struct([]) % Newer compatible acquisitions found
         UpdateStatus = 'Load the local stack context to search for newer acquisitions.'
-        UpdateBusy = false
-        MapTileBusy = false
-        Transfer
-        TransferProcess = []
-        TransferTimer = []
-        TransferDirectory = ''
-        TransferLogPath = ''
+        UpdateBusy = false      % An update search/download is running
+
+        % --- Background download process --------------------------------
+        Transfer                % Progress of the running download
+        TransferProcess = []    % java.lang.Process of the downloader
+        TransferTimer = []      % Timer polling the downloader progress
+        TransferDirectory = ''  % Control files (manifest, progress, stop)
+        TransferLogPath = ''    % Output of the downloader process
+
+        % --- Quality screening and COSMO-SkyMed master ------------------
         Quality = struct('available',false,'message','Complete preprocessing to assess preliminary PSI suitability.')
-        CskMaster = ''
+        CskMaster = ''          % Text of csk_master_selection.json, if any
     end
 
     methods
         function obj = App(rootDir, projectDir, parent)
+            %APP Load the configuration, build the interface and create the engine.
+            %   Python and SNAP gpt are resolved automatically; if the resolved paths
+            %   differ from the saved ones the configuration is marked as unsaved.
+            %   Engine creation errors are shown in the interface instead of aborting.
             previousFolder = pwd;
             restoreFolder = onCleanup(@() cd(previousFolder)); %#ok<NASGU>
             obj.RootDir = char(java.io.File(rootDir).getCanonicalPath());
@@ -138,6 +179,7 @@ classdef App < handle
         end
 
         function appendLog(obj, message)
+            %APPENDLOG Add a timestamped line to the log and send it to the page.
             message = char(string(message));
             timestamp = char(datetime('now', 'Format', 'HH:mm:ss'));
             entry = struct('time', timestamp, 'message', message);
@@ -152,6 +194,7 @@ classdef App < handle
         end
 
         function delete(obj)
+            %DELETE Stop any download, delete the engine and remove the interface.
             try, obj.stopDownloadTransfer(true); catch, end
             try
                 if ~isempty(obj.Engine) && isvalid(obj.Engine)
@@ -173,7 +216,10 @@ classdef App < handle
     end
 
     methods (Access = private)
+        %% Interface events
         function onHtmlEvent(obj, event)
+            %ONHTMLEVENT Dispatch an event sent by the HTML page.
+            %   Errors are logged and shown in a dialog; the app stays usable.
             try
                 name = lower(char(string(event.HTMLEventName)));
                 payload = event.HTMLEventData;
@@ -216,7 +262,9 @@ classdef App < handle
             end
         end
 
+        %% Configuration
         function loadFromDisk(obj)
+            %LOADFROMDISK Reload input_preprocessing.mat, discarding unsaved edits.
             if obj.IsRunning, return; end
             [cfg, info] = phase_preprocessing_beta.loadConfig(obj.ProjectDir);
             if ~info.exists
@@ -246,6 +294,7 @@ classdef App < handle
         end
 
         function saveFromPayload(obj, payload)
+            %SAVEFROMPAYLOAD Validate and save the configuration sent by the page.
             if obj.IsRunning, return; end
             candidate = obj.configFromPayload(payload);
             [candidate.python, pythonInfo] = ...
@@ -271,7 +320,67 @@ classdef App < handle
             obj.sendState();
         end
 
+        function updateFromPayload(obj, payload)
+            %UPDATEFROMPAYLOAD Accept edits from the page without saving them.
+            candidate = obj.configFromPayload(payload);
+            if bboxChanged(obj.Config, candidate), obj.MapPolygon = bboxPolygon(candidate); end
+            obj.Config = candidate;
+            obj.IsDirty = isempty(obj.SavedConfig) || ...
+                ~phase_preprocessing_beta.configsEqual(obj.Config, obj.SavedConfig);
+        end
+
+        function cfg = configFromPayload(obj, payload)
+            %CONFIGFROMPAYLOAD Configuration contained in an event payload.
+            if ~isstruct(payload) || ~isfield(payload, 'config')
+                error('PHASE_Preprocessing_beta:missingConfig', 'The interface did not send a configuration.');
+            end
+            cfg = phase_preprocessing_beta.uiToConfig(payload.config, obj.Config);
+        end
+
+        function browseFromPayload(obj, payload)
+            %BROWSEFROMPAYLOAD Open a file dialog for a DEM or SNAP gpt path field.
+            if obj.IsRunning, return; end
+            obj.updateFromPayload(payload);
+            if ~isstruct(payload) || ~isfield(payload, 'field')
+                error('PHASE_Preprocessing_beta:missingBrowseField', 'Browse action has no target field.');
+            end
+            fieldName = char(string(payload.field));
+            if any(strcmp(fieldName, {'dem_file','dem_file_coreg'}))
+                [file, folder] = uigetfile({'*.tif;*.tiff','GeoTIFF DEM (*.tif, *.tiff)'}, 'Select external DEM');
+                if isequal(file, 0), return; end
+                selected = fullfile(folder, file);
+            elseif strcmp(fieldName, 'gptbin_path')
+                [file, folder] = uigetfile({'gpt*','SNAP gpt executable'; '*.*','All files'}, 'Select SNAP gpt executable');
+                if isequal(file, 0), return; end
+                selected = fullfile(folder, file);
+            else
+                error('PHASE_Preprocessing_beta:invalidBrowseField', 'Unsupported path field: %s', fieldName);
+            end
+            obj.Config.(fieldName) = selected; obj.IsDirty = true;
+            obj.Status = 'idle'; obj.StatusDetail = 'Unsaved changes'; obj.sendState();
+        end
+
+        function applyToEngine(obj)
+            %APPLYTOENGINE Copy the current configuration to the engine.
+            obj.requireEngine();
+            phase_preprocessing_beta.applyConfig(obj.Engine, obj.Config);
+        end
+
+        function requireEngine(obj)
+            %REQUIREENGINE Error if the processing engine is not available.
+            if isempty(obj.Engine) || ~isvalid(obj.Engine)
+                error('PHASE_Preprocessing_beta:engineUnavailable', ...
+                    'The preprocessing engine is not available. Restart PHASE.');
+            end
+        end
+
+        %% Processing run
         function startFromPayload(obj, payload)
+            %STARTFROMPAYLOAD Run the preprocessing with the saved configuration.
+            %   The visible configuration must be valid and identical to the saved
+            %   one. After a successful run the PSI quality screening is built and the
+            %   selected cleanup actions are applied; then the hub (if any) offers the
+            %   next stage. A stopped or failed run skips the cleanup.
             if obj.IsRunning, return; end
             obj.requireEngine();
             candidate = obj.configFromPayload(payload);
@@ -344,6 +453,7 @@ classdef App < handle
         end
 
         function stopProcessing(obj)
+            %STOPPROCESSING Force-stop the running SNAP/Python process after confirmation.
             if isempty(obj.Engine) || ~isvalid(obj.Engine), return; end
             answer = uiconfirm(obj.UIFigure, ...
                 ['Force-stop the active preprocessing operation now?' newline newline ...
@@ -367,29 +477,136 @@ classdef App < handle
             obj.sendState();
         end
 
-        function browseFromPayload(obj, payload)
-            if obj.IsRunning, return; end
-            obj.updateFromPayload(payload);
-            if ~isstruct(payload) || ~isfield(payload, 'field')
-                error('PHASE_Preprocessing_beta:missingBrowseField', 'Browse action has no target field.');
+        function finalizeBetaProducts(obj, cfg)
+            %FINALIZEBETAPRODUCTS Remove the outputs the user chose not to keep.
+            %   Depending on CFG: source images, coherence and LIA outputs (if not
+            %   requested), split/subset, coreg and ifg folders.
+            if cfg.remove_slaves_after_processing
+                obj.removeSourceImages();
             end
-            fieldName = char(string(payload.field));
-            if any(strcmp(fieldName, {'dem_file','dem_file_coreg'}))
-                [file, folder] = uigetfile({'*.tif;*.tiff','GeoTIFF DEM (*.tif, *.tiff)'}, 'Select external DEM');
-                if isequal(file, 0), return; end
-                selected = fullfile(folder, file);
-            elseif strcmp(fieldName, 'gptbin_path')
-                [file, folder] = uigetfile({'gpt*','SNAP gpt executable'; '*.*','All files'}, 'Select SNAP gpt executable');
-                if isequal(file, 0), return; end
-                selected = fullfile(folder, file);
-            else
-                error('PHASE_Preprocessing_beta:invalidBrowseField', 'Unsupported path field: %s', fieldName);
+            if ~cfg.generate_coherence
+                obj.removeProcessingFolder('coherence','coherence output disabled');
             end
-            obj.Config.(fieldName) = selected; obj.IsDirty = true;
-            obj.Status = 'idle'; obj.StatusDetail = 'Unsaved changes'; obj.sendState();
+            if ~cfg.generate_lia
+                obj.removeProcessingFolder('lia','LIA output disabled');
+            end
+            if cfg.remove_split_after_processing
+                if strcmp(cfg.constellation,'SEN'), folder = 'split'; else, folder = 'subset'; end
+                obj.removeProcessingFolder(folder,'selected SNAP cleanup');
+            end
+            if cfg.remove_coreg_after_processing
+                obj.removeProcessingFolder('coreg','selected SNAP cleanup');
+            end
+            if cfg.remove_ifg_after_processing
+                obj.removeProcessingFolder('ifg','selected SNAP cleanup');
+            end
         end
 
+        function removeSourceImages(obj)
+            %REMOVESOURCEIMAGES Empty the 'slaves' folder of source images.
+            pathValue = fullfile(phase_preprocessing_beta.dataFolder(obj.ProjectDir),'slaves');
+            try
+                if isfolder(pathValue), rmdir(pathValue,'s'); end
+                mkdir(pathValue);
+                obj.appendLog(sprintf('Removed downloaded source images from %s.',pathValue));
+            catch ME
+                obj.appendLog(sprintf('Warning: could not clean source images in %s: %s', ...
+                    pathValue,ME.message));
+            end
+        end
+
+        function removeProcessingFolder(obj, name, reason)
+            %REMOVEPROCESSINGFOLDER Delete the data subfolder NAME, logging REASON.
+            pathValue = fullfile(phase_preprocessing_beta.dataFolder(obj.ProjectDir),name);
+            if ~isfolder(pathValue), return; end
+            try
+                rmdir(pathValue,'s');
+                obj.appendLog(sprintf('Removed %s (%s).',pathValue,reason));
+            catch ME
+                obj.appendLog(sprintf('Warning: could not remove %s: %s',pathValue,ME.message));
+            end
+        end
+
+        %% Run progress
+        function resetRunProgress(obj)
+            %RESETRUNPROGRESS Start the progress of a new run at 0%.
+            obj.RunStartedAt = datetime('now');
+            obj.RunProgress = struct( ...
+                'percentage',0, ...
+                'phase','Preparing preprocessing', ...
+                'elapsedSeconds',0, ...
+                'etaSeconds',-1, ...
+                'startedAt',char(datetime(obj.RunStartedAt,'Format',"yyyy-MM-dd'T'HH:mm:ss")), ...
+                'indeterminate',false);
+            obj.emitRunProgress();
+        end
+
+        function onEngineProgress(obj, progress)
+            %ONENGINEPROGRESS Engine progress callback: update percentage and ETA.
+            %   The percentage never decreases. The ETA is estimated linearly once the
+            %   run is past 8% and has lasted at least 15 seconds.
+            if ~obj.IsRunning || isempty(obj.RunStartedAt), return; end
+            percentage = obj.RunProgress.percentage;
+            phase = obj.RunProgress.phase;
+            indeterminate = false;
+            if isstruct(progress)
+                if isfield(progress,'percentage')
+                    percentage = max(percentage,double(progress.percentage));
+                end
+                if isfield(progress,'phase')
+                    phase = char(string(progress.phase));
+                end
+                if isfield(progress,'indeterminate')
+                    indeterminate = logical(progress.indeterminate);
+                end
+            end
+            elapsed = max(0,seconds(datetime('now')-obj.RunStartedAt));
+            eta = -1;
+            if percentage >= 8 && percentage < 99 && elapsed >= 15
+                eta = elapsed*(100-percentage)/percentage;
+            elseif percentage >= 99
+                eta = 0;
+            end
+            obj.RunProgress.percentage = max(0,min(100,percentage));
+            obj.RunProgress.phase = phase;
+            obj.RunProgress.elapsedSeconds = elapsed;
+            obj.RunProgress.etaSeconds = eta;
+            obj.RunProgress.indeterminate = indeterminate;
+            obj.StatusDetail = phase;
+            obj.emitRunProgress();
+        end
+
+        function finishRunProgress(obj, phase, percentage)
+            %FINISHRUNPROGRESS Set the final phase text and percentage of a run.
+            if isempty(obj.RunStartedAt), return; end
+            elapsed = max(0,seconds(datetime('now')-obj.RunStartedAt));
+            obj.RunProgress.percentage = max(0,min(100,double(percentage)));
+            obj.RunProgress.phase = char(string(phase));
+            obj.RunProgress.elapsedSeconds = elapsed;
+            if obj.RunProgress.percentage >= 100
+                obj.RunProgress.etaSeconds = 0;
+            else
+                obj.RunProgress.etaSeconds = -1;
+            end
+            obj.RunProgress.indeterminate = false;
+            obj.emitRunProgress();
+        end
+
+        function emitRunProgress(obj)
+            %EMITRUNPROGRESS Send the progress to the page.
+            if isempty(obj.HTML) || ~isvalid(obj.HTML), return; end
+            try
+                sendEventToHTMLSource(obj.HTML,'PhaseRunProgress',obj.RunProgress);
+                drawnow limitrate
+            catch
+            end
+        end
+
+        %% Local images
         function importImages(obj)
+            %IMPORTIMAGES Copy or move user-selected images into the 'slaves' folder.
+            %   Sentinel-1 ZIP files can be moved or copied; COSMO-SkyMed HDF5 files
+            %   are copied. Files already present are skipped.
             if obj.IsRunning, return; end
             isSEN = strcmp(obj.Config.constellation, 'SEN');
             if isSEN
@@ -438,12 +655,14 @@ classdef App < handle
         end
 
         function openSlavesFolder(obj)
+            %OPENSLAVESFOLDER Open the 'slaves' folder in the system file browser.
             folder = obj.slavesFolder();
             if ~isfolder(folder), mkdir(folder); end
             openFolder(folder);
         end
 
         function refreshLocalData(obj, message)
+            %REFRESHLOCALDATA Rescan local images, footprints and update context.
             obj.SlaveFiles = phase_preprocessing_beta.scanSlaves(obj.ProjectDir);
             obj.MapFootprints = phase_preprocessing_beta.collectFootprints(obj.ProjectDir);
             obj.UpdateContext = phase_preprocessing_beta.sentinelUpdateContext(obj.ProjectDir);
@@ -452,10 +671,13 @@ classdef App < handle
         end
 
         function folder = slavesFolder(obj)
+            %SLAVESFOLDER Folder holding the source images of the stack.
             folder = fullfile(phase_preprocessing_beta.dataFolder(obj.ProjectDir),'slaves');
         end
 
+        %% ASF search and download
         function downloadAoiChanged(obj, payload)
+            %DOWNLOADAOICHANGED Store the AOI polygon drawn on the downloader map.
             if ~isstruct(payload) || ~isfield(payload,'polygon')
                 error('PHASE:InvalidDownloaderAOI','The downloader map did not provide a polygon.');
             end
@@ -470,6 +692,9 @@ classdef App < handle
         end
 
         function searchAsf(obj, payload)
+            %SEARCHASF Search Sentinel-1 products on ASF for the download AOI.
+            %   Writes search_request.json and runs downloadasf/controller.py search;
+            %   the results are read back with readAsfSearch.
             if isstruct(payload) && isfield(payload,'config'), obj.updateFromPayload(payload); end
             if ~isstruct(payload) || ~isfield(payload,'filters')
                 error('PHASE:MissingASFFilters','Downloader filters were not provided.');
@@ -511,6 +736,7 @@ classdef App < handle
         end
 
         function loginAsf(obj, payload)
+            %LOGINASF Check the Earthdata credentials with the ASF backend.
             if ~isstruct(payload) || ~isfield(payload,'username') || ~isfield(payload,'password')
                 error('PHASE:MissingEarthdataCredentials','Earthdata username and password are required.');
             end
@@ -544,6 +770,7 @@ classdef App < handle
         end
 
         function logoutAsf(obj)
+            %LOGOUTASF Forget the Earthdata credentials.
             deleteIfExists(fullfile(obj.ProjectDir,'downloadasf','login_result.json'));
             deleteIfExists(fullfile(obj.ProjectDir,'downloadasf','login_request.json'));
             obj.Downloader.loggedIn = false; obj.Downloader.username = '';
@@ -551,6 +778,8 @@ classdef App < handle
         end
 
         function downloadSelectedAsf(obj, payload)
+            %DOWNLOADSELECTEDASF Download the selected ASF products after confirmation.
+            %   The products must share path, frame and direction.
             if ~obj.Downloader.loggedIn
                 error('PHASE:EarthdataLoginRequired','Sign in to Earthdata before downloading.');
             end
@@ -576,13 +805,18 @@ classdef App < handle
             obj.startDownloadTransfer('initial', entries);
         end
 
+        %% Stack update
         function refreshUpdateContext(obj)
+            %REFRESHUPDATECONTEXT Reload the local stack used for update searches.
             obj.UpdateContext = phase_preprocessing_beta.sentinelUpdateContext(obj.ProjectDir);
             obj.UpdateStatus = obj.UpdateContext.message;
             obj.sendState();
         end
 
         function searchUpdateImages(obj, payload)
+            %SEARCHUPDATEIMAGES Search ASF for compatible acquisitions newer than the stack.
+            %   Runs pythonScripts/search_update_sentinel1_images.py between the
+            %   latest local acquisition and the chosen end date.
             obj.UpdateContext = phase_preprocessing_beta.sentinelUpdateContext(obj.ProjectDir);
             if ~obj.UpdateContext.available, error('PHASE:UpdateContextMissing','%s',obj.UpdateContext.message); end
             if ~isstruct(payload) || ~isfield(payload,'endDate')
@@ -616,6 +850,7 @@ classdef App < handle
         end
 
         function downloadUpdateImages(obj, payload)
+            %DOWNLOADUPDATEIMAGES Download the selected update acquisitions.
             if ~obj.Downloader.loggedIn
                 error('PHASE:EarthdataLoginRequired','Sign in to Earthdata before downloading update images.');
             end
@@ -629,7 +864,14 @@ classdef App < handle
             obj.startDownloadTransfer('update', entries);
         end
 
+        %% Background downloads
         function startDownloadTransfer(obj, kind, entries)
+            %STARTDOWNLOADTRANSFER Start pythonScripts/phase_download_manager.py.
+            %   KIND is 'initial' or 'update'; ENTRIES lists name, url and sizeBytes.
+            %   The process runs in the background and exchanges control files
+            %   (manifest, progress, result, stop request) in TransferDirectory; a
+            %   timer polls its progress. The manifest is also kept in downloadasf so
+            %   an interrupted download can be retried.
             if isstruct(obj.Transfer) && isfield(obj.Transfer,'active') && obj.Transfer.active
                 error('PHASE:DownloadAlreadyRunning', ...
                     'A PHASE image download is already running. Stop it before starting another.');
@@ -704,6 +946,7 @@ classdef App < handle
         end
 
         function pollDownloadTransfer(obj)
+            %POLLDOWNLOADTRANSFER Timer callback: read progress, finish when done.
             if ~isstruct(obj.Transfer) || ~obj.Transfer.active, return; end
             previousCompleted = obj.Transfer.completedFiles;
             progressPath = fullfile(obj.TransferDirectory,'progress.json');
@@ -744,6 +987,8 @@ classdef App < handle
         end
 
         function finishDownloadTransfer(obj)
+            %FINISHDOWNLOADTRANSFER Read the downloader result and reset the state.
+            %   Completed files are kept; failures are logged and can be retried.
             resultPath = fullfile(obj.TransferDirectory,'result.json');
             result = struct('status','failed','failedCount',1);
             if isfile(resultPath)
@@ -819,6 +1064,7 @@ classdef App < handle
         end
 
         function retryLastDownload(obj)
+            %RETRYLASTDOWNLOAD Restart the last download; completed files are skipped.
             if isstruct(obj.Transfer) && isfield(obj.Transfer,'active') && obj.Transfer.active
                 error('PHASE:DownloadAlreadyRunning','A download is already running.');
             end
@@ -837,6 +1083,7 @@ classdef App < handle
         end
 
         function preserveTransferDiagnostics(obj)
+            %PRESERVETRANSFERDIAGNOSTICS Copy the control files and log to downloadasf.
             diagnosticsDir = fullfile(obj.ProjectDir,'downloadasf');
             if ~isfolder(diagnosticsDir), mkdir(diagnosticsDir); end
             sources = { ...
@@ -859,6 +1106,8 @@ classdef App < handle
         end
 
         function stopDownloadTransfer(obj, closing)
+            %STOPDOWNLOADTRANSFER Stop the downloader, keeping partial files.
+            %   With CLOSING true (app being deleted) nothing is logged or refreshed.
             if nargin < 2, closing = false; end
             if isempty(obj.Transfer) || ~isstruct(obj.Transfer) || ~obj.Transfer.active
                 obj.disposeTransferTimer();
@@ -899,6 +1148,7 @@ classdef App < handle
         end
 
         function disposeTransferTimer(obj)
+            %DISPOSETRANSFERTIMER Stop and delete the polling timer.
             try
                 if ~isempty(obj.TransferTimer) && isvalid(obj.TransferTimer)
                     stop(obj.TransferTimer);
@@ -909,7 +1159,10 @@ classdef App < handle
             obj.TransferTimer = [];
         end
 
+        %% Map and area of interest
         function mapAoiChanged(obj, payload)
+            %MAPAOICHANGED Store the AOI polygon drawn on the map and its bounds.
+            %   With automatic EPSG, the output CRS is updated from the new bounds.
             if obj.IsRunning, return; end
             if ~isstruct(payload) || ~isfield(payload, 'polygon') || ~isfield(payload, 'bbox')
                 error('PHASE_Preprocessing_beta:invalidMapAOI', 'The map did not provide polygon and bounding-box data.');
@@ -938,7 +1191,6 @@ classdef App < handle
             obj.Status = 'idle'; obj.StatusDetail = 'AOI polygon updated; save the new bounding box';
             if ~isempty(obj.Engine) && isvalid(obj.Engine)
                 phase_preprocessing_beta.applyConfig(obj.Engine, obj.Config);
-                obj.applyDownloaderAoi();
             end
             obj.appendLog(sprintf('AOI polygon updated: lon %.6f..%.6f, lat %.6f..%.6f.', ...
                 values(1), values(2), values(3), values(4)));
@@ -950,12 +1202,16 @@ classdef App < handle
         end
 
         function refreshMap(obj)
+            %REFRESHMAP Reload the footprints of the local images.
             obj.MapFootprints = phase_preprocessing_beta.collectFootprints(obj.ProjectDir);
             obj.appendLog(sprintf('Map refreshed with %d footprint(s).', numel(obj.MapFootprints)));
             obj.sendState();
         end
 
         function cacheMapTiles(obj, payload)
+            %CACHEMAPTILES Download satellite map tiles requested by the page.
+            %   Runs pythonScripts/cache_phase_map_tiles.py (at most 120 tiles per
+            %   request). On failure the page falls back to the vector map.
             if obj.MapTileBusy || ~isstruct(payload) || ~isfield(payload,'requests')
                 return;
             end
@@ -1000,75 +1256,13 @@ classdef App < handle
             obj.MapTileBusy = false;
         end
 
-        function applyDownloaderAoi(obj)
-            % The visible controller owns the AOI; the runner reads saved config.
-        end
-
-        function [status, output] = runPython(obj, scriptPath, arguments)
-            pythonExecutable = phase_preprocessing_beta.resolvePython(obj.Config.python);
-            parts = [{pythonExecutable},{scriptPath},arguments];
-            quoted = cellfun(@quoteCommandArgument,parts,'UniformOutput',false);
-            command = strjoin(quoted,' ');
-            if strcmp(fileparts(scriptPath),fullfile(obj.RootDir,'downloadasf'))
-                asfFolder = fullfile(obj.ProjectDir,'downloadasf');
-                if ~isfolder(asfFolder), mkdir(asfFolder); end
-                previous = getenv('PHASE_ASF_DATA_DIR');
-                cleanup = onCleanup(@() setenv('PHASE_ASF_DATA_DIR',previous)); %#ok<NASGU>
-                setenv('PHASE_ASF_DATA_DIR',asfFolder);
-            end
-            [status,output] = system(command);
-        end
-
-        function applyToEngine(obj)
-            obj.requireEngine();
-            phase_preprocessing_beta.applyConfig(obj.Engine, obj.Config);
-        end
-
-        function requireEngine(obj)
-            if isempty(obj.Engine) || ~isvalid(obj.Engine)
-                error('PHASE_Preprocessing_beta:engineUnavailable', ...
-                    'The preprocessing engine is not available. Restart PHASE.');
-            end
-        end
-
-        function updateFromPayload(obj, payload)
-            candidate = obj.configFromPayload(payload);
-            if bboxChanged(obj.Config, candidate), obj.MapPolygon = bboxPolygon(candidate); end
-            obj.Config = candidate;
-            obj.IsDirty = isempty(obj.SavedConfig) || ...
-                ~phase_preprocessing_beta.configsEqual(obj.Config, obj.SavedConfig);
-        end
-
-        function cfg = configFromPayload(obj, payload)
-            if ~isstruct(payload) || ~isfield(payload, 'config')
-                error('PHASE_Preprocessing_beta:missingConfig', 'The interface did not send a configuration.');
-            end
-            cfg = phase_preprocessing_beta.uiToConfig(payload.config, obj.Config);
-        end
-
-        function finalizeBetaProducts(obj, cfg)
-            if cfg.remove_slaves_after_processing
-                obj.removeSourceImages();
-            end
-            if ~cfg.generate_coherence
-                obj.removeProcessingFolder('coherence','coherence output disabled');
-            end
-            if ~cfg.generate_lia
-                obj.removeProcessingFolder('lia','LIA output disabled');
-            end
-            if cfg.remove_split_after_processing
-                if strcmp(cfg.constellation,'SEN'), folder = 'split'; else, folder = 'subset'; end
-                obj.removeProcessingFolder(folder,'selected SNAP cleanup');
-            end
-            if cfg.remove_coreg_after_processing
-                obj.removeProcessingFolder('coreg','selected SNAP cleanup');
-            end
-            if cfg.remove_ifg_after_processing
-                obj.removeProcessingFolder('ifg','selected SNAP cleanup');
-            end
-        end
-
+        %% Quality screening and COSMO-SkyMed baselines
         function buildQualityMap(obj)
+            %BUILDQUALITYMAP Run the preliminary PSI suitability screening.
+            %   Runs snap2stamps/bin/phase_psi_quality.py on the StaMPS export of the
+            %   saved configuration (stack coverage, amplitude stability, coherence,
+            %   terrain mapping risk) and saves its figure. Failures are logged and
+            %   never fail the preprocessing run.
             if obj.IsRunning,return;end
             cfg=obj.SavedConfig;
             obj.requireEngine();obj.StopRequested=false;obj.Engine.StopFlag=false;
@@ -1117,98 +1311,9 @@ classdef App < handle
             obj.RunProgress=previousProgress;obj.sendState();
         end
 
-        function removeSourceImages(obj)
-            pathValue = fullfile(phase_preprocessing_beta.dataFolder(obj.ProjectDir),'slaves');
-            try
-                if isfolder(pathValue), rmdir(pathValue,'s'); end
-                mkdir(pathValue);
-                obj.appendLog(sprintf('Removed downloaded source images from %s.',pathValue));
-            catch ME
-                obj.appendLog(sprintf('Warning: could not clean source images in %s: %s', ...
-                    pathValue,ME.message));
-            end
-        end
-
-        function removeProcessingFolder(obj, name, reason)
-            pathValue = fullfile(phase_preprocessing_beta.dataFolder(obj.ProjectDir),name);
-            if ~isfolder(pathValue), return; end
-            try
-                rmdir(pathValue,'s');
-                obj.appendLog(sprintf('Removed %s (%s).',pathValue,reason));
-            catch ME
-                obj.appendLog(sprintf('Warning: could not remove %s: %s',pathValue,ME.message));
-            end
-        end
-
-        function resetRunProgress(obj)
-            obj.RunStartedAt = datetime('now');
-            obj.RunProgress = struct( ...
-                'percentage',0, ...
-                'phase','Preparing preprocessing', ...
-                'elapsedSeconds',0, ...
-                'etaSeconds',-1, ...
-                'startedAt',char(datetime(obj.RunStartedAt,'Format',"yyyy-MM-dd'T'HH:mm:ss")), ...
-                'indeterminate',false);
-            obj.emitRunProgress();
-        end
-
-        function onEngineProgress(obj, progress)
-            if ~obj.IsRunning || isempty(obj.RunStartedAt), return; end
-            percentage = obj.RunProgress.percentage;
-            phase = obj.RunProgress.phase;
-            indeterminate = false;
-            if isstruct(progress)
-                if isfield(progress,'percentage')
-                    percentage = max(percentage,double(progress.percentage));
-                end
-                if isfield(progress,'phase')
-                    phase = char(string(progress.phase));
-                end
-                if isfield(progress,'indeterminate')
-                    indeterminate = logical(progress.indeterminate);
-                end
-            end
-            elapsed = max(0,seconds(datetime('now')-obj.RunStartedAt));
-            eta = -1;
-            if percentage >= 8 && percentage < 99 && elapsed >= 15
-                eta = elapsed*(100-percentage)/percentage;
-            elseif percentage >= 99
-                eta = 0;
-            end
-            obj.RunProgress.percentage = max(0,min(100,percentage));
-            obj.RunProgress.phase = phase;
-            obj.RunProgress.elapsedSeconds = elapsed;
-            obj.RunProgress.etaSeconds = eta;
-            obj.RunProgress.indeterminate = indeterminate;
-            obj.StatusDetail = phase;
-            obj.emitRunProgress();
-        end
-
-        function finishRunProgress(obj, phase, percentage)
-            if isempty(obj.RunStartedAt), return; end
-            elapsed = max(0,seconds(datetime('now')-obj.RunStartedAt));
-            obj.RunProgress.percentage = max(0,min(100,double(percentage)));
-            obj.RunProgress.phase = char(string(phase));
-            obj.RunProgress.elapsedSeconds = elapsed;
-            if obj.RunProgress.percentage >= 100
-                obj.RunProgress.etaSeconds = 0;
-            else
-                obj.RunProgress.etaSeconds = -1;
-            end
-            obj.RunProgress.indeterminate = false;
-            obj.emitRunProgress();
-        end
-
-        function emitRunProgress(obj)
-            if isempty(obj.HTML) || ~isvalid(obj.HTML), return; end
-            try
-                sendEventToHTMLSource(obj.HTML,'PhaseRunProgress',obj.RunProgress);
-                drawnow limitrate
-            catch
-            end
-        end
-
         function previewCskBaselines(obj, payload)
+            %PREVIEWCSKBASELINES Baselines, coherence ranking and weather of a CSK stack.
+            %   Helps the user choose a manual master before the run.
             % Baselines, expected-coherence ranking and weather of the
             % current CSK stack, before choosing a manual master.
             if obj.IsRunning, return; end
@@ -1238,11 +1343,14 @@ classdef App < handle
         end
 
         function finishPreview(obj, status, detail)
+            %FINISHPREVIEW Restore the status saved before the baseline preview.
             obj.IsRunning = false; obj.Status = status; obj.StatusDetail = detail;
             obj.sendState();
         end
 
+        %% Interface state and helpers
         function sendState(obj)
+            %SENDSTATE Send the complete state to the page.
             if isempty(obj.HTML) || ~isvalid(obj.HTML), return; end
             if ~obj.IsRunning
                 rankingFile = fullfile(phase_preprocessing_beta.dataFolder(obj.ProjectDir),'csk_master_selection.json');
@@ -1275,103 +1383,100 @@ classdef App < handle
         end
 
         function showError(obj, titleText, message)
+            %SHOWERROR Show an error dialog, or a warning if no figure is available.
             try, uialert(obj.UIFigure, char(string(message)), titleText);
             catch, warning('%s: %s', titleText, char(string(message))); end
+        end
+
+        function [status, output] = runPython(obj, scriptPath, arguments)
+            %RUNPYTHON Run a Python script with the configured interpreter.
+            %   Scripts of the downloadasf folder receive the project ASF folder in
+            %   the PHASE_ASF_DATA_DIR environment variable.
+            pythonExecutable = phase_preprocessing_beta.resolvePython(obj.Config.python);
+            parts = [{pythonExecutable},{scriptPath},arguments];
+            quoted = cellfun(@quoteCommandArgument,parts,'UniformOutput',false);
+            command = strjoin(quoted,' ');
+            if strcmp(fileparts(scriptPath),fullfile(obj.RootDir,'downloadasf'))
+                asfFolder = fullfile(obj.ProjectDir,'downloadasf');
+                if ~isfolder(asfFolder), mkdir(asfFolder); end
+                previous = getenv('PHASE_ASF_DATA_DIR');
+                cleanup = onCleanup(@() setenv('PHASE_ASF_DATA_DIR',previous)); %#ok<NASGU>
+                setenv('PHASE_ASF_DATA_DIR',asfFolder);
+            end
+            [status,output] = system(command);
         end
     end
 end
 
+%% Local helpers: general
 function pos = centeredPosition(width, height)
+%CENTEREDPOSITION Figure position of WIDTHxHEIGHT centred on the screen.
 screen = get(groot, 'ScreenSize');
 width = min(width, max(1050, screen(3)-60)); height = min(height, max(720, screen(4)-100));
 pos = [max(20,(screen(3)-width)/2), max(40,(screen(4)-height)/2), width, height];
 end
 
 function label = constellationLabel(cfg)
+%CONSTELLATIONLABEL Display name of the constellation in CFG.
 if strcmp(cfg.constellation, 'CSK'), label = 'COSMO-SkyMed'; else, label = 'Sentinel-1'; end
 end
 
 function out = ternary(condition, yesValue, noValue)
+%TERNARY Return YESVALUE if CONDITION is true, otherwise NOVALUE.
 if condition, out = yesValue; else, out = noValue; end
 end
 
-function state = defaultTransfer()
-state = struct( ...
-    'active',false,'canStop',false,'kind','','phase','idle', ...
-    'percentage',0,'currentIndex',0,'totalFiles',0,'currentFile','', ...
-    'currentBytes',0,'currentTotalBytes',0,'completedBytes',0, ...
-    'expectedTotalBytes',0,'completedFiles',0,'downloadedFiles',0, ...
-    'skippedFiles',0,'failedFiles',0,'message','No image download is running.');
-end
-
-function state = mergeTransferProgress(state, progress)
-fields = {'kind','phase','percentage','currentIndex','totalFiles', ...
-    'currentFile','currentBytes','currentTotalBytes','completedBytes', ...
-    'expectedTotalBytes','completedFiles','skippedFiles','failedFiles','message'};
-for k = 1:numel(fields)
-    name = fields{k};
-    if isfield(progress,name), state.(name) = progress.(name); end
-end
-state.canStop = true;
-end
-
-function entries = initialDownloadEntries(rootDir, selected)
-pathValue = fullfile(rootDir,'downloadasf','download_data.json');
-if ~isfile(pathValue)
-    error('PHASE:MissingASFDownloadData', ...
-        'The selected ASF download metadata file was not created.');
-end
-data = jsondecode(fileread(pathValue));
-if ~isfield(data,'information') || isempty(data.information)
-    error('PHASE:MissingASFDownloadData','The ASF download metadata contains no URLs.');
-end
-information = data.information;
-template = struct('name','','url','','sizeBytes',0);
-entries = repmat(template,0,1);
-for k = 1:numel(selected)
-    scene = char(string(selected(k).sceneName));
-    match = find(strcmp(string({information.sceneName}),string(scene)),1);
-    if isempty(match) || ~isfield(information(match),'url'), continue; end
-    entry = template;
-    entry.name = [scene '.zip'];
-    entry.url = char(string(information(match).url));
-    entry.sizeBytes = double(selected(k).sizeBytes);
-    entries(end+1,1) = entry; %#ok<AGROW>
-end
-if numel(entries) ~= numel(selected)
-    error('PHASE:MissingASFDownloadURL', ...
-        'One or more selected ASF products have no download URL.');
-end
-end
-
-function entries = updateDownloadEntries(selected)
-template = struct('name','','url','','sizeBytes',0);
-entries = repmat(template,numel(selected),1);
-for k = 1:numel(selected)
-    entries(k).name = [char(string(selected(k).sceneName)) '.zip'];
-    entries(k).url = char(string(selected(k).url));
-    if isfield(selected,'sizeBytes')
-        entries(k).sizeBytes = double(selected(k).sizeBytes);
-    end
-end
-end
-
-function cleanupTransferDirectory(pathValue)
-if isempty(pathValue) || ~isfolder(pathValue), return; end
-try, rmdir(pathValue,'s'); catch, end
-end
-
 function openFolder(pathValue)
+%OPENFOLDER Open a folder in the system file browser.
 if ispc, winopen(pathValue);
 else, desktop = java.awt.Desktop.getDesktop(); desktop.open(java.io.File(pathValue)); end
 end
 
+function closeProgress(dialog)
+%CLOSEPROGRESS Close a progress dialog, ignoring errors.
+try, if ~isempty(dialog) && isvalid(dialog), close(dialog); end, catch, end
+end
+
+function value = quoteCommandArgument(raw)
+%QUOTECOMMANDARGUMENT Quote a command-line argument with double quotes.
+value = char(string(raw)); value = strrep(value,'"','""'); value = ['"' value '"'];
+end
+
+function writeJson(pathValue, value)
+%WRITEJSON Write VALUE as indented JSON, creating the folder.
+folder = fileparts(pathValue); if ~isfolder(folder), mkdir(folder); end
+fid = fopen(pathValue,'w');
+if fid==-1, error('PHASE:CannotWriteJSON','Cannot write %s.',pathValue); end
+cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
+fprintf(fid,'%s',jsonencode(value,'PrettyPrint',true));
+end
+
+function deleteIfExists(pathValue)
+%DELETEIFEXISTS Delete a file if it exists.
+if isfile(pathValue), delete(pathValue); end
+end
+
+function cleanupFiles(paths)
+%CLEANUPFILES Delete the given files if they exist.
+for k = 1:numel(paths), deleteIfExists(paths{k}); end
+end
+
+function removeQualityTemporary(folder)
+%REMOVEQUALITYTEMPORARY Delete the temporary quality folder.
+if isfolder(folder)
+    try,rmdir(folder,'s');catch,end
+end
+end
+
+%% Local helpers: map
 function polygon = bboxPolygon(cfg)
+%BBOXPOLYGON Closed polygon of the bounding box in CFG.
 polygon = [cfg.lon_min cfg.lat_min; cfg.lon_max cfg.lat_min; ...
     cfg.lon_max cfg.lat_max; cfg.lon_min cfg.lat_max; cfg.lon_min cfg.lat_min];
 end
 
 function value = numericMatrix(raw)
+%NUMERICMATRIX Convert a JSON-decoded coordinate list to an N-by-2 matrix.
 if iscell(raw)
     try
         if isvector(raw) && all(cellfun(@(row) isnumeric(row) && numel(row) == 2, raw))
@@ -1390,15 +1495,26 @@ if size(value, 2) ~= 2 && size(value, 1) == 2, value = value.'; end
 end
 
 function changed = bboxChanged(left, right)
+%BBOXCHANGED True if the AOI bounds differ between two configurations.
 fields = {'lon_min','lon_max','lat_min','lat_max'};
 changed = any(cellfun(@(name) ~isequaln(left.(name), right.(name)), fields));
 end
 
-function closeProgress(dialog)
-try, if ~isempty(dialog) && isvalid(dialog), close(dialog); end, catch, end
+function keys = successfulTileKeys(result)
+%SUCCESSFULTILEKEYS Keys of the tiles downloaded by the tile cache script.
+keys = {};
+if ~isstruct(result) || ~isfield(result,'successful') || isempty(result.successful)
+    return;
+end
+successful = result.successful;
+if isstruct(successful) && isfield(successful,'key')
+    keys = cellstr(string({successful.key}));
+end
 end
 
+%% Local helpers: ASF search
 function filters = normalizeFilters(raw, filters)
+%NORMALIZEFILTERS Merge the filters sent by the page into FILTERS.
 multiFields = {'processingLevel','beamMode','polarization','flightDirection','subtype'};
 for k = 1:numel(multiFields)
     name = multiFields{k};
@@ -1414,6 +1530,8 @@ filters.dataset = 'SENTINEL-1';
 end
 
 function request = buildSearchRequest(filters, polygon)
+%BUILDSEARCHREQUEST ASF search request for FILTERS and the AOI POLYGON.
+%   Empty or zero values are left out of the request.
 request = struct();
 request.repository = 'ASF'; request.dataset = 'SENTINEL-1';
 request.processingLevel = filters.processingLevel;
@@ -1436,31 +1554,27 @@ request.aoi = struct('type','polygon','corners',corners);
 end
 
 function value = optionalText(raw)
+%OPTIONALTEXT Trimmed text, or [] if empty.
 value = strtrim(char(string(raw)));
 if isempty(value), value = []; end
 end
 
 function value = optionalNumber(raw)
+%OPTIONALNUMBER Finite non-zero number, or [] otherwise.
 if isnumeric(raw) && isscalar(raw), value = double(raw); else, value = str2double(strtrim(char(string(raw)))); end
 if isempty(value) || ~isscalar(value) || ~isfinite(value) || value==0, value = []; end
 end
 
 function values = asCellText(raw)
+%ASCELLTEXT Non-empty values of RAW as a cell array of char.
 if isempty(raw), values = {}; return; end
 if iscell(raw), values = cellfun(@(item) char(string(item)),raw,'UniformOutput',false);
 else, values = cellstr(string(raw)); end
 values = values(~cellfun(@isempty,values));
 end
 
-function writeJson(pathValue, value)
-folder = fileparts(pathValue); if ~isfolder(folder), mkdir(folder); end
-fid = fopen(pathValue,'w');
-if fid==-1, error('PHASE:CannotWriteJSON','Cannot write %s.',pathValue); end
-cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
-fprintf(fid,'%s',jsonencode(value,'PrettyPrint',true));
-end
-
 function backupAsfFiles(rootDir)
+%BACKUPASFFILES Keep a copy of the complete search results (*_all.json).
 folder = fullfile(rootDir,'downloadasf');
 pairs = {'download_data.json','download_data_all.json'; ...
     'search_summary.json','search_summary_all.json'};
@@ -1471,11 +1585,13 @@ end
 end
 
 function names = payloadNames(payload)
+%PAYLOADNAMES Scene names selected in the page.
 if ~isstruct(payload) || ~isfield(payload,'sceneNames'), names = strings(0,1); return; end
 names = string(payload.sceneNames); names = names(strlength(names)>0);
 end
 
 function validateCompatibleSelection(products)
+%VALIDATECOMPATIBLESELECTION Require one path, frame and direction.
 if isempty(products), error('PHASE:NoASFSelection','Select at least one ASF result.'); end
 paths = unique([products.pathNumber]); frames = unique([products.frameNumber]);
 directions = unique(string({products.direction}));
@@ -1487,6 +1603,7 @@ end
 end
 
 function count = countExisting(folder, products)
+%COUNTEXISTING Number of PRODUCTS already downloaded in FOLDER.
 count = 0;
 for k = 1:numel(products)
     if isfile(fullfile(folder,[products(k).sceneName '.zip'])), count = count+1; end
@@ -1494,6 +1611,8 @@ end
 end
 
 function saveAsfSelection(rootDir, products)
+%SAVEASFSELECTION Restrict the ASF result files to the selected products.
+%   Also records the request used for the download.
 folder = fullfile(rootDir,'downloadasf');
 downloadPath = fullfile(folder,'download_data_all.json');
 summaryPath = fullfile(folder,'search_summary_all.json');
@@ -1526,15 +1645,74 @@ if isfile(requestPath)
 end
 end
 
-function value = quoteCommandArgument(raw)
-value = char(string(raw)); value = strrep(value,'"','""'); value = ['"' value '"'];
+%% Local helpers: downloads
+function state = defaultTransfer()
+%DEFAULTTRANSFER State of the download panel when nothing is running.
+state = struct( ...
+    'active',false,'canStop',false,'kind','','phase','idle', ...
+    'percentage',0,'currentIndex',0,'totalFiles',0,'currentFile','', ...
+    'currentBytes',0,'currentTotalBytes',0,'completedBytes',0, ...
+    'expectedTotalBytes',0,'completedFiles',0,'downloadedFiles',0, ...
+    'skippedFiles',0,'failedFiles',0,'message','No image download is running.');
 end
 
-function deleteIfExists(pathValue)
-if isfile(pathValue), delete(pathValue); end
+function state = mergeTransferProgress(state, progress)
+%MERGETRANSFERPROGRESS Copy the fields read from progress.json into STATE.
+fields = {'kind','phase','percentage','currentIndex','totalFiles', ...
+    'currentFile','currentBytes','currentTotalBytes','completedBytes', ...
+    'expectedTotalBytes','completedFiles','skippedFiles','failedFiles','message'};
+for k = 1:numel(fields)
+    name = fields{k};
+    if isfield(progress,name), state.(name) = progress.(name); end
+end
+state.canStop = true;
+end
+
+function entries = initialDownloadEntries(rootDir, selected)
+%INITIALDOWNLOADENTRIES Download entries (name, url, size) of ASF products.
+pathValue = fullfile(rootDir,'downloadasf','download_data.json');
+if ~isfile(pathValue)
+    error('PHASE:MissingASFDownloadData', ...
+        'The selected ASF download metadata file was not created.');
+end
+data = jsondecode(fileread(pathValue));
+if ~isfield(data,'information') || isempty(data.information)
+    error('PHASE:MissingASFDownloadData','The ASF download metadata contains no URLs.');
+end
+information = data.information;
+template = struct('name','','url','','sizeBytes',0);
+entries = repmat(template,0,1);
+for k = 1:numel(selected)
+    scene = char(string(selected(k).sceneName));
+    match = find(strcmp(string({information.sceneName}),string(scene)),1);
+    if isempty(match) || ~isfield(information(match),'url'), continue; end
+    entry = template;
+    entry.name = [scene '.zip'];
+    entry.url = char(string(information(match).url));
+    entry.sizeBytes = double(selected(k).sizeBytes);
+    entries(end+1,1) = entry; %#ok<AGROW>
+end
+if numel(entries) ~= numel(selected)
+    error('PHASE:MissingASFDownloadURL', ...
+        'One or more selected ASF products have no download URL.');
+end
+end
+
+function entries = updateDownloadEntries(selected)
+%UPDATEDOWNLOADENTRIES Download entries of update acquisitions.
+template = struct('name','','url','','sizeBytes',0);
+entries = repmat(template,numel(selected),1);
+for k = 1:numel(selected)
+    entries(k).name = [char(string(selected(k).sceneName)) '.zip'];
+    entries(k).url = char(string(selected(k).url));
+    if isfield(selected,'sizeBytes')
+        entries(k).sizeBytes = double(selected(k).sizeBytes);
+    end
+end
 end
 
 function results = normalizeUpdateResults(raw)
+%NORMALIZEUPDATERESULTS Update search results with all fields present.
 template = struct('sceneName','','date','','startTime','','platform','', ...
     'polarization','','pathNumber',0,'frameNumber',0, ...
     'url','','sizeBytes',0,'selected',true);
@@ -1553,30 +1731,8 @@ for k = 1:numel(raw)
 end
 end
 
-function writeLines(pathValue, lines)
-fid = fopen(pathValue,'w');
-if fid==-1, error('PHASE:CannotWriteFile','Cannot write %s.',pathValue); end
-cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
-for k = 1:numel(lines), fprintf(fid,'%s\n',char(string(lines{k}))); end
-end
-
-function cleanupFiles(paths)
-for k = 1:numel(paths), deleteIfExists(paths{k}); end
-end
-
-function keys = successfulTileKeys(result)
-keys = {};
-if ~isstruct(result) || ~isfield(result,'successful') || isempty(result.successful)
-    return;
-end
-successful = result.successful;
-if isstruct(successful) && isfield(successful,'key')
-    keys = cellstr(string({successful.key}));
-end
-end
-
-function removeQualityTemporary(folder)
-if isfolder(folder)
-    try,rmdir(folder,'s');catch,end
-end
+function cleanupTransferDirectory(pathValue)
+%CLEANUPTRANSFERDIRECTORY Delete the transfer control folder.
+if isempty(pathValue) || ~isfolder(pathValue), return; end
+try, rmdir(pathValue,'s'); catch, end
 end

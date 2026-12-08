@@ -1,28 +1,43 @@
 classdef ProcessingEngine < handle
-    %PROCESSINGENGINE .m-only preprocessing runner without App Designer UI.
-    % The visible controller saves configuration and owns the download map.
+    %PROCESSINGENGINE Preprocessing engine (no user interface).
+    %   ENGINE = phase_preprocessing_beta.ProcessingEngine(PROJECTROOT,
+    %   INSTALLROOT) creates an engine for the project PROJECTROOT, with the
+    %   PHASE code (snap2stamps scripts, Python helpers) in INSTALLROOT.
+    %   ENGINE.run() runs the SNAP preprocessing of a Sentinel-1 or
+    %   COSMO-SkyMed stack and prepares the StaMPS dataset folder.
+    %
+    %   run reads its settings from the saved input_preprocessing.mat;
+    %   phase_preprocessing_beta.applyConfig only sets the properties below
+    %   that steer the run (constellation, update mode, optional outputs).
+    %   phase_preprocessing_beta.App owns the interface, the downloads and
+    %   the map.
+    %
+    %   See also phase_preprocessing_beta.App, phase_preprocessing_beta.applyConfig.
 
     properties
-        ProjectRoot = ''
-        InstallRoot = ''
-        StopFlag = false
-        RunLogPath = ''
-        ActiveProcess = []
-        GenerateCoherence = true
-        GenerateLia = true
-        constellation = "SEN"
-        update_processed_data_SEN = 0
-        ExternalLogCallback = []
-        ExternalProgressCallback = []
+        ProjectRoot = ''           % Project folder
+        InstallRoot = ''           % PHASE installation folder
+        StopFlag = false           % Set by the interface to stop the run
+        RunLogPath = ''            % Log file of the current run
+        ActiveProcess = []         % java.lang.Process of the running step
+        GenerateCoherence = true   % Keep terrain-corrected coherence
+        GenerateLia = true         % Keep the local incidence angle
+        constellation = "SEN"      % "SEN" (Sentinel-1) or "CSK" (COSMO-SkyMed)
+        update_processed_data_SEN = 0 % 1: add new dates to a processed stack
+        ExternalLogCallback = []   % f(message), log messages to the UI
+        ExternalProgressCallback = [] % f(progress), progress to the UI
     end
 
     methods
         function app = ProcessingEngine(projectRoot,installRoot)
+            %PROCESSINGENGINE Create the engine for PROJECTROOT and INSTALLROOT.
             if nargin >= 1, app.ProjectRoot = char(string(projectRoot)); end
             if nargin >= 2, app.InstallRoot = char(string(installRoot)); end
         end
 
         function updateOutput(app,message)
+            %UPDATEOUTPUT Write MESSAGE to the run log and send it to the interface.
+            %   Without a log callback the message is printed.
             message = char(string(message));
             if ~isempty(app.RunLogPath)
                 fid=fopen(app.RunLogPath,'a','n','UTF-8');
@@ -39,6 +54,7 @@ classdef ProcessingEngine < handle
         end
 
         function notifyBetaProgress(app,percentage,phase)
+            %NOTIFYBETAPROGRESS Send PERCENTAGE and the PHASE text to the interface.
             if isempty(app.ExternalProgressCallback), return; end
             app.ExternalProgressCallback(struct( ...
                 'percentage',double(percentage), ...
@@ -46,6 +62,8 @@ classdef ProcessingEngine < handle
         end
 
         function stopped = forceStopActiveProcess(app)
+            %FORCESTOPACTIVEPROCESS Kill the running external process and its children.
+            %   Returns true if a running process was stopped.
             stopped = false;
             if isempty(app.ActiveProcess), return; end
             try
@@ -57,10 +75,16 @@ classdef ProcessingEngine < handle
         end
 
         function deleteFileIfExists(~,filePath)
+            %DELETEFILEIFEXISTS Delete FILEPATH if it exists.
             if isfile(filePath), delete(filePath); end
         end
 
         function reprojectGeoTiffIfGeographic(app,filePath,epsgCode,bandIndex)
+            %REPROJECTGEOTIFFIFGEOGRAPHIC Reproject an output GeoTIFF to EPSGCODE.
+            %   Coherence and LIA files are skipped when those outputs are disabled.
+            %   BANDINDEX optionally selects one band.
+            %
+            %   See also phase_preprocessing_beta.reprojectGeoTiff.
             if nargin < 4, bandIndex = []; end
             normalized = lower(strrep(filePath,'\','/'));
             if (~app.GenerateCoherence && contains(normalized,'/coherence/')) || ...
@@ -73,6 +97,7 @@ classdef ProcessingEngine < handle
         end
 
         function dateText = parseSENDateFromFilename(app, filename)
+            %PARSESENDATEFROMFILENAME Acquisition date (yyyyMMdd) in a Sentinel-1 name, or ''.
             dateText = '';
             token = regexp(filename, '_(\d{8})T\d{6}_', 'tokens', 'once');
             if ~isempty(token)
@@ -81,6 +106,9 @@ classdef ProcessingEngine < handle
         end
 
         function dateList = getSENRootZipDates(app, projectFolder)
+            %GETSENROOTZIPDATES Dates of the new Sentinel-1 images of an update.
+            %   Returns the dates of the ZIP files directly in 'slaves' and of the date
+            %   folders of 'slaves' whose coreg/ifg products do not exist yet.
             dateList = {};
             slavesFolder = fullfile(projectFolder, 'slaves');
             rootZips = dir(fullfile(slavesFolder, '*.zip'));
@@ -109,6 +137,7 @@ classdef ProcessingEngine < handle
         end
 
         function isProcessed = hasSENProcessedSlaveDate(app, projectFolder, dateText)
+            %HASSENPROCESSEDSLAVEDATE True if coreg and ifg products exist for DATETEXT.
             % Coregistration and interferogram products are the non-optional
             % slave outputs used to mark a date as already processed.
             coregFiles = dir(fullfile(projectFolder, 'coreg', ['*_' dateText '.dim']));
@@ -116,7 +145,16 @@ classdef ProcessingEngine < handle
             isProcessed = ~isempty(coregFiles) && ~isempty(ifgFiles);
         end
 
+        %% Stack update workspace (Sentinel-1)
+        % To add new dates to a processed stack, the products of the other
+        % dates are moved to _update_hidden/<timestamp> while the slaves
+        % pipeline runs, then moved back.
+
         function hiddenPaths = isolateSENUpdateWorkspace(app, projectFolder, updateDates)
+            %ISOLATESENUPDATEWORKSPACE Hide the products of dates not being updated.
+            %   Moves the slaves and split date folders and the coreg/ifg products
+            %   that do not belong to UPDATEDATES. Returns the moved paths; on error
+            %   everything is restored.
             hiddenPaths = struct('original', {}, 'hidden', {});
             timestamp = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss_SSS'));
             hiddenRoot = fullfile(projectFolder, '_update_hidden', timestamp);
@@ -157,6 +195,7 @@ classdef ProcessingEngine < handle
         end
 
         function hiddenPaths = hideDateDirectoriesExcept(app, hiddenPaths, folderPath, hiddenRoot, groupName, updateDates)
+            %HIDEDATEDIRECTORIESEXCEPT Hide the yyyyMMdd folders not in UPDATEDATES.
             if exist(folderPath, 'dir') ~= 7
                 return
             end
@@ -177,6 +216,7 @@ classdef ProcessingEngine < handle
         end
 
         function hiddenPaths = hideSENUpdatePath(app, hiddenPaths, originalPath, hiddenRoot, relativePath)
+            %HIDESENUPDATEPATH Move one file or folder under HIDDENROOT and record it.
             if exist(originalPath, 'file') ~= 2 && exist(originalPath, 'dir') ~= 7
                 return
             end
@@ -193,6 +233,9 @@ classdef ProcessingEngine < handle
         end
 
         function restoreSENUpdateWorkspace(app, hiddenPaths)
+            %RESTORESENUPDATEWORKSPACE Move the hidden products back.
+            %   Existing files are never overwritten: when a folder exists in both
+            %   places only the missing children are moved back.
             for k = numel(hiddenPaths):-1:1
                 hiddenPath = hiddenPaths(k).hidden;
                 originalPath = hiddenPaths(k).original;
@@ -230,6 +273,7 @@ classdef ProcessingEngine < handle
         end
 
         function cleanupSENUpdateHiddenRoots(app, hiddenPaths)
+            %CLEANUPSENUPDATEHIDDENROOTS Delete the _update_hidden folders once empty.
             if isempty(hiddenPaths)
                 return;
             end
@@ -265,6 +309,7 @@ classdef ProcessingEngine < handle
         end
 
         function hasDate = nameContainsAnySENDate(app, name, updateDates)
+            %NAMECONTAINSANYSENDATE True if NAME contains one of UPDATEDATES.
             hasDate = false;
             for k = 1:numel(updateDates)
                 if contains(name, updateDates{k})
@@ -274,8 +319,31 @@ classdef ProcessingEngine < handle
             end
         end
 
+        %% Processing run
 
         function run(app)
+            %RUN Run the SNAP preprocessing of the configured stack.
+            %   Settings are read from input_preprocessing.mat. Each step writes a
+            %   shell script calling a snap2stamps Python script and runs it with
+            %   phase_preprocessing_beta.runCommandLive. Logs go to the project logs
+            %   folder.
+            %
+            %   Sentinel-1 (constellation "SEN"):
+            %     2. master: automatic master selection and splitting (optional);
+            %     3. slaves, from the configured first step: preparation, splitting
+            %        and orbits, coregistration and interferograms, StaMPS export,
+            %        average intensity, terrain-corrected coherence and LIA; the
+            %        output GeoTIFFs are reprojected to the output EPSG;
+            %     4. removal of the source images (optional).
+            %   In update mode (update_processed_data_SEN) only the new dates are
+            %   processed, then the average intensity is recomputed on the full stack.
+            %
+            %   COSMO-SkyMed ("CSK"): the same sequence with the CSK scripts
+            %   (1. master subset, 2. slaves, 3. removal of the source images).
+            %
+            %   Finally the StaMPS dataset folder <ASC|DES>_<MmmYY>_<MmmYY> is created
+            %   from the orbit and the date range of the coregistered products, and an
+            %   input_StaMPS.mat is copied into it unless one already exists.
             logs=fullfile(phase_preprocessing_beta.dataFolder(app.ProjectRoot),'logs');
             if ~isfolder(logs),mkdir(logs);end
             app.RunLogPath=fullfile(logs,['PHASE_preprocessing_' ...
@@ -292,10 +360,7 @@ classdef ProcessingEngine < handle
 
                 while condition == 0
 
-                    % Display a message in the UIAxes
                     updateOutput(app, 'Button pressed! Running the script...');
-
-                    % Change lamp color to yellow (running)
 
                     try
 
@@ -1149,8 +1214,6 @@ classdef ProcessingEngine < handle
                         % Display a message when the script is done
                         updateOutput(app, 'Script SEN_Preprocessing.m completed.');
 
-                        % Change lamp color to green (success)
-
                     catch ME
 
                         % If an error occurs
@@ -1159,8 +1222,6 @@ classdef ProcessingEngine < handle
                         else
                             updateOutput(app, 'An error occurred during script execution. Please check each step log file!');
                         end
-
-                        % Change lamp color to red (error)
 
                         % Keep errors raised before SNAP starts in the run log too.
                         updateOutput(app,getReport(ME,'extended','hyperlinks','off'));
@@ -1179,11 +1240,8 @@ classdef ProcessingEngine < handle
                 while condition == 0
 
 
-                    % Display a message in the UIAxes
                     updateOutput(app, 'Button pressed! Running the script...');
                     drawnow;
-
-                    % Change lamp color to yellow (running)
 
                     try
 
@@ -1929,8 +1987,6 @@ classdef ProcessingEngine < handle
                         % Display a message when the script is done
                         updateOutput(app, 'Script CSK_Preprocessing.m completed.');
 
-                        % Change lamp color to green (success)
-
                     catch ME
 
                         % If an error occurs
@@ -1939,8 +1995,6 @@ classdef ProcessingEngine < handle
                         else
                             updateOutput(app, 'An error occurred during script execution. Please check each step log file!');
                         end
-
-                        % Change lamp color to red (error)
 
                         % Keep errors raised before SNAP starts in the run log too.
                         updateOutput(app,getReport(ME,'extended','hyperlinks','off'));
@@ -1960,7 +2014,10 @@ classdef ProcessingEngine < handle
     end
 end
 
+%% Local helpers
+
 function name = shortFileName(pathValue)
+%SHORTFILENAME File name and extension of PATHVALUE.
 [~,stem,extension] = fileparts(pathValue);
 name = [stem extension];
 end

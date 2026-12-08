@@ -1,5 +1,11 @@
 function exportQualityFigure(data)
-%EXPORTQUALITYFIGURE Editable companion to the georeferenced indicator layers.
+%EXPORTQUALITYFIGURE Save the PSI suitability screening as a figure.
+%   phase_preprocessing_beta.exportQualityFigure(DATA) draws the
+%   suitability, geometry, stability, coverage and coherence layers of the
+%   quality result DATA (phase_project.readPsiQuality) with a summary, and
+%   saves PSI_quality.png and PSI_quality.fig in DATA.folder/figures. It
+%   complements the georeferenced layers and does nothing if DATA is not
+%   available.
 if ~isfield(data,'available') || ~data.available,return;end
 folder=fullfile(data.folder,'figures');if ~isfolder(folder),mkdir(folder);end
 fig=figure('Visible','off','Color','white','Position',[50 50 1450 850]);

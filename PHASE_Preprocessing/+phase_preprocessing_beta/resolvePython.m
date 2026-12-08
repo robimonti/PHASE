@@ -1,9 +1,17 @@
 function [executable, info] = resolvePython(configured)
-%RESOLVEPYTHON Resolve a real Python 3 executable for PHASE backends.
+%RESOLVEPYTHON Find a Python 3.8+ interpreter for the PHASE scripts.
+%   [EXECUTABLE, INFO] = phase_preprocessing_beta.resolvePython(CONFIGURED)
+%   tries, in order: CONFIGURED (if it is a real path rather than a generic
+%   command), the PHASE_PYTHON environment variable, on Windows the
+%   installer choice and the 'py -3' launcher, then python3 and python on
+%   the PATH. Each candidate is run to read its version and full path; the
+%   first Python 3.8+ wins (pythonw.exe is replaced by python.exe so its
+%   output can be captured). INFO has fields source, version, configured,
+%   changed and attempts. An error lists the attempts if none is found.
 %
-% On Windows the PHASE installer records the selected interpreter in
-% %APPDATA%\PHASE\python.txt. Prefer that file over an ambiguous `python`
-% command, which may still point to Python 2 on machines running StaMPS.
+%   On Windows the PHASE installer records the selected interpreter in
+%   %APPDATA%\PHASE\python.txt. Prefer that file over an ambiguous `python`
+%   command, which may still point to Python 2 on machines running StaMPS.
 
 if nargin < 1, configured = ''; end
 configured = stripOuterQuotes(strtrim(char(string(configured))));
@@ -85,6 +93,7 @@ error('PHASE_Preprocessing_beta:python3NotFound', ...
 end
 
 function [candidates, sources] = addCandidate(candidates, sources, value, source)
+%ADDCANDIDATE Append VALUE to the candidates unless empty or already listed.
 value = stripOuterQuotes(strtrim(char(string(value))));
 if isempty(value), return; end
 if any(strcmpi(value, candidates)), return; end
@@ -93,6 +102,7 @@ sources{end+1} = source;
 end
 
 function command = candidateCommand(candidate)
+%CANDIDATECOMMAND Command text for a candidate (quoted if it is a path).
 standardCommands = {'python','python2','python2.7','python3','python3.11','py -3'};
 if any(strcmpi(candidate, standardCommands))
     command = candidate;
@@ -102,18 +112,21 @@ end
 end
 
 function value = quoteArgument(raw)
+%QUOTEARGUMENT Quote a command-line argument with double quotes.
 value = char(string(raw));
 value = strrep(value, '"', '""');
 value = ['"' value '"'];
 end
 
 function value = stripOuterQuotes(value)
+%STRIPOUTERQUOTES Remove one pair of surrounding double quotes.
 if numel(value) >= 2 && value(1) == '"' && value(end) == '"'
     value = value(2:end-1);
 end
 end
 
 function tf = sameExecutable(left, right)
+%SAMEEXECUTABLE True if two paths name the same executable.
 left = stripOuterQuotes(strtrim(char(string(left))));
 right = stripOuterQuotes(strtrim(char(string(right))));
 if ispc, tf = strcmpi(left, right); else, tf = strcmp(left, right); end

@@ -1,5 +1,10 @@
 function report = validateCskStack(folder, logFcn)
 %VALIDATECSKSTACK Refuse COSMO-SkyMed stacks that are not interferometric.
+%   REPORT = phase_preprocessing_beta.validateCskStack(FOLDER, LOGFCN)
+%   returns a structure with fields files, unreadable, checked and skipped,
+%   and raises an error listing the incompatible files. LOGFCN receives the
+%   log messages (default: disp).
+%
 % Reads the HDF5 metadata of every acquisition below <folder>/master and
 % <folder>/slaves and stops before SNAP when the stack mixes acquisition
 % geometries that cannot form interferograms:
@@ -84,6 +89,7 @@ logFcn(sprintf('CSK stack check passed for %d acquisitions (%s).', numel(meta), 
 end
 
 function [problem, checked] = categoricalMismatch(meta, field, label)
+%CATEGORICALMISMATCH Message if FIELD takes more than one value in the stack.
 problem = '';
 values = upper(strtrim({meta.(field)}));
 present = ~cellfun(@isempty, values);
@@ -99,6 +105,8 @@ problem = sprintf('- %s differs: %s.', label, strjoin(parts, '; '));
 end
 
 function [problem, method] = incidenceMismatch(meta)
+%INCIDENCEMISMATCH Message if incidence angles differ beyond the critical value.
+%   Without bandwidth metadata the nominal beam names are compared.
 problem = '';
 method = '';
 theta = [meta.incidence];

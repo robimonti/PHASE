@@ -1,5 +1,13 @@
 function [cfg, info] = loadConfig(rootDir)
-%LOADCONFIG Read input_preprocessing.mat without relying on App Designer.
+%LOADCONFIG Load the preprocessing configuration of a project.
+%   [CFG, INFO] = phase_preprocessing_beta.loadConfig(ROOTDIR) reads
+%   input_preprocessing.mat from the project data folder and converts the
+%   PHASE 6 variables (see saveConfig) to the configuration used by the
+%   interface. Missing variables keep their defaults; older files without
+%   the newer options get values that reproduce their former behaviour.
+%   INFO has fields path, exists and loadedFields.
+%
+%   See also phase_preprocessing_beta.saveConfig.
 
 cfg = phase_preprocessing_beta.defaultConfig();
 pathValue = fullfile(phase_preprocessing_beta.dataFolder(rootDir), ...
@@ -74,6 +82,7 @@ end
 end
 
 function value = normalizeScalar(value)
+%NORMALIZESCALAR Convert a datetime to yyyyMMdd text and a string to char.
 if isdatetime(value) && isscalar(value)
     value = char(datetime(value, 'Format', 'yyyyMMdd'));
 end

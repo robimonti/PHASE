@@ -1,5 +1,9 @@
 function [errors, warnings] = validateConfig(cfg, forStart)
-%VALIDATECONFIG Guard the processing inputs before saving or execution.
+%VALIDATECONFIG Check a preprocessing configuration before saving or running.
+%   [ERRORS, WARNINGS] = phase_preprocessing_beta.validateConfig(CFG,
+%   FORSTART) returns cell arrays of messages. With FORSTART true (default
+%   false) the SNAP gpt executable is also looked up; a missing executable
+%   only gives a warning.
 
 if nargin < 2, forStart = false; end
 errors = {}; warnings = {};

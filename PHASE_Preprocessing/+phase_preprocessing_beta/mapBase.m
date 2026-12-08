@@ -1,5 +1,9 @@
 function lines = mapBase()
-%MAPBASE Local coastline vectors for the dependency-free HTML map.
+%MAPBASE Coastline vectors for the background of the AOI map.
+%   LINES = phase_preprocessing_beta.mapBase() returns a struct array with
+%   field coordinates (N-by-2 [lon lat]) built from MATLAB's 'coastlines'
+%   data, with at most about 500 vertices per line. The result is cached;
+%   it is empty if the data is not available.
 
 persistent cached
 if ~isempty(cached), lines = cached; return; end

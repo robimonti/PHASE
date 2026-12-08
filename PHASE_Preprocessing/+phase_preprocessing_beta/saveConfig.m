@@ -1,5 +1,13 @@
 function pathValue = saveConfig(rootDir, cfg)
-%SAVECONFIG Write the same input MAT contract used by the stable MLAPP.
+%SAVECONFIG Save the preprocessing configuration of a project.
+%   PATHVALUE = phase_preprocessing_beta.saveConfig(ROOTDIR, CFG) writes
+%   input_preprocessing.mat in the project data folder and returns its
+%   path. The file keeps the variable names and conventions of the PHASE 6
+%   application (e.g. master_processing = 0 means "process the master"),
+%   which ProcessingEngine.run and older projects rely on. Sentinel-1 and
+%   COSMO-SkyMed save slightly different variables.
+%
+%   See also phase_preprocessing_beta.loadConfig.
 
 folder = phase_preprocessing_beta.dataFolder(rootDir);
 if ~isfolder(folder), mkdir(folder); end

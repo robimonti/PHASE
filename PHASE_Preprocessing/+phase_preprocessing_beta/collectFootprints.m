@@ -1,5 +1,11 @@
 function footprints = collectFootprints(rootDir)
-%COLLECTFOOTPRINTS Read one valid local SEN and CSK footprint from slaves.
+%COLLECTFOOTPRINTS Footprints of the local images, for the map.
+%   FOOTPRINTS = phase_preprocessing_beta.collectFootprints(ROOTDIR)
+%   returns at most one Sentinel-1 footprint (from the manifest.safe of a
+%   ZIP) and one COSMO-SkyMed footprint (from the HDF5 corner attributes)
+%   found in the 'slaves' folder: one product is enough to show the stack.
+%   Each element has fields id, name, source, selected and coordinates
+%   ([lon lat], closed).
 
 template = struct('id', '', 'name', '', 'source', '', ...
     'selected', false, 'coordinates', zeros(0, 2));
@@ -40,6 +46,7 @@ end
 end
 
 function coords = sentinelFootprint(pathValue)
+%SENTINELFOOTPRINT Footprint polygon read from the manifest.safe in a ZIP.
 coords = zeros(0, 2);
 zipObj = java.util.zip.ZipFile(pathValue);
 cleanup = onCleanup(@() zipObj.close()); %#ok<NASGU>

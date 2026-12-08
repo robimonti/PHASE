@@ -1,5 +1,9 @@
 function value = cskAttribute(path, name, locations, kind)
 %CSKATTRIBUTE Read one COSMO-SkyMed HDF5 attribute, or an empty default.
+%   VALUE = phase_preprocessing_beta.cskAttribute(PATH, NAME, LOCATIONS, KIND)
+%   reads the attribute NAME of the HDF5 file PATH. Missing attributes give
+%   '' (text), NaN (number) or [] (vector, xyz).
+%
 % Tries each group in LOCATIONS in order. KIND is 'text', 'number'
 % (first element), 'vector' (column) or 'xyz' (N-by-3 matrix). Names follow
 % the CSK product specification as read by ISCE2 and SNAP: e.g.

@@ -1,7 +1,18 @@
 function [folder,master,info] = qualityExportFolder(projectDir,cfg)
-%QUALITYEXPORTFOLDER Resolve the actual SNAP master without choosing the newest dataset.
-% MASTER normally contains a processed product path, not a bare date. Parse
-% only its basename so dates in parent folders cannot change the reference.
+%QUALITYEXPORTFOLDER StaMPS export folder (INSAR_<master>) to screen.
+%   [FOLDER, MASTER, INFO] = phase_preprocessing_beta.qualityExportFolder(
+%   PROJECTDIR, CFG) finds the master actually used by SNAP, in order:
+%     1. the MASTER entry of snap2stamps/bin/project.conf;
+%     2. the single processed product in the master folder;
+%     3. the manual master date of CFG, if its export is complete;
+%     4. the only complete INSAR_* export of the project.
+%   With several complete exports and no other clue, FOLDER and MASTER are
+%   empty. INFO has fields source and message. The newest dataset is never
+%   chosen silently.
+%
+%   The MASTER entry normally contains a processed product path, not a bare
+%   date. Only its basename is parsed so dates in parent folders cannot
+%   change the reference.
 project=phase_preprocessing_beta.dataFolder(projectDir);
 master=strtrim(char(string(cfg.master_date)));folder=fullfile(project,['INSAR_' master]);
 info=struct('source','saved-config','message','Using the saved master date.');
@@ -48,6 +59,7 @@ end
 end
 
 function date=masterDate(value)
+%MASTERDATE Acquisition date in a master product name, or ''.
 value=strtrim(char(string(value)));value=strrep(value,'\','/');
 value=regexprep(value,'^["'']|["'']$','');parts=strsplit(value,'/');name=parts{end};
 date='';
@@ -60,6 +72,7 @@ end
 end
 
 function valid=completeExport(project,date)
+%COMPLETEEXPORT True if INSAR_<DATE> holds the SLC parameters and lon/lat files.
 valid=false;
 if isempty(regexp(date,'^\d{8}$','once')),return;end
 root=fullfile(project,['INSAR_' date]);

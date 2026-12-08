@@ -1,5 +1,9 @@
 function stopped = forceStopProcess(process)
-%FORCESTOPPROCESS Terminate an external command and its complete child tree.
+%FORCESTOPPROCESS Kill an external process and all its children.
+%   STOPPED = phase_preprocessing_beta.forceStopProcess(PROCESS) stops the
+%   java.lang.Process PROCESS together with the Python and SNAP processes
+%   it started (taskkill /T on Windows, the Java process tree elsewhere)
+%   and waits up to 5 seconds. Returns true if the process has ended.
 
 stopped = false;
 if isempty(process), return; end
@@ -41,6 +45,7 @@ try, stopped = ~process.isAlive(); catch, stopped = true; end
 end
 
 function destroyDescendants(process)
+%DESTROYDESCENDANTS Kill the child processes of PROCESS.
 % Java 9+ ProcessHandle API; silently fall back to killing only the parent.
 try
     iterator = process.toHandle().descendants().iterator();
@@ -56,6 +61,7 @@ end
 end
 
 function array = javaStrings(values)
+%JAVASTRINGS Convert a cell array of char to a java.lang.String[] array.
 array = javaArray('java.lang.String',numel(values));
 for k = 1:numel(values)
     array(k) = java.lang.String(values{k});

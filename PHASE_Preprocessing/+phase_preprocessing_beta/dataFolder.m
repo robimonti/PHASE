@@ -1,5 +1,8 @@
 function folder = dataFolder(rootDir)
-%DATAFOLDER Resolve preprocessing data in PHASE 6 and PHASE 7 layouts.
+%DATAFOLDER Folder holding the preprocessing data of a project.
+%   FOLDER = phase_preprocessing_beta.dataFolder(ROOTDIR) returns the
+%   preprocessing folder of the PHASE project ROOTDIR (phase-project.json),
+%   or ROOTDIR/PHASE_Preprocessing for a PHASE 6 installation folder.
 
 rootDir = char(string(rootDir));
 if isfile(fullfile(rootDir,'phase-project.json'))

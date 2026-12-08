@@ -1,6 +1,13 @@
 function cskRegressionSelfTest()
-%CSKREGRESSIONSELFTEST Actual .m runner with controlled GPT and slave failure.
-% This checks orchestration and logs; it is not a real-data SNAP validation.
+%CSKREGRESSIONSELFTEST Run the CSK pipeline with a fake gpt and a failing slave.
+%   phase_preprocessing_beta.cskRegressionSelfTest() runs
+%   ProcessingEngine.run (automatic and manual master) on a temporary
+%   installation whose SNAP gpt is a stub and whose slave scripts fail on
+%   purpose. It checks that the master is processed with the exact AOI,
+%   that the slave failure is reported and logged, and that a failure
+%   before SNAP starts (missing configuration) still leaves a run log.
+%
+%   This checks orchestration and logs; it is not a real-data SNAP validation.
 root=fileparts(fileparts(fileparts(mfilename('fullpath'))));
 addpath(fullfile(root,'PHASE_Preprocessing'));
 python=phase_preprocessing_beta.resolvePython('python3');
@@ -54,5 +61,6 @@ disp('CSK .m runner passed automatic/manual handoff and early-failure logging re
 end
 
 function cleanupTest(oldPath,folder)
+%CLEANUPTEST Restore the MATLAB path and delete the test folder.
 path(oldPath);rmdir(folder,'s');
 end

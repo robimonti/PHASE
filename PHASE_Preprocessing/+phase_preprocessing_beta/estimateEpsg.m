@@ -1,8 +1,10 @@
 function code = estimateEpsg(lonMin, latMin, lonMax, latMax)
-%ESTIMATEEPSG Select a projected WGS 84 CRS from the AOI centre.
+%ESTIMATEEPSG Projected WGS 84 CRS suited to the AOI.
+%   CODE = phase_preprocessing_beta.estimateEpsg(LONMIN, LATMIN, LONMAX,
+%   LATMAX) returns the EPSG code chosen from the AOI centre.
 %
-% UTM is used between 80 S and 84 N, including the standard Norway and
-% Svalbard zone exceptions. Polar stereographic CRSs are used beyond UTM.
+%   UTM is used between 80 S and 84 N, including the standard Norway and
+%   Svalbard zone exceptions. Polar stereographic CRSs are used beyond UTM.
 
 values = double([lonMin latMin lonMax latMax]);
 if any(~isfinite(values)) || lonMin >= lonMax || latMin >= latMax || ...

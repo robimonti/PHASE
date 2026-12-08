@@ -1,5 +1,10 @@
 function cfg = defaultConfig()
-%DEFAULTCONFIG Stable PHASE preprocessing defaults in explicit form.
+%DEFAULTCONFIG Default preprocessing configuration.
+%   CFG = phase_preprocessing_beta.defaultConfig() returns a structure with
+%   one field per setting. Python and SNAP gpt default to the PHASE_PYTHON
+%   and PHASE_GPTBIN environment variables when set.
+%
+%   See also phase_preprocessing_beta.schema, phase_preprocessing_beta.loadConfig.
 
 cfg = struct();
 cfg.constellation = 'SEN';

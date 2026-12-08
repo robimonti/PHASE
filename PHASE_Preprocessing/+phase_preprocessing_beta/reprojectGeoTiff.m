@@ -1,8 +1,13 @@
 function reprojectGeoTiff(filePath, epsgCode, bandIndex)
-%REPROJECTGEOTIFF Warp a geographic/projected GeoTIFF into a projected CRS.
+%REPROJECTGEOTIFF Reproject a GeoTIFF in place to a projected CRS.
+%   phase_preprocessing_beta.reprojectGeoTiff(FILEPATH, EPSGCODE) replaces
+%   the geographic or projected GeoTIFF FILEPATH with its reprojection to
+%   EPSGCODE. phase_preprocessing_beta.reprojectGeoTiff(FILEPATH,
+%   EPSGCODE, BANDINDEX) keeps only band BANDINDEX. The file is replaced
+%   only once the new one is complete.
 %
-% Target pixel centres are inverse-projected and sampled from the source
-% raster. Processing is blocked by rows to keep large products memory-safe.
+%   Target pixel centres are inverse-projected and sampled from the source
+%   raster. Processing is blocked by rows to keep large products memory-safe.
 
 if nargin < 3, bandIndex = []; end
 [source, sourceRef] = readgeoraster(filePath);
@@ -94,6 +99,7 @@ atomicGeoTiffWrite(filePath,warped,targetRef,epsgCode);
 end
 
 function [lat,lon] = rasterBoundary(reference,sourceCrs,isGeographic)
+%RASTERBOUNDARY Geographic coordinates of points along the raster edges.
 samples = linspace(0,1,101);
 if isGeographic
     lonMin = reference.LongitudeLimits(1); lonMax = reference.LongitudeLimits(2);
@@ -122,6 +128,7 @@ end
 end
 
 function atomicGeoTiffWrite(filePath,data,reference,epsgCode)
+%ATOMICGEOTIFFWRITE Write a temporary GeoTIFF, then move it onto FILEPATH.
 folder = fileparts(filePath);
 temporary = [tempname(folder) '.tif'];
 cleanup = onCleanup(@() deleteIfPresent(temporary)); %#ok<NASGU>
@@ -134,5 +141,6 @@ end
 end
 
 function deleteIfPresent(pathValue)
+%DELETEIFPRESENT Delete a file if it exists.
 if isfile(pathValue), delete(pathValue); end
 end

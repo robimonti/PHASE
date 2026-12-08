@@ -1,5 +1,8 @@
 function folder = stampsFolder(projectRoot)
-%STAMPSFOLDER Parent directory for generated ASC/DES datasets.
+%STAMPSFOLDER Folder receiving the StaMPS datasets (ASC_* / DES_*).
+%   FOLDER = phase_preprocessing_beta.stampsFolder(PROJECTROOT) returns the
+%   StaMPS folder of a PHASE project (created if needed), or PROJECTROOT
+%   itself for a PHASE 6 installation folder.
 
 projectRoot = char(string(projectRoot));
 if isfile(fullfile(projectRoot, 'phase-project.json'))

@@ -1,5 +1,10 @@
 function ui = configToUi(cfg)
-%CONFIGTOUI Convert MATLAB values to JSON-safe form controls.
+%CONFIGTOUI Convert a preprocessing configuration to form values.
+%   UI = phase_preprocessing_beta.configToUi(CFG) returns the values as the
+%   HTML form shows them: the constellation as 'Sentinel-1' or
+%   'COSMO-SkyMed', numbers as text and switches as logicals.
+%
+%   See also phase_preprocessing_beta.uiToConfig.
 
 ui = struct();
 ui.constellation = ternary(strcmp(cfg.constellation, 'CSK'), 'COSMO-SkyMed', 'Sentinel-1');
@@ -28,5 +33,6 @@ ui.generate_lia = logical(cfg.generate_lia);
 end
 
 function out = ternary(condition, yesValue, noValue)
+%TERNARY Return YESVALUE if CONDITION is true, otherwise NOVALUE.
 if condition, out = yesValue; else, out = noValue; end
 end

@@ -1,5 +1,10 @@
 function result = selfTest()
-%SELFTEST Exercise the text configuration layer without running SNAP.
+%SELFTEST Self-test of the Preprocessing module (SNAP is not run).
+%   RESULT = phase_preprocessing_beta.selfTest() checks the configuration
+%   round trips (form, file), resume rules, validation, EPSG selection, the
+%   gpt resolver and GeoTIFF reprojection, runs cskStackSelfTest and
+%   cskBaselinesSelfTest and requires Python 3. RESULT has fields ok,
+%   message, python and pythonVersion.
 
 rootDir = tempname; mkdir(rootDir);
 cleanup = onCleanup(@() rmdir(rootDir, 's')); %#ok<NASGU>
@@ -41,6 +46,7 @@ fprintf('Python %s: %s\n', pythonInfo.version, pythonExecutable);
 end
 
 function selfTestGptResolver(rootDir)
+%SELFTESTGPTRESOLVER Check that a bin/gpt path resolves to gpt.exe.
 folder = fullfile(rootDir,'snap','bin');
 mkdir(folder);
 pathValue = fullfile(folder,'gpt.exe');
@@ -53,6 +59,7 @@ assert(endsWith(lower(resolved),'gpt.exe'));
 end
 
 function selfTestReprojection(rootDir)
+%SELFTESTREPROJECTION Check reprojection of a geographic GeoTIFF to UTM.
 pathValue = fullfile(rootDir,'reprojection_test.tif');
 source = single(peaks(24));
 sourceRef = georefcells([45.0 45.2],[9.8 10.2],size(source), ...

@@ -1,5 +1,10 @@
 function state = readAsfSearch(rootDir)
-%READASFSEARCH Convert downloader JSON results to a uihtml-safe state.
+%READASFSEARCH Read the ASF search results for the interface.
+%   STATE = phase_preprocessing_beta.readAsfSearch(ROOTDIR) reads
+%   downloadasf/search_summary.json and returns a structure with fields
+%   results (one element per product: sceneName, date, time, path, frame,
+%   direction, size, footprint), count, totalSizeGB and recommended (a
+%   compatible path/frame/direction, when there is one).
 
 template = struct('id','','sceneName','','date','','time','', ...
     'pathNumber',0,'frameNumber',0,'direction','','sizeGB',0, ...
@@ -52,6 +57,7 @@ end
 end
 
 function [dateText,timeText] = sceneDateTime(scene, product)
+%SCENEDATETIME Acquisition date and time of a scene, as display text.
 token = regexp(scene, '(\d{8})T(\d{6})', 'tokens', 'once');
 if ~isempty(token)
     raw = token{1}; time = token{2};
@@ -65,6 +71,7 @@ end
 end
 
 function coords = footprintCoordinates(raw)
+%FOOTPRINTCOORDINATES Convert a GeoJSON ring to an N-by-2 matrix.
 while iscell(raw) && ~isempty(raw), raw = raw{1}; end
 coords = squeeze(double(raw));
 if size(coords,2) ~= 2 && size(coords,1)==2, coords = coords.'; end

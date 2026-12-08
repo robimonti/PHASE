@@ -1,5 +1,7 @@
 function cskBaselinesSelfTest()
 %CSKBASELINESSELFTEST Check cskBaselines on synthetic orbits of known geometry.
+%   phase_preprocessing_beta.cskBaselinesSelfTest()
+%
 % Three right-looking passes over the AOI centre differ only by a known
 % perpendicular offset (plus a parallel offset, which must not count); the
 % middle one must be recommended as master.
@@ -45,6 +47,7 @@ disp('PHASE CSK baseline self-test passed.');
 end
 
 function writeOrbit(path, position, velocity, doppler, withOrbit)
+%WRITEORBIT Write a synthetic CSK HDF5 header, with or without orbit.
 h5create(path, '/S01/SBI', [2 2]);
 h5writeatt(path, '/', 'Mission ID', 'CSK');
 h5writeatt(path, '/', 'Radar Wavelength', 0.031228);

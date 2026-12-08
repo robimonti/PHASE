@@ -372,14 +372,6 @@ def test_preprocessing_beta_creates_dataset_and_bootstraps_unconfigured_stamps(p
     assert engine.count("Open the StaMPS PSI section in the PHASE hub when ready.") == 2
     assert "choice = 'Open now';" not in engine
     assert "phase_preprocessing_beta.launchStampsBeta" not in engine
-    launcher = _text(
-        phase_root
-        / "PHASE_Preprocessing"
-        / "+phase_preprocessing_beta"
-        / "launchStampsBeta.m"
-    )
-    assert "cd(launcherDir)" in launcher
-    assert "PHASE_StaMPS_beta(workDir)" in launcher
 
 
 def test_preprocessing_resume_skips_master_for_sentinel_and_csk(phase_root):

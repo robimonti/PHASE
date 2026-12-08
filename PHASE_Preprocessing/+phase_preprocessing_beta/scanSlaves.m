@@ -1,5 +1,9 @@
 function files = scanSlaves(rootDir)
-%SCANSLAVES Inventory Sentinel-1 ZIP and COSMO-SkyMed HDF5 inputs.
+%SCANSLAVES Inventory of the images in the 'slaves' folder.
+%   FILES = phase_preprocessing_beta.scanSlaves(ROOTDIR) lists the
+%   Sentinel-1 ZIP and COSMO-SkyMed / CSG HDF5 files, sorted by name. Each
+%   element has fields name, relativePath, date, type, status ('Ready' or
+%   'Already processed') and sizeBytes.
 
 template = struct('name','','relativePath','','date','','type','', ...
     'status','','sizeBytes',0);
@@ -43,25 +47,30 @@ end
 end
 
 function value = sentinelDate(name)
+%SENTINELDATE Acquisition date (yyyyMMdd) in a Sentinel-1 file name, or ''.
 token = regexp(name, '_(\d{8})T\d{6}_', 'tokens', 'once');
 if isempty(token), value = ''; else, value = token{1}; end
 end
 
 function value = displayDate(raw)
+%DISPLAYDATE yyyyMMdd as yyyy-MM-dd, or '-'.
 if numel(raw) == 8, value = sprintf('%s-%s-%s', raw(1:4),raw(5:6),raw(7:8));
 else, value = '-'; end
 end
 
 function value = isProcessed(projectFolder, dateText)
+%ISPROCESSED True if coreg and ifg products exist for DATETEXT.
 value = ~isempty(dir(fullfile(projectFolder,'coreg',['*_' dateText '.dim']))) && ...
     ~isempty(dir(fullfile(projectFolder,'ifg',['*_' dateText '.dim'])));
 end
 
 function value = relativePath(pathValue, root)
+%RELATIVEPATH PATHVALUE relative to ROOT, if inside it.
 prefix = [char(root) filesep];
 if startsWith(pathValue, prefix), value = pathValue(numel(prefix)+1:end); else, value = pathValue; end
 end
 
 function value = ternary(condition, yesValue, noValue)
+%TERNARY Return YESVALUE if CONDITION is true, otherwise NOVALUE.
 if condition, value = yesValue; else, value = noValue; end
 end

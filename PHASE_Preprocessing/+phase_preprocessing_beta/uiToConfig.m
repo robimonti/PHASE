@@ -1,5 +1,11 @@
 function cfg = uiToConfig(ui, base)
-%UITOCONFIG Normalize values received from the HTML form.
+%UITOCONFIG Convert the values sent by the HTML form to a configuration.
+%   CFG = phase_preprocessing_beta.uiToConfig(UI, BASE) starts from BASE
+%   (default: defaultConfig) and converts each field present in UI to its
+%   type. Resuming from a step after 1 disables master processing, and
+%   with automatic EPSG the output CRS is recomputed from the AOI.
+%
+%   See also phase_preprocessing_beta.configToUi.
 
 if nargin < 2 || isempty(base), base = phase_preprocessing_beta.defaultConfig(); end
 cfg = base;
@@ -43,6 +49,7 @@ end
 end
 
 function value = numericValue(raw, name)
+%NUMERICVALUE Convert RAW to a finite number, or raise an error naming NAME.
 if isnumeric(raw) && isscalar(raw), value = double(raw); else, value = str2double(strtrim(char(string(raw)))); end
 if isempty(value) || ~isscalar(value) || ~isfinite(value)
     error('PHASE_Preprocessing_beta:invalidNumber', '%s must be a valid number.', name);
@@ -50,6 +57,7 @@ end
 end
 
 function value = logicalValue(raw)
+%LOGICALVALUE Convert RAW (logical, number or text such as 'yes') to logical.
 if islogical(raw), value = raw;
 elseif isnumeric(raw), value = raw ~= 0;
 else, value = any(strcmpi(char(string(raw)), {'true','1','yes','y','on'}));
@@ -57,5 +65,6 @@ end
 end
 
 function out = ternary(condition, yesValue, noValue)
+%TERNARY Return YESVALUE if CONDITION is true, otherwise NOVALUE.
 if condition, out = yesValue; else, out = noValue; end
 end

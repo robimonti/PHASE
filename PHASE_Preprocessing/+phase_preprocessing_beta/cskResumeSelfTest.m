@@ -1,5 +1,9 @@
 function cskResumeSelfTest()
-%CSKRESUMESELFTEST Terrain-aware provenance, changed AOI and legacy rejection.
+%CSKRESUMESELFTEST Self-test of validateCskResume.
+%   phase_preprocessing_beta.cskResumeSelfTest() checks that resuming a
+%   COSMO-SkyMed run is refused when the AOI, the subset products or the
+%   DEM have changed, or when the crops predate terrain-aware selection,
+%   and allowed otherwise.
 folder=tempname;mkdir(fullfile(folder,'graphs'));cleanup=onCleanup(@()rmdir(folder,'s')); %#ok<NASGU>
 bounds=[9.77528 9.8105398 45.0586109 45.0775897];
 old=[9.718 9.823 45.044 45.087];writeGraph('CSK_subsetMgraph2run.xml',old);writeGraph('CSK_subsetgraph2run.xml',old);
@@ -43,6 +47,7 @@ fprintf('CSK resume provenance regressions passed.\n');
     end
 end
 function mustFail(action,id)
+%MUSTFAIL Assert that ACTION raises the error identifier ID.
 try,action();catch ME,assert(strcmp(ME.identifier,id),'Unexpected error: %s',ME.message);return;end
 error('Expected failure: %s',id);
 end

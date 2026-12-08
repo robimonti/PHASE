@@ -1,5 +1,11 @@
 function command = scriptCommand(python, scriptName, configPath, installRoot)
-%SCRIPTCOMMAND Invoke installed SNAP Python code with project configuration.
+%SCRIPTCOMMAND Shell command running one snap2stamps Python script.
+%   COMMAND = phase_preprocessing_beta.scriptCommand(PYTHON, SCRIPTNAME,
+%   CONFIGPATH, INSTALLROOT) returns the quoted command
+%   PYTHON <INSTALLROOT>/PHASE_Preprocessing/snap2stamps/bin/SCRIPTNAME CONFIGPATH
+%   for the generated step scripts. SCRIPTNAME must be a bare .py file name
+%   of an existing script. On Windows the command ends with
+%   '|| exit /b 1' so a failing step stops the script.
 
 scriptName = char(string(scriptName));
 if ~isempty(regexp(scriptName, '[\\/]', 'once')) || ...

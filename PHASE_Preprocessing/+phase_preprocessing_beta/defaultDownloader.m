@@ -1,5 +1,9 @@
 function state = defaultDownloader(rootDir, polygon)
-%DEFAULTDOWNLOADER JSON-safe state for the integrated Sentinel-1 downloader.
+%DEFAULTDOWNLOADER Initial state of the Sentinel-1 download panel.
+%   STATE = phase_preprocessing_beta.defaultDownloader(ROOTDIR, POLYGON)
+%   returns the search filters (Sentinel-1 IW SLC by default), the AOI
+%   POLYGON, empty results and the Earthdata login state. Filters and AOI
+%   of the last download request, if any, are restored.
 
 filters = struct();
 filters.dataset = 'SENTINEL-1';
@@ -50,12 +54,14 @@ state = struct('filters', filters, 'polygon', polygon, ...
 end
 
 function template = resultTemplate()
+%RESULTTEMPLATE Empty search result entry.
 template = struct('id','','sceneName','','date','','time','', ...
     'pathNumber',0,'frameNumber',0,'direction','','sizeGB',0, ...
     'sizeBytes',0,'selected',false,'coordinates',zeros(0,2));
 end
 
 function [loggedIn, username] = loginState(rootDir)
+%LOGINSTATE Earthdata login state saved by the last successful login.
 loggedIn = false; username = '';
 resultPath = fullfile(rootDir, 'downloadasf', 'login_result.json');
 requestPath = fullfile(rootDir, 'downloadasf', 'login_request.json');
@@ -71,6 +77,7 @@ end
 end
 
 function value = coordinateMatrix(raw)
+%COORDINATEMATRIX Convert a JSON coordinate list to an N-by-2 matrix.
 while iscell(raw) && ~isempty(raw), raw = raw{1}; end
 value = squeeze(double(raw));
 if size(value,2) ~= 2 && size(value,1) == 2, value = value.'; end

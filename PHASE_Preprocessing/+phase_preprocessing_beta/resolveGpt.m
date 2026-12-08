@@ -1,5 +1,10 @@
 function [resolved, info] = resolveGpt(configured)
-%RESOLVEGPT Resolve a SNAP gpt executable or bin folder cross-platform.
+%RESOLVEGPT Find the SNAP gpt executable from a path or bin folder.
+%   [RESOLVED, INFO] = phase_preprocessing_beta.resolveGpt(CONFIGURED)
+%   accepts the gpt executable (with or without .exe) or its bin folder
+%   and returns the canonical path of the executable found. If none exists,
+%   RESOLVED is CONFIGURED. INFO has fields configured, resolved, exists and
+%   changed.
 
 configured = strtrim(char(string(configured)));
 if isempty(configured)

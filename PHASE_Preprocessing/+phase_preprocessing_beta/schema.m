@@ -1,5 +1,9 @@
 function out = schema()
-%SCHEMA Metadata for the preprocessing beta interface.
+%SCHEMA Description of the settings shown in the Preprocessing interface.
+%   OUT = phase_preprocessing_beta.schema() describes each setting (id,
+%   label, group, control type, unit, help text, options, whether it is an
+%   advanced setting, and whether it applies to Sentinel-1, COSMO-SkyMed
+%   or both). The HTML page builds its form from it.
 
 items = repmat(item('', '', '', '', '', '', {}, false, 'both'), 0, 1);
 items(end+1) = item('constellation','Satellite constellation','images','choice','', ...
@@ -85,6 +89,7 @@ out = struct('groups', groups, 'items', items);
 end
 
 function s = item(id, label, group, type, unit, help, options, advanced, appliesTo)
+%ITEM Description of one setting.
 s = struct('id', id, 'label', label, 'group', group, 'type', type, ...
     'unit', unit, 'help', help, 'options', {options}, 'advanced', advanced, ...
     'appliesTo', appliesTo);

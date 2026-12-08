@@ -133,6 +133,7 @@ writeResult(folder, result);
 end
 
 function acquisition = readAcquisition(entry, target)
+%READACQUISITION Orbit, Doppler and geometry of one acquisition seen from TARGET.
 path = entry.path;
 read = @(name, locations, kind) phase_preprocessing_beta.cskAttribute(path, name, locations, kind);
 times = read('State Vectors Times', {'/'}, 'vector');
@@ -181,6 +182,7 @@ acquisition = struct('date', entry.date, 'time', entry.time, 'file', entry.file,
 end
 
 function [position, velocity] = zeroDoppler(orbit, target)
+%ZERODOPPLER Satellite state when TARGET is at zero Doppler.
 % Newton iteration on (S(t) - P) . V(t) = 0 along the Hermite orbit.
 t = mean(orbit.t([1 end]));
 for iteration = 1:50
@@ -196,6 +198,7 @@ end
 end
 
 function [position, velocity] = orbitAt(orbit, t)
+%ORBITAT Satellite position and velocity at time T.
 % Cubic Hermite interpolation of position and velocity state vectors.
 index = find(orbit.t <= t, 1, 'last');
 if isempty(index), index = 1; end
@@ -210,6 +213,7 @@ velocity = (6*x^2 - 6*x) / h * p0 + (3*x^2 - 4*x + 1) * v0 + ...
 end
 
 function xyz = geodeticToEcef(lat, lon, height)
+%GEODETICTOECEF WGS84 geodetic coordinates to Earth-centred Cartesian (m).
 a = 6378137; f = 1/298.257223563; e2 = f * (2 - f);
 N = a / sqrt(1 - e2 * sind(lat)^2);
 xyz = [(N + height) * cosd(lat) * cosd(lon), (N + height) * cosd(lat) * sind(lon), ...
@@ -217,10 +221,12 @@ xyz = [(N + height) * cosd(lat) * cosd(lon), (N + height) * cosd(lat) * sind(lon
 end
 
 function n = ellipsoidNormal(lat, lon)
+%ELLIPSOIDNORMAL Unit normal of the WGS84 ellipsoid (local up).
 n = [cosd(lat) * cosd(lon), cosd(lat) * sind(lon), sind(lat)];
 end
 
 function writeResult(folder, result)
+%WRITERESULT Save RESULT as FOLDER/csk_master_selection.json.
 fid = fopen(fullfile(folder, 'csk_master_selection.json'), 'w');
 if fid < 0, return; end
 cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>

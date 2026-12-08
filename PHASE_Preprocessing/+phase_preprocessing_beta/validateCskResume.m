@@ -1,6 +1,14 @@
 function validateCskResume(folder,bounds,masterProcessing,firstStep,demName,demFile)
 %VALIDATECSKRESUME Refuse to reuse CSK crops made for a different AOI.
-% Run before config/graph generation so original provenance is preserved.
+%   phase_preprocessing_beta.validateCskResume(FOLDER, BOUNDS,
+%   MASTERPROCESSING, FIRSTSTEP, DEMNAME, DEMFILE) raises an error when a
+%   COSMO-SkyMed run would reuse subsets of FOLDER whose saved provenance
+%   (graphs/*.geometry.json) does not match: different AOI BOUNDS, changed
+%   graph or subset product, different DEM, or crops made before
+%   terrain-aware selection. The DEM is checked only when DEMNAME and
+%   DEMFILE are given.
+%
+%   Run before config/graph generation so original provenance is preserved.
 if masterProcessing==0 && firstStep>1
     error('PHASE:InconsistentCskResume','Reprocessing the CSK master requires first preprocessing step 1.');
 end
@@ -59,6 +67,7 @@ end
 end
 
 function value=sha256(file)
+%SHA256 Hexadecimal SHA-256 digest of FILE.
 fid=fopen(file,'r');if fid<0,error('PHASE:CskResumeProvenanceMissing','Cannot read %s.',file);end
 cleanup=onCleanup(@()fclose(fid)); %#ok<NASGU>
 digest=java.security.MessageDigest.getInstance('SHA-256');
