@@ -1,7 +1,22 @@
 function ensurePythonDependencies(installRoot,figure)
-%ENSUREPYTHONDEPENDENCIES Finish upgrades applied by pre-dependency updaters.
-% A managed release checks once per version/interpreter. Quality screening
-% also checks its configured interpreter, which can differ between projects.
+%ENSUREPYTHONDEPENDENCIES Install missing Python packages after an update.
+%   phase_hub.ensurePythonDependencies(INSTALLROOT, FIGURE) runs
+%   phase_python_dependencies.py --ensure once per PHASE version and Python
+%   interpreter, so that updates applied by older updaters (which did not
+%   install new Python packages) still end up with GeoTIFF support.
+%
+%   Inputs:
+%     installRoot - Engine folder of a managed installation. Nothing is done
+%                   when its parent folder has no install.json.
+%     figure      - Hub uifigure used for progress and error dialogs; may be
+%                   empty or hidden, in which case no dialog is shown.
+%
+%   The result is recorded in <prefix>/python-dependencies.json. A failure
+%   is reported as a warning (and a dialog) but never stops the hub.
+%   Quality screening repeats the check for its own interpreter, which can
+%   differ between projects.
+%
+%   See also phase_preprocessing_beta.resolvePython.
 prefix=fileparts(installRoot);
 if ~isfile(fullfile(prefix,'install.json')),return;end
 progress=[];
@@ -30,6 +45,7 @@ try
     script=fullfile(installRoot,'PHASE_Preprocessing','snap2stamps','bin','phase_python_dependencies.py');
     [status,output]=system(sprintf('"%s" "%s" --ensure 2>&1',python,script));
     if status~=0,error('PHASE:PythonDependencies','%s',strtrim(output));end
+    % Record the successful check so it is not repeated at every launch.
     fid=fopen(marker,'w');
     if fid<0,error('PHASE:DependencyMarker','Cannot save dependency check: %s',marker);end
     cleanup=onCleanup(@()fclose(fid)); %#ok<NASGU>

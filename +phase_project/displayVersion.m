@@ -1,5 +1,14 @@
 function value = displayVersion(installRoot)
-%DISPLAYVERSION One version label for the hub and every workflow module.
+%DISPLAYVERSION Version label shown by the hub and every workflow module.
+%   VALUE = phase_project.displayVersion() returns a label such as 'v7.2.8'.
+%   VALUE = phase_project.displayVersion(INSTALLROOT) uses the given engine
+%   folder instead of the folder containing this package.
+%
+%   The label is resolved in increasing order of priority:
+%     1. the development default written below;
+%     2. the tag in phase-release.json, shipped inside update packages;
+%     3. the version in ../install.json, written by the updater in managed
+%        installations (engine folder named 'engine').
 if nargin < 1 || isempty(installRoot)
     installRoot = phase_project.installationRoot();
 end
@@ -35,6 +44,8 @@ end
 end
 
 function value = releaseLabel(candidate,fallback)
+%RELEASELABEL Normalise 'X.Y.Z' or 'vX.Y.Z' to 'vX.Y.Z'.
+%   Returns FALLBACK when CANDIDATE is not a plain release number.
 value = fallback;
 candidate = char(string(candidate));
 if ~isempty(regexp(candidate,'^v?\d+\.\d+\.\d+$','once'))

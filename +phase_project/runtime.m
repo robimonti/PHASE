@@ -1,5 +1,10 @@
 function runtime = runtime(projectRoot)
-%RUNTIME Single source of paths for installed code and project data.
+%RUNTIME Paths of a project together with the installed code it uses.
+%   R = phase_project.runtime(PROJECTROOT) validates the project and returns:
+%     project, paths     - as returned by phase_project.open;
+%     installation       - engine folder (phase_project.installationRoot);
+%     preprocessingCode, modelCode, pythonScripts, snapGraphs, geoSplinter
+%                        - code folders inside the installation.
 
 [project,p] = phase_project.open(projectRoot);
 installation = phase_project.installationRoot();

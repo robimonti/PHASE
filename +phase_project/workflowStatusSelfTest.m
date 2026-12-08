@@ -1,5 +1,7 @@
 function workflowStatusSelfTest()
-%WORKFLOWSTATUSSELFTEST Ensure progress follows products, not empty folders.
+%WORKFLOWSTATUSSELFTEST Self-test of phase_project.workflowStatus.
+%   Creates a temporary project and adds products one stage at a time,
+%   checking that empty folders never mark a stage as complete.
 
 temporaryRoot = tempname();
 mkdir(temporaryRoot);
@@ -42,6 +44,7 @@ fprintf('PHASE workflow status self-test passed.\n');
 end
 
 function writeTestFile(pathValue)
+%WRITETESTFILE Create a small placeholder file.
 fid = fopen(pathValue,'w');
 assert(fid > 0);
 fprintf(fid,'test');

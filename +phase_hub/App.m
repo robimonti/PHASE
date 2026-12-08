@@ -1,34 +1,62 @@
 classdef App < handle
-    %APP One MATLAB window for PHASE projects and the three beta modules.
+    %APP Main PHASE window: project home plus the three workflow modules.
+    %   HUB = phase_hub.App(INSTALLROOT) opens the PHASE hub with no project.
+    %   HUB = phase_hub.App(INSTALLROOT, PROJECTROOT) also opens the PHASE
+    %   project stored in PROJECTROOT.
+    %
+    %   The hub is a single uifigure with an HTML navigation bar and four
+    %   stacked panels:
+    %     Home          - project summary and workflow progress
+    %     Preprocessing - phase_preprocessing_beta.App embedded in a panel
+    %     StaMPS PSI    - phase_stamps_beta.App for the selected dataset
+    %     Modeling      - phase_model_beta.App embedded in a panel
+    %
+    %   Modules are created lazily the first time their section is shown and
+    %   are destroyed whenever another project is opened. Project data always
+    %   stays in the project folder; INSTALLROOT only provides code and UI.
+    %
+    %   See also phase_project.open, phase_project.workflowStatus.
 
     properties (SetAccess = private)
-        UIFigure
-        Navigation
-        HomeView
-        HomeTab
-        PreprocessingTab
-        StampsTab
-        ModelTab
-        PreprocessingHost
-        StampsHost
-        ModelHost
-        StampsDatasetBar
-        StampsDatasetPaths = {}
-        SelectedStampsDir = ''
-        StampsPlaceholder
+        % --- Window and navigation -------------------------------------
+        UIFigure                % Main uifigure
+        Navigation              % Top HTML navigation bar (PHASE_Hub_UI.html)
+        HomeView                % HTML project summary shown in HomeTab
+        HomeTab                 % Panel of the Home section
+        PreprocessingTab        % Panel of the Preprocessing section
+        StampsTab               % Panel of the StaMPS PSI section
+        ModelTab                % Panel of the Modeling section
+        ActiveSection = 'project' % Name of the visible section
+
+        % --- Module hosts ----------------------------------------------
+        PreprocessingHost       % Parent panel of the Preprocessing module
+        StampsHost              % Parent panel of the StaMPS module
+        ModelHost               % Parent panel of the Modeling module
+        StampsDatasetBar        % HTML dataset selector above StampsHost
+        StampsPlaceholder       % Label shown when no StaMPS dataset is open
+
+        % --- Embedded module controllers (empty until first use) --------
         PreprocessingApp = []
         StampsApp = []
         ModelApp = []
-        InstallRoot
-        ProjectRoot = ''
-        Project = struct()
-        CurrentStampsDir = ''
-        ActiveSection = 'project'
-        IsClosing = false
+
+        % --- Installation, project and dataset state --------------------
+        InstallRoot             % Canonical folder of the installed engine
+        ProjectRoot = ''        % Canonical root of the open project
+        Project = struct()      % Manifest of the open project
+        StampsDatasetPaths = {} % Full paths listed in the dataset selector
+        SelectedStampsDir = ''  % Dataset chosen in the selector
+        CurrentStampsDir = ''   % Dataset loaded in StampsApp
+        IsClosing = false       % Guards against re-entrant deletion
     end
 
+    %% Public interface
     methods
         function obj = App(installRoot, projectRoot)
+            %APP Build the hub window and optionally open a project.
+            %   INSTALLROOT defaults to phase_project.installationRoot().
+            %   PROJECTROOT is validated before the window is built, so an
+            %   invalid project fails fast without leaving a window open.
             if nargin < 1 || isempty(installRoot)
                 installRoot = phase_project.installationRoot();
             end
@@ -46,6 +74,10 @@ classdef App < handle
         end
 
         function openProject(obj, projectRoot)
+            %OPENPROJECT Switch the hub to the project in PROJECTROOT.
+            %   Reopening the current project does nothing. Switching is
+            %   refused while any module is processing; otherwise every
+            %   loaded module is closed and the Home section is shown.
             [project, paths] = phase_project.open(projectRoot);
             if strcmp(paths.root,obj.ProjectRoot), return; end
             obj.assertCanSwitchProject();
@@ -58,14 +90,11 @@ classdef App < handle
             obj.showSection('project');
         end
 
-        function adoptStampsDataset(obj,pathValue)
-            % The existing StaMPS controller moved to an isolated AOI dataset.
-            obj.SelectedStampsDir=pathValue;
-            obj.CurrentStampsDir=pathValue;
-            obj.refreshDatasets();
-        end
-
         function refreshDatasets(obj)
+            %REFRESHDATASETS Rescan the project for StaMPS datasets.
+            %   Datasets are the ASC_*, DSC_* and DES_* folders of the
+            %   project's StaMPS area. The current selection is kept when it
+            %   still exists; otherwise the first dataset is selected.
             if isempty(obj.ProjectRoot)
                 names = {'No project open'};
                 paths = {''};
@@ -96,7 +125,19 @@ classdef App < handle
             obj.updateHome();
         end
 
+        function adoptStampsDataset(obj,pathValue)
+            %ADOPTSTAMPSDATASET Follow the StaMPS module to another dataset.
+            %   Called by phase_stamps_beta.App when it moves its processing
+            %   to an isolated AOI dataset, so the selector stays in sync.
+            obj.SelectedStampsDir=pathValue;
+            obj.CurrentStampsDir=pathValue;
+            obj.refreshDatasets();
+        end
+
         function showSection(obj, name)
+            %SHOWSECTION Show a section by name.
+            %   NAME is 'project' (or 'home'), 'preprocessing', 'stamps'
+            %   (or 'psi') or 'model'. Italian aliases are also accepted.
             switch lower(char(string(name)))
                 case {'home','project','progetto'}
                     tab = obj.HomeTab;
@@ -114,6 +155,10 @@ classdef App < handle
         end
 
         function offerNextStage(obj, completed)
+            %OFFERNEXTSTAGE Ask whether to continue after a finished stage.
+            %   COMPLETED is 'preprocessing' or 'stamps'. Modules call this
+            %   when a run publishes its products; the user may then jump
+            %   to the next workflow section or stay where they are.
             if obj.IsClosing || isempty(obj.UIFigure) || ~isvalid(obj.UIFigure), return; end
             obj.refreshDatasets();
             switch char(string(completed))
@@ -137,6 +182,7 @@ classdef App < handle
         end
 
         function delete(obj)
+            %DELETE Close every module, then the window. Safe to call twice.
             if obj.IsClosing, return; end
             obj.IsClosing = true;
             try
@@ -154,7 +200,9 @@ classdef App < handle
     end
 
     methods (Access = private)
+        %% Window construction
         function buildWindow(obj)
+            %BUILDWINDOW Create the figure, navigation bar and four panels.
             obj.UIFigure = uifigure('Name','PHASE · Workspace', ...
                 'Color',[1 1 1], ...
                 'Position',centeredPosition(1540,960));
@@ -176,6 +224,7 @@ classdef App < handle
                 'version',obj.displayVersion(), ...
                 'updateEnabled',isfile(fullfile(fileparts(obj.InstallRoot),'install.json')));
 
+            % All four section panels share row 2; only one is visible.
             obj.HomeTab = uipanel(shell,'BorderType','none','BackgroundColor',[1 1 1]);
             obj.PreprocessingTab = uipanel(shell,'BorderType','none','BackgroundColor',[1 1 1]);
             obj.StampsTab = uipanel(shell,'BorderType','none','BackgroundColor',[1 1 1]);
@@ -199,6 +248,7 @@ classdef App < handle
         end
 
         function buildHome(obj)
+            %BUILDHOME Fill the Home panel with the HTML project summary.
             layout = uigridlayout(obj.HomeTab,[1 1]);
             layout.Padding = [0 0 0 0];
             obj.HomeView = uihtml(layout, ...
@@ -209,6 +259,7 @@ classdef App < handle
         end
 
         function buildStampsTab(obj)
+            %BUILDSTAMPSTAB Create the dataset selector and the module host.
             layout = uigridlayout(obj.StampsTab,[2 1]);
             layout.RowHeight = {76,'1x'};
             layout.Padding = [0 0 0 0];
@@ -230,6 +281,7 @@ classdef App < handle
         end
 
         function fillTab(~,tab,panel)
+            %FILLTAB Make PANEL fill TAB through a 1x1 grid layout.
             layout = uigridlayout(tab,[1 1]);
             layout.Padding = [0 0 0 0];
             panel.Parent = layout;
@@ -237,7 +289,9 @@ classdef App < handle
             panel.Layout.Column = 1;
         end
 
+        %% Navigation between sections
         function handleHtmlAction(obj,~,event)
+            %HANDLEHTMLACTION Dispatch a button press from the HTML views.
             data = event.Data;
             if ~isstruct(data) || ~isfield(data,'action'), return; end
             action = char(string(data.action));
@@ -254,6 +308,8 @@ classdef App < handle
         end
 
         function selectSection(obj,tab)
+            %SELECTSECTION Make TAB the only visible panel and activate it.
+            %   Workflow sections require an open project.
             if isempty(obj.ProjectRoot) && tab ~= obj.HomeTab
                 uialert(obj.UIFigure,'Open or create a PHASE project first.', ...
                     'Project required');
@@ -269,11 +325,9 @@ classdef App < handle
             obj.updateHome();
         end
 
-        function value = displayVersion(obj)
-            value = phase_project.displayVersion(obj.InstallRoot);
-        end
-
         function activateTab(obj, tab)
+            %ACTIVATETAB Create the module behind TAB on first use.
+            %   Errors are reported in a dialog so the hub stays usable.
             try
                 if tab == obj.PreprocessingTab
                     if isempty(obj.PreprocessingApp) || ~isvalid(obj.PreprocessingApp)
@@ -296,7 +350,69 @@ classdef App < handle
             end
         end
 
+        function updateHome(obj)
+            %UPDATEHOME Push project counters and stage progress to the HTML.
+            %   Progress comes from phase_project.workflowStatus, which looks
+            %   at published products rather than at visited sections.
+            if isempty(obj.HomeView) || ~isvalid(obj.HomeView), return; end
+            state = struct('view','home','projectName','', ...
+                'projectPath','','inputCount','—', ...
+                'datasetCount','—','exportCount','—', ...
+                'preprocessingComplete',false,'stampsComplete',false, ...
+                'modelComplete',false,'recommended','preprocessing');
+            if ~isempty(obj.ProjectRoot)
+                p = phase_project.paths(obj.ProjectRoot);
+                progress = phase_project.workflowStatus(obj.ProjectRoot);
+                datasets = [dir(fullfile(p.stamps,'ASC_*')); ...
+                    dir(fullfile(p.stamps,'DSC_*')); ...
+                    dir(fullfile(p.stamps,'DES_*'))];
+                state.projectName = char(string(obj.Project.name));
+                state.projectPath = obj.ProjectRoot;
+                state.inputCount = countFiles(p.raw);
+                state.datasetCount = nnz([datasets.isdir]);
+                state.exportCount = countFiles(p.exports,true);
+                state.preprocessingComplete = progress.preprocessing;
+                state.stampsComplete = progress.stamps;
+                state.modelComplete = progress.model;
+                state.recommended = progress.recommended;
+            end
+            obj.HomeView.Data = state;
+            obj.Navigation.Data = struct('view','nav', ...
+                'active',obj.ActiveSection,'version',obj.displayVersion(), ...
+                'updateEnabled',isfile(fullfile(fileparts(obj.InstallRoot),'install.json')), ...
+                'preprocessingComplete',state.preprocessingComplete, ...
+                'stampsComplete',state.stampsComplete, ...
+                'modelComplete',state.modelComplete, ...
+                'recommended',state.recommended);
+        end
+
+        function value = displayVersion(obj)
+            %DISPLAYVERSION Version label shown in the navigation bar.
+            value = phase_project.displayVersion(obj.InstallRoot);
+        end
+
+        %% StaMPS dataset selection
+        function handleDatasetAction(obj,event)
+            %HANDLEDATASETACTION React to the HTML dataset selector.
+            %   Only paths offered by refreshDatasets are accepted.
+            data = event.Data;
+            if ~isstruct(data) || ~isfield(data,'action'), return; end
+            switch char(string(data.action))
+                case 'refresh'
+                    obj.refreshDatasets();
+                case 'select'
+                    if ~isfield(data,'path'), return; end
+                    selected = char(string(data.path));
+                    if ~any(strcmp(obj.StampsDatasetPaths,selected)), return; end
+                    obj.SelectedStampsDir = selected;
+                    obj.loadStamps();
+            end
+        end
+
         function loadStamps(obj)
+            %LOADSTAMPS Open the selected dataset in the StaMPS module.
+            %   The module is recreated for each dataset. A running StaMPS
+            %   job blocks the switch and restores the previous selection.
             if isempty(obj.ProjectRoot), return; end
             selected = obj.SelectedStampsDir;
             if isempty(selected)
@@ -332,26 +448,19 @@ classdef App < handle
             end
         end
 
-        function handleDatasetAction(obj,event)
-            data = event.Data;
-            if ~isstruct(data) || ~isfield(data,'action'), return; end
-            switch char(string(data.action))
-                case 'refresh'
-                    obj.refreshDatasets();
-                case 'select'
-                    if ~isfield(data,'path'), return; end
-                    selected = char(string(data.path));
-                    if ~any(strcmp(obj.StampsDatasetPaths,selected)), return; end
-                    obj.SelectedStampsDir = selected;
-                    obj.loadStamps();
+        function textValue = stampsHelpText(obj)
+            %STAMPSHELPTEXT Placeholder text when no dataset can be shown.
+            if isempty(obj.ProjectRoot)
+                textValue = 'Open or create a PHASE project.';
+            else
+                textValue = ['No StaMPS dataset is available yet. Complete ' ...
+                    'Preprocessing, then press Refresh.'];
             end
         end
 
-        function goToTab(obj,tab)
-            obj.selectSection(tab);
-        end
-
+        %% Project management
         function chooseProject(obj)
+            %CHOOSEPROJECT Ask for a project folder and open it.
             selected = uigetdir(pwd,'Select a PHASE project');
             if isequal(selected,0), return; end
             try
@@ -362,6 +471,7 @@ classdef App < handle
         end
 
         function createProject(obj)
+            %CREATEPROJECT Ask for an empty folder, create a project there and open it.
             selected = uigetdir(pwd,'Select an empty folder for the new project');
             if isequal(selected,0), return; end
             try
@@ -373,7 +483,19 @@ classdef App < handle
             end
         end
 
+        function assertCanSwitchProject(obj)
+            %ASSERTCANSWITCHPROJECT Error if any module is still processing.
+            if obj.hasActiveWork()
+                error('PHASE:HubBusy', ...
+                    'Processing is in progress. Finish or stop it before switching projects.');
+            end
+        end
+
+        %% In-app updates
         function checkForUpdates(obj)
+            %CHECKFORUPDATES Check GitHub for a newer engine and stage it.
+            %   The update is only downloaded and verified here; it is
+            %   applied by the launcher the next time PHASE starts.
             try
                 result = obj.runUpdater('check');
                 if ~logical(result.updateAvailable)
@@ -418,6 +540,10 @@ classdef App < handle
         end
 
         function result = runUpdater(obj,action)
+            %RUNUPDATER Run phase_update.py ACTION and decode its JSON reply.
+            %   ACTION is 'check' or 'prepare'. The Python interpreter is
+            %   taken from PHASE_PYTHON, then from %APPDATA%\PHASE\python.txt
+            %   on Windows, then from the system PATH.
             prefix = fileparts(obj.InstallRoot);
             python = getenv('PHASE_PYTHON');
             if isempty(python) && ispc
@@ -447,56 +573,9 @@ classdef App < handle
             end
         end
 
-        function updateHome(obj)
-            if isempty(obj.HomeView) || ~isvalid(obj.HomeView), return; end
-            state = struct('view','home','projectName','', ...
-                'projectPath','','inputCount','—', ...
-                'datasetCount','—','exportCount','—', ...
-                'preprocessingComplete',false,'stampsComplete',false, ...
-                'modelComplete',false,'recommended','preprocessing');
-            if ~isempty(obj.ProjectRoot)
-                p = phase_project.paths(obj.ProjectRoot);
-                progress = phase_project.workflowStatus(obj.ProjectRoot);
-                datasets = [dir(fullfile(p.stamps,'ASC_*')); ...
-                    dir(fullfile(p.stamps,'DSC_*')); ...
-                    dir(fullfile(p.stamps,'DES_*'))];
-                state.projectName = char(string(obj.Project.name));
-                state.projectPath = obj.ProjectRoot;
-                state.inputCount = countFiles(p.raw);
-                state.datasetCount = nnz([datasets.isdir]);
-                state.exportCount = countFiles(p.exports,true);
-                state.preprocessingComplete = progress.preprocessing;
-                state.stampsComplete = progress.stamps;
-                state.modelComplete = progress.model;
-                state.recommended = progress.recommended;
-            end
-            obj.HomeView.Data = state;
-            obj.Navigation.Data = struct('view','nav', ...
-                'active',obj.ActiveSection,'version',obj.displayVersion(), ...
-                'updateEnabled',isfile(fullfile(fileparts(obj.InstallRoot),'install.json')), ...
-                'preprocessingComplete',state.preprocessingComplete, ...
-                'stampsComplete',state.stampsComplete, ...
-                'modelComplete',state.modelComplete, ...
-                'recommended',state.recommended);
-        end
-
-        function textValue = stampsHelpText(obj)
-            if isempty(obj.ProjectRoot)
-                textValue = 'Open or create a PHASE project.';
-            else
-                textValue = ['No StaMPS dataset is available yet. Complete ' ...
-                    'Preprocessing, then press Refresh.'];
-            end
-        end
-
-        function assertCanSwitchProject(obj)
-            if obj.hasActiveWork()
-                error('PHASE:HubBusy', ...
-                    'Processing is in progress. Finish or stop it before switching projects.');
-            end
-        end
-
+        %% Module lifecycle
         function active = hasActiveWork(obj)
+            %HASACTIVEWORK True while any module runs a job or an ASF download.
             active = ~isempty(obj.PreprocessingApp) && ...
                 isvalid(obj.PreprocessingApp) && obj.PreprocessingApp.IsRunning;
             active = active || (~isempty(obj.PreprocessingApp) && ...
@@ -510,6 +589,7 @@ classdef App < handle
         end
 
         function unloadModules(obj)
+            %UNLOADMODULES Delete every embedded module and reset their state.
             if ~isempty(obj.StampsApp) && isvalid(obj.StampsApp)
                 delete(obj.StampsApp);
             end
@@ -529,6 +609,7 @@ classdef App < handle
         end
 
         function requestClose(obj)
+            %REQUESTCLOSE Window close handler; confirms if work is running.
             if obj.hasActiveWork()
                 choice = uiconfirm(obj.UIFigure, ...
                     'Processing is still running. Close PHASE and stop it?', ...
@@ -541,7 +622,10 @@ classdef App < handle
     end
 end
 
+%% Local helpers
 function position = centeredPosition(width,height)
+%CENTEREDPOSITION Figure position of WIDTHxHEIGHT centred on the screen.
+%   The size is reduced on small screens, never below 1100x760.
 screen = get(groot,'ScreenSize');
 width = min(width,max(1100,screen(3)-50));
 height = min(height,max(760,screen(4)-80));
@@ -550,10 +634,13 @@ position = [max(20,(screen(3)-width)/2), ...
 end
 
 function value = ternary(condition,yesValue,noValue)
+%TERNARY Return YESVALUE if CONDITION is true, otherwise NOVALUE.
 if condition, value = yesValue; else, value = noValue; end
 end
 
 function count = countFiles(folder,recursive)
+%COUNTFILES Number of files (not folders) in FOLDER, optionally recursive.
+%   Returns 0 when FOLDER does not exist.
 count = 0;
 if ~isfolder(folder), return; end
 if nargin >= 2 && recursive
@@ -562,17 +649,4 @@ else
     entries = dir(folder);
 end
 count = nnz(~[entries.isdir]);
-end
-
-function styleButton(button,isPrimary)
-button.FontSize = 13;
-button.FontWeight = 'bold';
-if ispc, button.FontName = 'Segoe UI'; end
-if isPrimary
-    button.BackgroundColor = [53 101 207]/255;
-    button.FontColor = [1 1 1];
-else
-    button.BackgroundColor = [0.92 0.945 1];
-    button.FontColor = [53 101 207]/255;
-end
 end

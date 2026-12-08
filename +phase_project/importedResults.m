@@ -1,5 +1,14 @@
 function results = importedResults(projectRoot)
-%IMPORTEDRESULTS Resolve cataloged legacy results and detect missing files.
+%IMPORTEDRESULTS List the legacy results recorded in a project.
+%   RESULTS = phase_project.importedResults(PROJECTROOT) reads the catalog
+%   written by phase_project.importLegacy and returns one struct per item:
+%     kind   - Result type, e.g. 'model-report' or 'stamps-export'.
+%     path   - Copy inside the project, or the original file if referenced.
+%     exists - True if PATH is still present on disk.
+%     copied - True if the item was copied into the project.
+%     source - Original path in the legacy workspace.
+%
+%   Returns an empty struct array when the project has no catalog.
 
 [~,p] = phase_project.open(projectRoot);
 catalogPath = fullfile(p.imports,'legacy-import.json');

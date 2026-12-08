@@ -1,6 +1,16 @@
 function inventory = scanLegacy(legacyRoot, destinationPaths)
-%SCANLEGACY Inventory final products from a pre-project PHASE workspace.
-% No file is modified. Processing intermediates are intentionally excluded.
+%SCANLEGACY List the final results of a PHASE 6 workspace.
+%   INVENTORY = phase_project.scanLegacy(LEGACYROOT) looks for:
+%     - Model runs:   output_<n>/ reports, figures, shapefiles and MAT files;
+%     - StaMPS sets:  ASC_*/DSC_*/DES_* folders with an EXPORT subfolder.
+%   INVENTORY = phase_project.scanLegacy(LEGACYROOT, P) computes destination
+%   paths relative to the project paths P instead of the v1 defaults.
+%
+%   INVENTORY has fields sourceRoot, items (kind, source,
+%   relativeDestination, bytes), modelRuns, stampsDatasets and totalBytes.
+%   No file is modified; processing intermediates are deliberately skipped.
+%
+%   See also phase_project.importLegacy.
 
 legacyRoot = char(java.io.File(char(string(legacyRoot))).getCanonicalPath());
 if ~isfolder(legacyRoot)
@@ -18,6 +28,7 @@ inventory = struct('sourceRoot',legacyRoot,'items', ...
     struct('kind',{},'source',{},'relativeDestination',{},'bytes',{}), ...
     'modelRuns',0,'stampsDatasets',0,'totalBytes',0);
 
+% Displacement Modeling runs: output_001, output_002, ...
 runs = dir(fullfile(legacyRoot,'output_*'));
 runs = runs([runs.isdir]);
 for k = 1:numel(runs)
@@ -38,6 +49,7 @@ for k = 1:numel(runs)
     end
 end
 
+% StaMPS datasets and their exported time series.
 datasets = [dir(fullfile(legacyRoot,'ASC_*')); ...
     dir(fullfile(legacyRoot,'DSC_*')); ...
     dir(fullfile(legacyRoot,'DES_*'))];
@@ -55,6 +67,8 @@ end
 end
 
 function inventory = addFiles(inventory,folder,pattern,destination,kind)
+%ADDFILES Append the files of FOLDER matching PATTERN to the inventory.
+%   Each item is tagged with KIND and mapped into DESTINATION.
 if ~isfolder(folder), return; end
 files = dir(fullfile(folder,pattern));
 files = files(~[files.isdir]);

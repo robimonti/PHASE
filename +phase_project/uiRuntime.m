@@ -1,7 +1,15 @@
 function uiDir = uiRuntime(sourceDir, module, cacheRoot)
-%UIRUNTIME Stage UI files in a writable per-user cache.
-% The installation remains read-only; generated map tiles and live logs live
-% beside the staged HTML so uihtml can load them through relative URLs.
+%UIRUNTIME Copy a module's HTML interface to a writable per-user folder.
+%   UIDIR = phase_project.uiRuntime(SOURCEDIR, MODULE) copies the files of
+%   SOURCEDIR (and its assets/ subfolder) to <prefdir>/PHASE/ui/<MODULE>
+%   and returns that folder. UIDIR = phase_project.uiRuntime(..., CACHEROOT)
+%   uses CACHEROOT instead of <prefdir>/PHASE/ui.
+%
+%   The installation stays read-only. Generated map tiles (map_tiles/) and
+%   live logs (runtime_logs/) are written beside the staged HTML so that
+%   uihtml can load them through relative URLs.
+%
+%   MODULE may only contain lowercase letters, digits, '_' and '-'.
 
 sourceDir = char(string(sourceDir));
 module = char(string(module));
@@ -45,6 +53,7 @@ end
 end
 
 function ensureFolder(pathValue)
+%ENSUREFOLDER Create PATHVALUE if needed; error if that fails.
 if isfolder(pathValue), return; end
 [ok,message] = mkdir(pathValue);
 if ~ok, error('PHASE:UiRuntimeCreateFailed','%s',message); end

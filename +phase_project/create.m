@@ -1,5 +1,19 @@
 function [project, p] = create(projectRoot, name)
-%CREATE Create a data-only PHASE project. Never overwrite an existing one.
+%CREATE Create a new, empty PHASE project folder.
+%   [PROJECT, P] = phase_project.create(PROJECTROOT) creates the standard
+%   project layout (01_INPUT, 02_PROCESSING_INTERNAL, 03_RESULTS, 04_LOGS),
+%   writes phase-project.json and a README_PROJECT.txt guide.
+%   [PROJECT, P] = phase_project.create(PROJECTROOT, NAME) also sets the
+%   display name, which otherwise defaults to the folder name.
+%
+%   Outputs:
+%     project - Manifest struct saved as phase-project.json.
+%     p       - Project paths, as returned by phase_project.paths.
+%
+%   The project only holds data: code always stays in the installation.
+%   An existing project or a non-empty folder is never overwritten.
+%
+%   See also phase_project.open, phase_project.paths.
 
 if nargin < 2 || isempty(name)
     [~,name] = fileparts(char(string(projectRoot)));
@@ -24,6 +38,7 @@ else
     if ~ok, error('PHASE:ProjectCreateFailed','%s',message); end
 end
 
+% Create every data folder of the current layout.
 folders = {p.raw,p.aoi,p.preprocessing,p.stamps,p.exports,p.model, ...
     p.figures,p.gis,p.reports,p.logs};
 for k = 1:numel(folders)
@@ -31,6 +46,7 @@ for k = 1:numel(folders)
     if ~ok, error('PHASE:ProjectCreateFailed','%s',message); end
 end
 
+% Write the manifest, then a short guide for users browsing the folder.
 project = struct( ...
     'schemaVersion',3, ...
     'id',char(java.util.UUID.randomUUID()), ...

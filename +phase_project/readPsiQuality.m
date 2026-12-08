@@ -1,5 +1,16 @@
 function data = readPsiQuality(exportFolder)
-%READPSIQUALITY Load current screening results; never silently reuse stale data.
+%READPSIQUALITY Load the PSI suitability screening of a StaMPS dataset.
+%   DATA = phase_project.readPsiQuality(EXPORTFOLDER) reads
+%   EXPORTFOLDER/quality/quality.json, written by phase_psi_quality.py
+%   during Preprocessing, and returns it with three extra fields:
+%     available - True only when the report is valid and up to date.
+%     folder    - Folder holding the report and its images.
+%     message   - Text explaining the status, shown to the user.
+%
+%   A report is rejected, with an explanatory message, when its format is
+%   unknown, its grid or layers are malformed, the acquisition set changed,
+%   or a source file changed size or date after the report was produced.
+%   Stale screening results are therefore never shown as current.
 data=struct('available',false,'message','Quality screening has not been generated for this dataset.');
 if isempty(exportFolder),return;end
 path=fullfile(exportFolder,'quality','quality.json');
@@ -10,6 +21,7 @@ try
         data.message='This quality report uses an unsupported format. Rebuild it in Preprocessing.';return;
     end
     validateReport(report);
+    % The report must describe exactly the acquisitions of this dataset.
     if isfield(report,'stackFiles')
         stack=dir(fullfile(exportFolder,'rslc','*.rslc'));subfolder='rslc';
         if isempty(stack),stack=dir(fullfile(exportFolder,'slc','*.slc'));subfolder='slc';end
@@ -19,6 +31,7 @@ try
             data.message='The acquisition set changed after this quality map was generated. Rebuild it in Preprocessing.';return;
         end
     end
+    % Every source must still have the recorded size and modification time.
     project=fileparts(exportFolder);
     for k=1:numel(report.sources)
         source=report.sources(k);file=source.path;
@@ -46,6 +59,9 @@ end
 end
 
 function validateReport(report)
+%VALIDATEREPORT Assert that grid, layers and reason codes are well formed.
+%   Suitability classes are 0..3, other layers are fractions in [0, 1] and
+%   reason codes are 6-bit masks described by report.reasonBits.
 g=report.grid;
 assert(isnumeric(g.bounds)&&numel(g.bounds)==4&&all(isfinite(g.bounds))&& ...
     g.bounds(1)<g.bounds(2)&&g.bounds(3)<g.bounds(4), ...

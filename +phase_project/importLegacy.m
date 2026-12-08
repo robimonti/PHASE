@@ -1,7 +1,23 @@
 function [project, report] = importLegacy(legacyRoot, projectRoot, name, mode)
-%IMPORTLEGACY Create a project and catalog final legacy results.
-% MODE is 'copy' (portable result snapshot) or 'reference' (no data copy).
-% Raw SAR data and partial processing state are never migrated.
+%IMPORTLEGACY Create a project from the results of a PHASE 6 workspace.
+%   [PROJECT, REPORT] = phase_project.importLegacy(LEGACYROOT, PROJECTROOT)
+%   creates a new project in PROJECTROOT and copies into it the final
+%   results found by phase_project.scanLegacy in LEGACYROOT.
+%   [...] = phase_project.importLegacy(LEGACYROOT, PROJECTROOT, NAME, MODE)
+%   also sets the project name and the import mode:
+%     'copy'      - (default) copy the results: a portable snapshot;
+%     'reference' - only catalog the original paths, copying nothing.
+%
+%   Outputs:
+%     project - Manifest of the new project.
+%     report  - Import catalog, also saved as legacy-import.json in the
+%               project's log folder.
+%
+%   Raw SAR data and partial processing state are never migrated. The new
+%   project must lie outside the legacy workspace. A file that cannot be
+%   copied is marked 'copy-failed' in the report and raises a warning.
+%
+%   See also phase_project.scanLegacy, phase_project.importedResults.
 
 if nargin < 3, name = ''; end
 if nargin < 4 || isempty(mode), mode = 'copy'; end
@@ -15,6 +31,7 @@ if isempty(inventory.items)
     error('PHASE:NoLegacyResults', ...
         'No Model output or StaMPS EXPORT products found in %s.',inventory.sourceRoot);
 end
+% Refuse a destination inside the source: the copy would recurse.
 source = inventory.sourceRoot;
 targetForComparison = target.root;
 sourceForComparison = source;

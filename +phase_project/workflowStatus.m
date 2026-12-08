@@ -1,7 +1,16 @@
 function status = workflowStatus(projectRoot)
-%WORKFLOWSTATUS Infer completed stages from published project products.
-% A stage is green only when its expected output files exist. Opening a
-% section or merely creating its working directory never marks it complete.
+%WORKFLOWSTATUS Which workflow stages of a project are complete.
+%   S = phase_project.workflowStatus(PROJECTROOT) returns a struct with
+%   logical fields preprocessing, stamps and model, plus 'recommended', the
+%   next stage to run ('' when everything is done).
+%
+%   A stage counts as complete only when its products exist:
+%     preprocessing - a StaMPS dataset and an INSAR_* export whose diff0/
+%                     and geo/ folders contain files;
+%     stamps        - a published export folder with both CSV and XLSX;
+%     model         - an output_* run with an XLSX report and
+%                     files/mat/PHASEresults.mat.
+%   Opening a section or creating an empty folder never marks it complete.
 
 status = struct('preprocessing',false,'stamps',false,'model',false, ...
     'recommended','preprocessing');
@@ -58,6 +67,7 @@ end
 end
 
 function available = hasFiles(folder)
+%HASFILES True if FOLDER exists and contains at least one file.
 available = false;
 if ~isfolder(folder), return; end
 items = dir(folder);

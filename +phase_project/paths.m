@@ -1,5 +1,13 @@
 function p = paths(projectRoot)
-%PATHS Resolve the PHASE project layout from one canonical root.
+%PATHS Folder layout of a PHASE project.
+%   P = phase_project.paths(PROJECTROOT) returns a struct with the canonical
+%   root and every standard folder of the project:
+%     root, manifest, layout, input, raw, aoi, processing, preprocessing,
+%     stamps, results, exports, model, figures, gis, reports, logs, imports.
+%
+%   The layout is read from the manifest when one exists, so older projects
+%   (v1 and v2) keep their original folder names. New projects and folders
+%   without a manifest use the current v3 layout. Folders are not created.
 
 projectRoot = char(string(projectRoot));
 if isempty(strtrim(projectRoot))
@@ -20,6 +28,7 @@ if isfile(p.manifest)
 end
 p.layout = layout;
 if strcmp(layout,'phase-project-v1')
+    % First PHASE 7 layout (lowercase folder names).
     % Never rename an existing project: its processing state stays usable.
     p.input = fullfile(projectRoot,'input');
     p.raw = fullfile(p.input,'raw');
@@ -36,6 +45,7 @@ if strcmp(layout,'phase-project-v1')
     p.logs = fullfile(projectRoot,'logs');
     p.imports = fullfile(projectRoot,'imports');
 elseif strcmp(layout,'phase-project-v2')
+    % Intermediate PHASE 7 layout (00_/10_/20_ prefixes).
     p.input = fullfile(projectRoot,'00_INPUT');
     p.raw = fullfile(p.input,'SAR_ARCHIVE');
     p.aoi = fullfile(p.input,'AOI');
@@ -51,6 +61,7 @@ elseif strcmp(layout,'phase-project-v2')
     p.logs = fullfile(projectRoot,'90_LOGS');
     p.imports = fullfile(projectRoot,'95_IMPORTED_RESULTS');
 else
+    % Current layout (phase-project-v3).
     p.input = fullfile(projectRoot,'01_INPUT');
     p.raw = fullfile(p.input,'SAR_ARCHIVE');
     p.aoi = fullfile(p.input,'AOI');

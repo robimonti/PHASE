@@ -1,5 +1,10 @@
 function writeJson(pathValue, value)
-%WRITEJSON Atomically write a small project metadata file.
+%WRITEJSON Atomically write a small JSON metadata file.
+%   phase_project.writeJson(PATHVALUE, VALUE) encodes VALUE as pretty-printed
+%   UTF-8 JSON into a temporary file next to PATHVALUE, then moves it into
+%   place, so readers never see a half-written file.
+%
+%   The destination folder must already exist.
 
 folder = fileparts(pathValue);
 if ~isfolder(folder)
@@ -25,5 +30,6 @@ end
 end
 
 function removeTemporary(pathValue)
+%REMOVETEMPORARY Delete the temporary file if the move did not happen.
 if isfile(pathValue), delete(pathValue); end
 end
