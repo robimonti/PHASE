@@ -27,6 +27,10 @@ import zipfile
 
 API_URL = "https://api.github.com/repos/robimonti/PHASE/releases/latest"
 ASSET_NAME = "phase7-engine.zip"
+# Files every engine up to v7.2.8 must contain. Since v7.2.9 an engine lists
+# its own required files in phase-release.json ("requiredFiles"), so later
+# releases can reorganize folders without changing this updater; this tuple is
+# only the fallback for manifests without that list.
 REQUIRED_FILES = (
     "PHASE_Hub.m", "PHASE_Hub_UI.html", "PHASE_Stamps_Dataset_UI.html", "PHASE_logo.png",
     "PHASE_mod1a.png", "PHASE_mod1b.png", "PHASE_mod2.png",
@@ -38,6 +42,13 @@ REQUIRED_FILES = (
     "PHASE_Preprocessing/+phase_stamps_beta/App.m",
     "PHASE_Preprocessing/+phase_stamps_beta/ProcessingContext.m",
 )
+# Files that must exist whatever the engine layout: the hub entry point (also
+# checked by managed_prefix) and this updater, which the launchers call.
+CORE_FILES = ("PHASE_Hub.m", "phase_update.py")
+# Local files carried over from the installed engine when the new engine has
+# the same folder and no file of that name.
+LOCAL_FILES = ("project.conf.template", "PHASE_Preprocessing/input_StaMPS.mat",
+               "PHASE_Preprocessing/input_preprocessing.mat")
 RELEASE_TAG = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
 MAX_ARCHIVE_BYTES = 1_000_000_000
 
@@ -67,6 +78,39 @@ def managed_prefix(path: str) -> tuple[Path, dict]:
     if info.get("updateSchema") != 1:
         raise RuntimeError("This installation does not support in-app updates; reinstall PHASE 7.")
     return prefix, info
+
+
+def safe_relative(name: object) -> bool:
+    """True if NAME is a relative POSIX path that stays inside the engine."""
+    if not isinstance(name, str) or not name or "\\" in name:
+        return False
+    path = PurePosixPath(name)
+    return (not path.is_absolute() and ":" not in path.parts[0] and
+            all(part not in {"", ".", ".."} for part in path.parts))
+
+
+def required_files(manifest: dict) -> tuple[str, ...]:
+    """Files an engine must contain, as listed by its phase-release.json.
+
+    Manifests written before v7.2.9 have no "requiredFiles" list; the legacy
+    REQUIRED_FILES apply to them unchanged. A listed manifest always requires
+    CORE_FILES as well.
+    """
+    listed = manifest.get("requiredFiles")
+    if listed is None:
+        return REQUIRED_FILES
+    if not isinstance(listed, list) or not all(safe_relative(name) for name in listed):
+        raise RuntimeError("Invalid requiredFiles list in the PHASE release manifest.")
+    return tuple(dict.fromkeys(CORE_FILES + tuple(listed)))
+
+
+def missing_files(engine: Path) -> list[str]:
+    """Required files absent from ENGINE, judged by its own release manifest."""
+    manifest_path = engine / "phase-release.json"
+    if not manifest_path.is_file():
+        return ["phase-release.json"]
+    return [name for name in required_files(read_json(manifest_path))
+            if not (engine / name).is_file()]
 
 
 def version_tuple(tag: str) -> tuple[int, int, int]:
@@ -178,7 +222,7 @@ def extract_engine(archive: Path, destination: Path, tag: str) -> None:
                     raise RuntimeError(f"Duplicate PHASE release entry: {item.filename}")
                 with package.open(item) as source, target.open("wb") as output:
                     shutil.copyfileobj(source, output)
-    missing = [name for name in REQUIRED_FILES if not (destination / name).is_file()]
+    missing = missing_files(destination)
     if missing:
         raise RuntimeError("Incomplete PHASE 7 update: " + ", ".join(missing))
     bundled_runtime = [name for name in ("StaMPS", "TRAIN")
@@ -260,7 +304,7 @@ def apply(prefix: Path, installed: dict) -> dict:
     tag = update.get("version", "")
     version_tuple(tag)
     candidate = pending / "engine"
-    missing = [name for name in REQUIRED_FILES if not (candidate / name).is_file()]
+    missing = missing_files(candidate)
     if missing or read_json(candidate / "phase-release.json").get("tag") != tag:
         raise RuntimeError("Pending PHASE update is incomplete.")
     old_engine = prefix / "engine"
@@ -278,12 +322,11 @@ def apply(prefix: Path, installed: dict) -> dict:
             shutil.copytree(source, target, dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns(".git"),
                             copy_function=copy_runtime_file)
-    for name in ("project.conf.template", "PHASE_Preprocessing/input_StaMPS.mat",
-                 "PHASE_Preprocessing/input_preprocessing.mat"):
+    for name in LOCAL_FILES:
         source = old_engine / name
         target = candidate / name
-        if source.is_file() and not target.exists():
-            target.parent.mkdir(parents=True, exist_ok=True)
+        # A reorganized engine may no longer have the folder: do not recreate it.
+        if source.is_file() and target.parent.is_dir() and not target.exists():
             shutil.copy2(source, target)
     backup = prefix / "backups" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     backup.mkdir(parents=True)

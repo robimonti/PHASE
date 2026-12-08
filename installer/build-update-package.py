@@ -54,8 +54,11 @@ def main() -> None:
         engine = Path(temporary) / "engine"
         installer.SOURCE_FOR_COPY = root
         shutil.copytree(root, engine, ignore=installer.ignored)
+        # requiredFiles lets the installed updater check this engine against
+        # its own layout (honored by updaters from v7.2.9 on).
         (engine / "phase-release.json").write_text(json.dumps({
-            "tag": args.tag, "updateSchema": 1
+            "tag": args.tag, "updateSchema": 1,
+            "requiredFiles": list(installer.REQUIRED_FILES),
         }, indent=2) + "\n", encoding="utf-8")
         with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for file in sorted(engine.rglob("*")):

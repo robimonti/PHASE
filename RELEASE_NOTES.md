@@ -1,4 +1,15 @@
-# PHASE v7.2.8
+# PHASE v7.2.9
+
+Maintenance release that prepares the code reorganization. Processing and results are unchanged.
+
+- **Updater ready for the new folder layout.** Each update package now lists the files it must contain, and the updater checks the package against that list. The next release can therefore move the MATLAB packages out of the old `*_beta` folders without breaking in-app updates. **Install this update before the next one:** an installation older than v7.2.9 cannot apply the reorganized release and would need a fresh install.
+- Every MATLAB function, Python script and JavaScript interface function is now documented (`help` works for all functions); a code style guide is in `Documenti/CODE_STYLE.md`.
+- Removed unused code: the archived PHASE 6 App Designer files, obsolete patch scripts and their tests, the unused ASF `download` mode of `downloadasf/controller.py`, `deg2utm.m`, `f1DEmpCovEst_fast.m` and `pythonScripts/downloader_update_images.py`.
+- The PHASE Manual is unchanged (7.2.8). The macOS installer of v7.2.8 can still be used: install, then update from the hub.
+
+Update PHASE from the hub (**Check for updates**), close MATLAB and relaunch from the application shortcut. Confirm **v7.2.9**.
+
+## PHASE v7.2.8
 
 - **Temporal-only uncertainty fixed.** When collocation is skipped, the spline uncertainty now uses the full covariance of the spline coefficients instead of a diagonal one. With the first-epoch reference introduced in 7.2.7, the diagonal approximation overestimated the exported standard deviation several times (e.g. 3.9 mm instead of 0.9 mm with 1.5 mm noise). Displacements are unchanged.
 - Synthetic temporal benchmark (`tools/paper/benchmark_temporal_synthetic.m`): new non-stationary seasonal scenario (year-to-year amplitude modulation with decelerating settlement) and a coverage check of the formal uncertainty; new `tools/paper/plot_benchmark_temporal.m` for publication figures.

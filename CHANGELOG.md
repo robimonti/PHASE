@@ -1,5 +1,19 @@
 # Changelog
 
+## v7.2.9 — 2026-12-08
+
+- Updater: an update package lists its required files in
+  `phase-release.json` (`requiredFiles`, written by
+  `installer/build-update-package.py`); `phase_update.py` checks staged engines
+  against that list and falls back to the legacy list for older packages.
+  Legacy local files are carried over only into folders the new engine has.
+  This lets the next release reorganize the package folders.
+- Document every MATLAB function, Python script and JavaScript function; add
+  `Documenti/CODE_STYLE.md`.
+- Remove the archived PHASE 6 applications, obsolete patch tools and tests,
+  the unused ASF download mode, `deg2utm.m`, `f1DEmpCovEst_fast.m` and
+  `pythonScripts/downloader_update_images.py`.
+
 ## v7.2.8 — 2026-12-01
 
 - Temporal-only pathway: propagate the full covariance of the spline
