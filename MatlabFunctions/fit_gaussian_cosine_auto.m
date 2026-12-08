@@ -1,12 +1,15 @@
 function [coeffs, model_func] = fit_gaussian_cosine_auto(lags, cov_vals, variances)
-
-% fit_gaussian_cosine_auto Fits a Gaussian * Cosine model following 
-% polynomial smoothing and outlier removal logic.
+%FIT_GAUSSIAN_COSINE_AUTO Fit a Gaussian-times-cosine covariance model.
+%   Uses polynomial smoothing and outlier removal before the fit.
 %
 % Inputs:
 %   lags      - vector of lag distances (tauGrid)
 %   cov_vals  - vector of covariance values (eCovF)
 %   variances - vector of estimation variances/cofactors (Cecf)
+%
+% Outputs:
+%   coeffs     - fitted coefficients
+%   model_func - handle @(c, tau) of the model
 
 % --- 1. Input Management ---
 tauGrid = lags(:);

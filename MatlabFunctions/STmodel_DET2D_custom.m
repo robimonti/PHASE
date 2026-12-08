@@ -3,8 +3,9 @@ function [lonlatIN_AOI_DET2D, dates_full, t_full, final_signal_orig, final_signa
     gS_input_path, gS_output_path, gS_job_path, detectedOS, varNoise_method, varNoise_manual, num_spl_method, ...
     spline_method, num_spl_row_manual, num_spl_col_manual, num_spl_time_manual, lambda_method, lambda_manual, ...
     utmZone, xyIN_AOI, xyAOI, step_t, detrend_method, use_inclined_means, poly_degree, markerSize_DET2D, xy_EXTR, customConfig, customOutputDir)
-
-% STmodel_DET1D Performs spatio-temporal deterministic modelling for displacement data
+%STMODEL_DET2D_CUSTOM User-defined spatio-temporal model of PS displacements on a 2D grid.
+%   Runs the same filtering stage as STmodel_DET2D, then hands the filtered
+%   data to phase_model_custom.run, which fits the user-defined model.
 %
 % Inputs:
 %   displIN_AOI           - n x m matrix of displacement data (n points, m epochs)
@@ -14,11 +15,11 @@ function [lonlatIN_AOI_DET2D, dates_full, t_full, final_signal_orig, final_signa
 %   x_grid                - matrix containing x-coords at all query points
 %   y_grid                - matrix containing y-coords at all query points
 %   figsDir               - Directory path for saving figures
-%   file_out              - Minimum period length for splines interpolation
+%   minMonths             - minimum period of the temporal splines [months]
 %   gS_input_path         - path to input folder for geoSplinter
 %   gS_output_path        - path to output folder for geoSplinter
 %   gS_job_path           - path to job folder for geoSplinter
-%   detectedOS            - detected operative system
+%   detectedOS            - detected operating system
 %   varNoise_method       - a-priori noise variance method 'auto'/'manual'
 %   varNoise_manual       - a-priori noise variance value for manual selection (otherwise NaN)
 %   num_spl_method        - method for splines number selection 'auto'/'manual'
@@ -27,16 +28,19 @@ function [lonlatIN_AOI_DET2D, dates_full, t_full, final_signal_orig, final_signa
 %   num_spl_col_manual    - manual number of splines for columns (otherwise NaN)
 %   num_spl_time_manual   - manual number of splines for time (otherwise NaN)
 %   lambda_method         - method for lambda estimation 'auto'/'manual'
-%   lambda_manual         - value of lambda for 'manual' case' (otherwise NaN)
+%   lambda_manual         - value of lambda for 'manual' case (otherwise NaN)
 %   utmZone               - UTM zone for reprojection of coordinates
 %   xyIN_AOI              - coordinates of PS inside the AOI
-%   xyAOI                 - coordiantes of the AOI limits
+%   xyAOI                 - coordinates of the AOI limits
 %   step_t                - time step for the estimation
 %   detrend_method        - option to select the processing method: residual atmospheric errors (residualAtm) or clean data (cleanObs)
-%   use_inclined_means    - flag for using flat or inclines plane for residual atmospheric removal
+%   use_inclined_means    - true: one bias and one slope per coordinate per epoch
+%                           in the atmospheric nuisance; false: one bias per epoch
 %   poly_degree           - maximum polynomial degree
 %   markerSize_DET2D      - marker size for the GIF plot
 %   xy_EXTR               - vector of query coordinates
+%   customConfig          - custom model configuration (see phase_model_custom.run)
+%   customOutputDir       - output folder of the custom model
 % 
 %
 % Output:

@@ -1,7 +1,7 @@
 function [sigma, eCov, sigmaGrid, eCovF, Cecf, h] = f1DEmpCovEst(S, t, dsCov, fig)
-% function to compute Empirical Covariance function
+%F1DEMPCOVEST Empirical covariance function of a 1D signal.
 %
-% SYNTAX: [sigma, eCov, sigmaGrid, eCovF, Cecf, h1, h2] = fCartCovEmpEst(S, x, y, dCov)
+% SYNTAX: [sigma, eCov, sigmaGrid, eCovF, Cecf, h] = f1DEmpCovEst(S, t, dsCov, fig)
 %
 % INPUT:
 % - S        --> Signal for which the covariance will be estimated
@@ -12,6 +12,8 @@ function [sigma, eCov, sigmaGrid, eCovF, Cecf, h] = f1DEmpCovEst(S, t, dsCov, fi
 %                2 --> averaged + sparse points
 %
 % OUTPUT:
+% - sigma     --> distances between all pairs of coordinates
+% - eCov      --> products of the signal for all pairs (point cloud)
 % - sigmaGrid --> sample distance of empirical covariance function
 % - eCovF     --> empirical covariance function sampled at spherical distance sigmaGrid
 % - Cecf      --> diagonal of the cofactor matrix of empirical covariance function

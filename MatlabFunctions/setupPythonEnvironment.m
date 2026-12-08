@@ -1,5 +1,7 @@
 function setupPythonEnvironment()
-% setupPythonEnvironment: Automated Python Environment Setup for MATLAB
+%SETUPPYTHONENVIRONMENT Interactive Python setup for MATLAB (command line).
+%   Keeps the loaded pyenv, or asks for the interpreter path, then offers to
+%   install openpyxl. The apps use setupPythonEnvironment_app instead.
 
     % Check the current Python environment
     pyInfo = pyenv();

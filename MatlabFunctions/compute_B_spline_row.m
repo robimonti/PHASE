@@ -1,9 +1,12 @@
 function B = compute_B_spline_row(t, knots, deltaX, n_params)
-    % Compute B-spline design matrix row for a given time t
-    % t: time point (e.g., master_t_rel)
-    % knots: knot vector from geoSplinter
-    % deltaX: knot spacing
-    % n_params: number of parameters (n_spl + 2 for cubic splines)
+%COMPUTE_B_SPLINE_ROW Cubic B-spline design-matrix row at one time.
+%   B = compute_B_spline_row(T, KNOTS, DELTAX, N_PARAMS) returns the [1 x
+%   N_PARAMS] row of the geoSplinter cubic-spline design matrix at time T.
+%
+%   T        - time point (e.g., master_t_rel)
+%   KNOTS    - knot vector from geoSplinter
+%   DELTAX   - knot spacing
+%   N_PARAMS - number of parameters (n_spl + 2 for cubic splines)
 
     phi_3 = @(csi) (csi >= 0 & csi < 1) .* ((2 - csi).^3 - 4 * (1 - csi).^3) / 6 + ...
                (csi >= 1 & csi < 2) .* ((2 - csi).^3) / 6;

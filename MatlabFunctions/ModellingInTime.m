@@ -1,8 +1,7 @@
 function [obs_p1, obs_p2, obs_p3, obs_p4, obs_p5] = ModellingInTime(...
     detectedOS, outputDir, figsDir, dataIN_AOI, displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, xyIN_AOI, ...
     varNoise_method, num_spl_method, lambda_method, coll_proc, OptionalArgs)
-
-% ModellingInTime: performs time series interpolation.
+%MODELLINGINTIME Time-series modelling of each PS (trend, periodic, splines, collocation).
 %
 % Inputs:
 %   detectedOS       - Detected OS, needed for geoSplinter.

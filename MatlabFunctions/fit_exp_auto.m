@@ -1,11 +1,15 @@
 function [coeffs, model_func] = fit_exp_auto(lags, cov_vals, variances)
-
-% fit_exp_auto Fits an Exponential model using polynomial smoothing and outlier removal
+%FIT_EXP_AUTO Fit an exponential covariance model c1*exp(-c2*tau).
+%   Uses polynomial smoothing and outlier removal before the fit.
 %
 % Inputs:
 %   lags     - vector of lag distances (tauGrid)
 %   cov_vals - vector of covariance values (eCovF)
 %   variances- vector of estimation variances/cofactors (Cecf)
+%
+% Outputs:
+%   coeffs     - fitted coefficients [c1; c2]
+%   model_func - handle @(c, tau) of the model
 
 % 1. Input Management
 % Ensure column vectors

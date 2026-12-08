@@ -1,6 +1,8 @@
 function setupPythonEnvironment_app(pythonPath_input)
-
-% setupPythonEnvironment Automated Python Environment Setup for MATLAB
+%SETUPPYTHONENVIRONMENT_APP Non-interactive Python setup used by the PHASE apps.
+%   Keeps the loaded pyenv, or loads PYTHONPATH_INPUT out of process. On
+%   Windows the resolved interpreter is written to %APPDATA%\PHASE\python.txt
+%   so StaMPS uses the same Python.
 
 % Check the current Python environment
 pyInfo = pyenv();

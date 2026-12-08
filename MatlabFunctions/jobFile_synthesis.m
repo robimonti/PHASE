@@ -1,9 +1,6 @@
 function jobFile_synthesis(data_dim, type_spl, spl_file, input_file, ... 
     output_file, gS_input_path, gS_output_path, gS_job_path, gS_synth_path, type_discr)
-
-
-% Function to automatically create a geoSplinter_synthesis job file from 
-% the given input variables.
+%JOBFILE_SYNTHESIS Write a geoSplinter_synthesis job file.
 % 
 % INPUT VARIABLES:
 % Dimension of dataset (1D/2D): data_dim      

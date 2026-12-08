@@ -1,6 +1,5 @@
 function [C_obs_obs_fin, C_obs_obs, Cvv_obs] = compute_C_obs_obs_nugget(xy_obs, mCovF1, c1_t, mCovF2, c1_s, A_noise, t_master)
-
-% compute_C_obs_obs_nugget Computes the combined covariance matrix C_obs_obs for 1D Space + Time data.
+%COMPUTE_C_OBS_OBS_NUGGET Space-time observation covariance (1D space) with nugget.
 %
 % Inputs:
 %   xy_obs   - n_obs x 2 matrix: [Time, Spatial coordinate]
@@ -10,6 +9,11 @@ function [C_obs_obs_fin, C_obs_obs, Cvv_obs] = compute_C_obs_obs_nugget(xy_obs, 
 %   c1_s     - Parameters for spatial covariance
 %   A_noise  - Amplitude for spatial noise (Nugget)
 %   t_master - Master epoch time (for variance reduction)
+%
+% Output:
+%   C_obs_obs_fin - Signal + Noise matrix
+%   C_obs_obs     - Signal only matrix
+%   Cvv_obs       - Noise only matrix
 
 % Number of observations
 n_obs = size(xy_obs, 1);

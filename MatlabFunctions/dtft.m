@@ -1,6 +1,6 @@
 function [Fy, f] = dtft(y, ts, h)
-% Compute the Discrete-time Fourier Transform (DTFT) with sampling time ts
-% and time translation tau = h * ts
+%DTFT Discrete-time Fourier transform with sampling time ts.
+% Optional time translation tau = h * ts.
 %
 % The convention for the data sorting is that y(t=0) = y(1)
 % The output will be sorted with Fy(f=0) = Fy(N/2+1)     if N is even

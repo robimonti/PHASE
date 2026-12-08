@@ -1,6 +1,5 @@
 function os = detectOS()
-
-% detectOS Determines the operating system.
+%DETECTOS Operating system and architecture of the running MATLAB.
 %
 % Output:
 %   os: A string representing the operating system:

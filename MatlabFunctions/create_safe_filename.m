@@ -1,7 +1,5 @@
 function filename = create_safe_filename(base_name)
-
-% create_safe_filename Creates a safe filename from a given base name by replacing invalid
-% characters with underscores.
+%CREATE_SAFE_FILENAME File name from BASE_NAME with invalid characters replaced by underscores.
 
 % Characters to replace
 invalidChars = [' ', '/', '\', ':', '*', '?', '"', '<', '>', '|', '&', '#', '%'];

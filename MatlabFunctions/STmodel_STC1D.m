@@ -2,8 +2,7 @@ function [lonlatIN_AOI_STC1D, dates_full, t_full, final_signal_orig, final_signa
     STmodel_STC1D(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, centerline_data, figsDir, minMonths, ...
     gS_input_path, gS_output_path, gS_job_path, detectedOS, dtCov_STC1D, dsCov_STC1D, utmZone, xyIN_AOI, step_t, ...
     detrend_method, use_inclined_means, poly_degree, tCovModel_STC1D, sCovModel_STC1D, markerSize_STC1D, xy_EXTR, varargin)
-
-% STmodel_STC1D Performs spatio-temporal stochastic modelling for displacement data
+%STMODEL_STC1D Spatio-temporal stochastic (collocation) modelling of PS displacements along a centerline (1D).
 %
 % Inputs:
 %   displIN_AOI           - n x m matrix of displacement data (n points, m epochs)
@@ -15,23 +14,26 @@ function [lonlatIN_AOI_STC1D, dates_full, t_full, final_signal_orig, final_signa
 %                           - s: k x 1 vector of cumulative distances along centerline
 %                           - projected_distances: n x 1 vector of projected distances
 %   figsDir               - Directory path for saving figures
-%   file_out              - Minimum period length for splines interpolation
+%   minMonths             - minimum period of the temporal splines [months]
 %   gS_input_path         - path to input folder for geoSplinter
 %   gS_output_path        - path to output folder for geoSplinter
 %   gS_job_path           - path to job folder for geoSplinter
-%   detectedOS            - detected operative system
+%   detectedOS            - detected operating system
 %   dtCov_STC1D           - step size to average time covariance (NaN means automatic)
 %   dsCov_STC1D           - step size to average space covariance (NaN means automatic)
 %   utmZone               - UTM zone for reprojection of coordinates
 %   xyIN_AOI              - coordinates of PS inside the AOI
 %   step_t                - time step for the estimation
 %   detrend_method        - option to select the processing method: residual atmospheric errors (residualAtm) or clean data (cleanObs)
-%   use_inclined_means    - flag for using flat or inclines plane for residual atmospheric removal
+%   use_inclined_means    - true: one bias and one slope per coordinate per epoch
+%                           in the atmospheric nuisance; false: one bias per epoch
 %   poly_degree           - maximum polynomial degree for the cleanObs case
-%   tCovModel_STC2D       - temporal covariance model
-%   sCovModel_STC2D       - spatial covariance model
-%   markerSize_STC2D      - marker size for the GIF plot
+%   tCovModel_STC1D       - temporal covariance model
+%   sCovModel_STC1D       - spatial covariance model
+%   markerSize_STC1D      - marker size for the GIF plot
 %   xy_EXTR               - vector of query coordinates
+%   options (optional)    - residual controls struct, validated by
+%                           phase_model_science.options
 %
 % Output:
 %   lonlatIN_AOI_STC1D    - lon/lat coordinates of estimated centerline points
@@ -1535,7 +1537,7 @@ disp('===============================================');
 
 %% Local functions
 function [Y1, F1, G1, var1] = local_t1_slice_1D(xy1, A1, t_obs, s_obs, L, Z, N_inv, mCovF1, c1_t, mCovF2, c1_s)
-% Collocation and trend terms of the prediction error at the first-epoch
+%LOCAL_T1_SLICE_1D Collocation and trend terms of the prediction error at the first-epoch
 % nodes xy1 = [t, s], used to re-reference the variance to t1.
 C1 = (mCovF1(c1_t, abs(xy1(:,1) - t_obs)) .* mCovF2(c1_s, abs(xy1(:,2) - s_obs))) ./ c1_t(1);
 Y1 = L \ C1';

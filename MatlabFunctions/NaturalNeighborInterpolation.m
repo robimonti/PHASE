@@ -1,7 +1,6 @@
 function [interp_values, interp_std, lonlatIN_AOI_NNI] = NaturalNeighborInterpolation(xyIN_AOI, values, std, ...
     xy_grid, centerline_data, figsDir, projDim, t_dateIN, lonlat_grid_AOI, utmZone, marker_size)
-
-% NaturalNeighborInterpolation: Performs interpolation for each epoch and creates GIFs.
+%NATURALNEIGHBORINTERPOLATION Natural-neighbour interpolation of each epoch, with GIF output.
 % Inputs:
 %   xyIN_AOI:          - [N x 2] matrix of PS coordinates (UTM x, y).
 %   values:            - [N x n_epochs] matrix of displacements for each PS and epoch.
@@ -17,7 +16,7 @@ function [interp_values, interp_std, lonlatIN_AOI_NNI] = NaturalNeighborInterpol
 % Outputs:
 %   interp_values: [n_grid_points x n_epochs] (2D) or [n_centerline_points x n_epochs] (1D).
 %   interp_std: [n_grid_points x n_epochs] (2D) or [n_centerline_points x n_epochs] (1D).
-%   lonlatIN_AOI_NNI
+%   lonlatIN_AOI_NNI: lon/lat coordinates of the interpolation points.
 
 
 disp('--- Natural Neighbor Interpolation started... ---');

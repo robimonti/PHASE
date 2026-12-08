@@ -1,5 +1,5 @@
 function [PSDyz, fyz, Cyz, tauyz] = sigs2epsd(y, z, t, flagMode, flagFig)
-% Compute the empirical cross-PSD of given signals y(t) and z(t).
+%SIGS2EPSD Empirical (cross-)PSD of signals y(t) and z(t).
 %
 % SYNTAX:
 %     [PSDyz, fyz, Cyz, tauyz] = sigs2epsd(y, t)

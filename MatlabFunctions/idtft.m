@@ -1,6 +1,6 @@
 function [y, t] = idtft(Fy, ts, h)
-% Compute the inverse Discrete-time Fourier Transform (DTFT) with sampling
-% time ts and time translation tau = h * ts
+%IDTFT Inverse discrete-time Fourier transform with sampling time ts.
+% Optional time translation tau = h * ts.
 %
 % The convention for the data sorting is Fy(f=0) = Fy(N/2+1)     if N is even
 %                                        Fy(f=0) = Fy((N-1)/2+1) if N is odd

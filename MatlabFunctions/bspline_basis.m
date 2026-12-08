@@ -1,7 +1,8 @@
 function val = bspline_basis(~, csi)
-
-% bspline_basis Returns 4 values for the basis functions active at knot i
-% corresponding to N_{i-1}, N_i, N_{i+1}, N_{i+2}
+%BSPLINE_BASIS Uniform cubic B-spline values active in one knot interval.
+%   VAL = bspline_basis(I, CSI) returns the four basis values [4 x 1]
+%   N_{i-1}, N_i, N_{i+1}, N_{i+2} at the normalized position CSI in [0,1)
+%   of interval I. I is accepted for readability only and is not used.
     
     % Using standard cardinal form for u in [0,1]:
     t = csi;

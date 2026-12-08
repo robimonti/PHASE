@@ -1,6 +1,7 @@
 function paramsData = prepareStaMPSParams(paramsStruct)
-    
-% prepareStaMPSParams Extracts StaMPS parameters from a struct and formats them for the report
+    %PREPARESTAMPSPARAMS StaMPS parameters as name/value text rows for the report.
+%   Takes the fields of PARAMSSTRUCT from 'heading' onwards; returns {} when
+%   'heading' is missing.
 
 
 paramsData = {};

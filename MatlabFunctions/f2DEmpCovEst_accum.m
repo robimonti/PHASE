@@ -1,6 +1,5 @@
 function [accum_matrix, sum_sq, n_pts] = f2DEmpCovEst_accum(S, Coords, bins)
-
-% f2DEmpCovEst_accum Estimates Empirical Covariance components for 2D spatial data.
+%F2DEMPCOVEST_ACCUM Accumulate empirical-covariance sums of 2D spatial data.
 %
 % Inputs:
 %   S      : Signal vector (N x 1)

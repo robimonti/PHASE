@@ -1,6 +1,7 @@
 function [Cy, tau, PSDy, f, fs, df] = psd2cov(PSDy, f, flagSymmetry, flagWhite)
-% Function to convert from covariance function Cy to Power Spectral Density
-% PSDy, properly accounting for the sampling rate.
+%PSD2COV Covariance function from a Power Spectral Density.
+% Converts PSDy to the covariance function Cy, properly accounting for the
+% sampling rate.
 %
 % SYNTAX:
 %      [Cy, tau, PSDy, f, fs, df] = psd2cov(PSDy, f)

@@ -1,6 +1,5 @@
 function [C_obs_obs_fin, C_obs_obs, Cvv_obs] = compute_C_obs_obs_nugget_2D(xy_obs, mCovF1, c1_t, mCovF2, c1_s, A_noise, t_master)
- 
-% compute_C_obs_obs_nugget_2D Computes the combined covariance matrix C_obs_obs for 2D Spatial + Time data.
+%COMPUTE_C_OBS_OBS_NUGGET_2D Space-time observation covariance (2D space) with nugget.
 %
 % Inputs:
 %   xy_obs   - n_obs x 3 matrix: [Time, X, Y]

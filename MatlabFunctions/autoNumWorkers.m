@@ -1,6 +1,5 @@
 function N = autoNumWorkers(maxSeriesLength)
-
-% autoNumWorkers Restitutes a reasonable number of worker based on CPU and RAM available
+%AUTONUMWORKERS Number of parallel workers suited to the available CPU and RAM.
 %
 % Input:
 %   maxSeriesLength       - scalar with the length of the longest time series

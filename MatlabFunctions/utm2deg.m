@@ -1,4 +1,5 @@
 function  [Lat,Lon] = utm2deg(xx,yy,utmzone)
+%UTM2DEG Convert UTM coordinates to WGS84 latitude and longitude.
 % -------------------------------------------------------------------------
 % [Lat,Lon] = utm2deg(x,y,utmzone)
 %

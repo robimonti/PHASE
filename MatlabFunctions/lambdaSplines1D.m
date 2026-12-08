@@ -1,5 +1,5 @@
 function lambda = lambdaSplines1D(observations, sigma2v, tauGrid, method)
-    % Computes the regularization parameter for 1D splines interpolation
+    %LAMBDASPLINES1D Regularization parameter for 1D splines interpolation.
     %
     % Inputs:
     % - observations: Nx2 matrix containing (x, z) data points

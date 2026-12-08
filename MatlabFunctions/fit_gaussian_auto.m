@@ -1,11 +1,15 @@
 function [coeffs, model_func] = fit_gaussian_auto(lags, cov_vals, variances)
-
-% fit_gaussian_auto Fits a Gaussian model using polynomial smoothing and outlier removal
+%FIT_GAUSSIAN_AUTO Fit a Gaussian covariance model c1*exp(-c2*tau^2).
+%   Uses polynomial smoothing and outlier removal before the fit.
 %
 % Inputs:
 %   lags     - vector of lag distances (tauGrid)
 %   cov_vals - vector of covariance values (eCovF)
 %   variances- vector of estimation variances/cofactors (Cecf)
+%
+% Outputs:
+%   coeffs     - fitted coefficients
+%   model_func - handle @(c, tau) of the model
 
 % 1. Input Management
 % Ensure column vectors

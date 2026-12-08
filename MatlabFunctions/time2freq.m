@@ -1,6 +1,5 @@
 function [f, fs, df] = time2freq(ts, N)
-% Function to define the frequency axis, given a time vector or the sampling
-% time with the overall number of epochs.
+%TIME2FREQ Frequency axis from a time vector, or from sampling time and count.
 %
 % SYNTAX:
 %         [f, fs, df] = time2freq(ts, N)

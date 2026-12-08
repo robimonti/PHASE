@@ -1,9 +1,16 @@
 function [accum_matrix, sum_sq, n_pts] = f1DEmpCovEst_accum(S, t, bins, is_space)
-
-% f1DEmpCovEst_accum 
+%F1DEMPCOVEST_ACCUM Accumulate empirical-covariance sums of a 1D signal.
+%   Partial sums let several series be combined before averaging.
+%
+% Inputs:
+%   S        : Signal vector (N x 1)
+%   t        : Coordinates (N x 1), in space or time
+%   bins     : Edges of the distance bins (is_space = true), or the lag
+%              step dt (is_space = false; lag k collects distances ~ k*dt)
+%   is_space : Selects the binning mode above
 %
 % Outputs:
-%   accum_matrix : For Lags > 0
+%   accum_matrix : [Sum_Products, Count, Sum_Distances] per bin (Lags > 0)
 %   sum_sq       : Sum of S.^2 (for calculating global Variance at Lag 0)
 %   n_pts        : Number of points (count for Lag 0)
 

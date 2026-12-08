@@ -3,8 +3,7 @@ function [lonlatIN_AOI_DET1D, dates_full, t_full, final_signal_orig, final_signa
     gS_input_path, gS_output_path, gS_job_path, gS_synth_path, detectedOS, varNoise_method, varNoise_manual, num_spl_method, ...
     spline_method, num_spl_row_manual, num_spl_col_manual, lambda_method, lambda_manual, utmZone, xyIN_AOI, step_t, ...
     detrend_method, use_inclined_means, poly_degree, markerSize_DET1D, xy_EXTR, varargin)
-
-% STmodel_DET1D Performs spatio-temporal deterministic modelling for displacement data
+%STMODEL_DET1D Spatio-temporal deterministic (splines) modelling of PS displacements along a centerline (1D).
 %
 % Inputs:
 %   displIN_AOI           - n x m matrix of displacement data (n points, m epochs)
@@ -16,28 +15,31 @@ function [lonlatIN_AOI_DET1D, dates_full, t_full, final_signal_orig, final_signa
 %                          - s: k x 1 vector of cumulative distances along centerline
 %                          - projected_distances: n x 1 vector of projected distances
 %   figsDir               - Directory path for saving figures
-%   file_out              - Minimum period length for splines interpolation
+%   minMonths             - minimum period of the temporal splines [months]
 %   gS_input_path         - path to input folder for geoSplinter
 %   gS_output_path        - path to output folder for geoSplinter
 %   gS_job_path           - path to job folder for geoSplinter
 %   gS_synth_path         - path to synthesis folder for geoSplinter
-%   detectedOS            - detected operative system
-%   varNoise              - a-priori noise variance method 'auto'/'manual'
+%   detectedOS            - detected operating system
+%   varNoise_method       - a-priori noise variance method 'auto'/'manual'
 %   varNoise_manual       - a-priori noise variance value for manual selection (otherwise NaN)
 %   num_spl_method        - method for splines number selection 'auto'/'manual'
 %   spline_method         - method for 'auto' splines selection 'variance'/'MDL'/'F-test'/'chi2_test'
 %   num_spl_row_manual    - manual number of splines for rows (otherwise NaN)
 %   num_spl_col_manual    - manual number of splines for columns (otherwise NaN)
 %   lambda_method         - method for lambda estimation 'auto'/'manual'
-%   lambda_manual         - value of lambda for 'manual' case' (otherwise NaN)
+%   lambda_manual         - value of lambda for 'manual' case (otherwise NaN)
 %   utmZone               - UTM zone for reprojection of coordinates
 %   xyIN_AOI              - coordinates of PS inside the AOI
 %   step_t                - time step for the estimation
 %   detrend_method        - option to select the processing method: residual atmospheric errors (residualAtm) or clean data (cleanObs)
-%   use_inclined_means    - flag for using flat or inclines plane for residual atmospheric removal
+%   use_inclined_means    - true: one bias and one slope per coordinate per epoch
+%                           in the atmospheric nuisance; false: one bias per epoch
 %   poly_degree           - maximum polynomial degree
-%   markerSize_STC2D      - marker size for the GIF plot
+%   markerSize_DET1D      - marker size for the GIF plot
 %   xy_EXTR               - vector of query coordinates
+%   options (optional)    - residual controls struct, validated by
+%                           phase_model_science.options
 % 
 %
 % Output:

@@ -1,7 +1,8 @@
 function [data, raster, par, sigmaPar, nodes_coord] = geoSplinter_noFig (fileName, method)
-
-% SINTAX:
-%   [data, raster, par, sigmaPar] = geoSplinter (fileName, method);
+%GEOSPLINTER_NOFIG Read the results of a geoSplinter interpolation, without figures.
+%
+% SYNTAX:
+%   [data, raster, par, sigmaPar, nodes_coord] = geoSplinter_noFig (fileName, method);
 %
 % INPUT:
 %   fileName = input file name (without extension)
@@ -16,11 +17,12 @@ function [data, raster, par, sigmaPar, nodes_coord] = geoSplinter_noFig (fileNam
 %   raster   = estimated values on a regular grid
 %   par      = spline parameters
 %   sigmaPar = standard deviations of the spline parameters
+%   nodes_coord = coordinates of the spline nodes
 %
 % DESCRIPTION:
-%   Representation of the interpolated data.
+%   Reads the interpolated data without plotting it.
 %
-% SEE ALSO   ...
+% SEE ALSO   geoSplinter
 %
 % Mirko Reguzzoni
 % OGS - Politecnico di Milano

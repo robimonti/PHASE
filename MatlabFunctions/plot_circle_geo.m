@@ -1,6 +1,5 @@
 function [lonlat_circle] = plot_circle_geo(centre_lon, centre_lat, radius)
-
-% plot_circle_geo Plots a circle on a geographic plot given center coordinates and radius.
+%PLOT_CIRCLE_GEO Longitude/latitude points of a circle of given radius.
 %
 % Input:
 %   centre_lon: Longitude of the circle's center (degrees).

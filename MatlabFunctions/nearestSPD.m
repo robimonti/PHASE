@@ -1,6 +1,5 @@
 function Ahat = nearestSPD(A)
-
-% nearestSPD Computes the nearest (in Frobenius norm) Symmetric Positive Definite matrix to A
+%NEARESTSPD Nearest (Frobenius norm) symmetric positive definite matrix to A.
 %
 % From Higham: "The nearest symmetric positive semidefinite matrix in the
 % Frobenius norm to an arbitrary real matrix A is shown to be (B + H)/2,

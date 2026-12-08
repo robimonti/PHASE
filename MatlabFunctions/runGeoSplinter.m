@@ -65,7 +65,10 @@ status = double(process.exitValue());
 output = strjoin(lines,newline);
 end
 
+%% Local helpers
+
 function value = canonicalPath(value,runtimeRoot)
+%CANONICALPATH Absolute canonical path; relative paths resolve against RUNTIMEROOT.
 candidate = java.io.File(char(string(value)));
 if ~candidate.isAbsolute()
     candidate = java.io.File(runtimeRoot,char(string(value)));
@@ -74,6 +77,7 @@ value = char(candidate.getCanonicalPath());
 end
 
 function array = javaStrings(values)
+%JAVASTRINGS Cell array of char vectors as a java.lang.String[] array.
 array = javaArray('java.lang.String',numel(values));
 for k = 1:numel(values)
     array(k) = java.lang.String(values{k});

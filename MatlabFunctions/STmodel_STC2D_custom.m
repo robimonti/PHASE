@@ -2,8 +2,9 @@ function [lonlatIN_AOI_STC2D, dates_full, t_full, final_signal_orig, final_signa
     STmodel_STC2D_custom(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, x_grid, y_grid, use_inclined_means, figsDir, minMonths, ...
     gS_input_path, gS_output_path, gS_job_path, detectedOS, dtCov_STC2D, dsCov_STC2D, utmZone, xyIN_AOI, xyAOI, step_t, ...
     detrend_method, poly_degree, tCovModel_STC2D, sCovModel_STC2D, markerSize_STC2D, xy_EXTR, customConfig, customOutputDir)
-
-% STmodel_STC2D Performs spatio-temporal stochastic modelling for displacement data
+%STMODEL_STC2D_CUSTOM User-defined spatio-temporal model of PS displacements on a 2D grid.
+%   Runs the same filtering stage as STmodel_STC2D, then hands the filtered
+%   data to phase_model_custom.run, which fits the user-defined model.
 %
 % Inputs:
 %   displIN_AOI           - n x m matrix of displacement data (n points, m epochs)
@@ -12,18 +13,19 @@ function [lonlatIN_AOI_STC2D, dates_full, t_full, final_signal_orig, final_signa
 %   t_relIN               - m x 1 vector of relative times (days)
 %   x_grid                - matrix with gridded x-coordinates for estimation
 %   y_grid                - matrix with gridded y-coordinates for estimation
-%   use_inclined_means    - flag for horizontal (true = means only) vs. tilted planes (false = full a + b*x + c*y)
+%   use_inclined_means    - true: one bias and one slope per coordinate per epoch
+%                           in the atmospheric nuisance; false: one bias per epoch
 %   figsDir               - directory path for saving figures
-%   file_out              - minimum period length for splines interpolation
+%   minMonths             - minimum period of the temporal splines [months]
 %   gS_input_path         - path to input folder for geoSplinter
 %   gS_output_path        - path to output folder for geoSplinter
 %   gS_job_path           - path to job folder for geoSplinter
-%   detectedOS            - detected operative system
-%   dtCov_STC1D           - step size to average time covariance (NaN means automatic)
-%   dsCov_STC1D           - step size to average space covariance (NaN means automatic)
+%   detectedOS            - detected operating system
+%   dtCov_STC2D           - step size to average time covariance (NaN means automatic)
+%   dsCov_STC2D           - step size to average space covariance (NaN means automatic)
 %   utmZone               - UTM zone for reprojection of coordinates
 %   xyIN_AOI              - coordinates of PS inside the AOI
-%   xyAOI                 - coordinates of the AOI buonding box
+%   xyAOI                 - coordinates of the AOI bounding box
 %   step_t                - time step for the estimation
 %   detrend_method        - option to select the processing method: residual atmospheric errors (residualAtm) or clean data (cleanObs)
 %   poly_degree           - maximum polynomial degree for the cleanObs case
@@ -31,6 +33,8 @@ function [lonlatIN_AOI_STC2D, dates_full, t_full, final_signal_orig, final_signa
 %   sCovModel_STC2D       - spatial covariance model
 %   markerSize_STC2D      - marker size for the GIF plot
 %   xy_EXTR               - vector of query coordinates
+%   customConfig          - custom model configuration (see phase_model_custom.run)
+%   customOutputDir       - output folder of the custom model
 %
 % Output:
 %   lonlatIN_AOI_STC2D    - lon/lat coordinates of estimated grid points

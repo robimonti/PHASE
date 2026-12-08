@@ -1,6 +1,7 @@
 function [municipality, country] = get_place_from_coordinates(lon, lat)
-
-% get_place_from_coordinates Get municipality name and country for a given latitude and longitude
+%GET_PLACE_FROM_COORDINATES Municipality and country at a point (reverse geocoding).
+%   Queries OpenStreetMap Nominatim; returns 'Unknown' when the coordinates
+%   are invalid or the service cannot be reached.
 
 municipality = 'Unknown';
 country = 'Unknown';

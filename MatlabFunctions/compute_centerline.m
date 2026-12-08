@@ -1,6 +1,5 @@
 function [centerline_data, xy_grid, lonlat_grid_AOI] = compute_centerline(xyAOI, cline_resolution, xyIN_AOI)
-
-% compute_centerline computes the centerline of a polygon for 1D geospatial analysis.
+%COMPUTE_CENTERLINE Centerline of the AOI polygon for 1D analysis.
 %
 % Inputs:
 %   xyAOI            - Nx2 matrix of polygon vertices in UTM coordinates [x, y].

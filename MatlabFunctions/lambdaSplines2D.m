@@ -1,5 +1,5 @@
 function lambda = lambdaSplines2D(observations, sigma2v, deltaGrid, method)
-    % Computes the regularization parameter for splines interpolation
+    %LAMBDASPLINES2D Regularization parameter for 2D splines interpolation.
     % 
     % Inputs:
     % - observations: Nx3 matrix containing (x, y, z) data points

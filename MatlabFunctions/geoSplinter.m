@@ -1,6 +1,7 @@
 function [data, raster, par, sigmaPar] = geoSplinter (fileName, method);
-
-% SINTAX:
+%GEOSPLINTER Read and plot the results of a geoSplinter interpolation.
+%
+% SYNTAX:
 %   [data, raster, par, sigmaPar] = geoSplinter (fileName, method);
 %
 % INPUT:
@@ -20,7 +21,7 @@ function [data, raster, par, sigmaPar] = geoSplinter (fileName, method);
 % DESCRIPTION:
 %   Representation of the interpolated data.
 %
-% SEE ALSO   ...
+% SEE ALSO   geoSplinter_noFig
 %
 % Mirko Reguzzoni
 % OGS - Politecnico di Milano

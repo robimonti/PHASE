@@ -1,6 +1,5 @@
 function coh_values = read_coherence_tifs(xyIN_AOI, t, coherence_dir, master_date, utmZone)
-
-% read_coherence_tifs Reads SAR coherence for PS
+%READ_COHERENCE_TIFS SAR coherence of each PS at each epoch from GeoTIFF files.
 %
 % Inputs:
 %   xyIN_AOI: [N x 2] matrix of PS UTM coordinates [x, y]

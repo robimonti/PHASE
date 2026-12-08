@@ -109,7 +109,7 @@ end
 
 
 function [whiten, isDiag] = local_whitener(Q)
-% Returns f(M) = R' \ M with Q = R' R (W = Q^-1), handling diagonal Q cheaply.
+%LOCAL_WHITENER Returns f(M) = R' \ M with Q = R' R (W = Q^-1), handling diagonal Q cheaply.
 isDiag = issparse(Q) && nnz(Q) == size(Q, 1) && nnz(diag(Q)) == size(Q, 1);
 if ~isDiag && ~issparse(Q)
     isDiag = isequal(Q, diag(diag(Q)));
@@ -134,7 +134,7 @@ end
 
 
 function [mask, x_act, sigma0_sq] = local_backward(A_w, y_w, mask, protectFn, alpha_sig, n_fixed, label)
-% Backward elimination on whitened design/observations (ordinary LS).
+%LOCAL_BACKWARD Backward elimination on whitened design/observations (ordinary LS).
 n = numel(y_w);
 x_act = zeros(0, 1);
 sigma0_sq = (y_w' * y_w) / max(n - n_fixed, 1);

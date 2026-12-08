@@ -1,6 +1,8 @@
 function varNoise = compute_varNoise_from_coherence1D(coh_values, lambda_sar, num_looks, lambda_fallback)
-
-% compute_varNoise_from_coherence1D
+%COMPUTE_VARNOISE_FROM_COHERENCE1D Displacement noise variance of each PS from coherence.
+%   Uses the median coherence g of each PS and the multilook phase variance
+%   (1 - g^2) / (2 g^2 L), converted to displacement [mm^2]. PS with no
+%   valid coherence, or with g <= 0.1, get LAMBDA_FALLBACK.
 %
 % Inputs:
 %   coh_values: [N x M] matrix of coherence values per PS and epoch

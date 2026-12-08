@@ -1,8 +1,6 @@
 function jobFile_analysis(data_dim, type_spl, input_file, output_file, n_obs, ...
     n_spl, t_0, t_end, lambda, n_sig, gS_input_path, gS_output_path, gS_job_path, type_discr)
-
-% Function to automatically create a geoSplinter_analysis job file from the
-% given input variables.
+%JOBFILE_ANALYSIS Write a 1D geoSplinter_analysis job file.
 % 
 % INPUT VARIABLES:
 % Dimension of dataset (1D/2D): data_dim      
