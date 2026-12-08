@@ -13,7 +13,7 @@ GEOSPLINTER_FILES = [
 
 @pytest.mark.parametrize("filename", GEOSPLINTER_FILES)
 def test_geosplinter_uses_cross_platform_direct_runner(phase_root: Path, filename: str):
-    path = phase_root / "MatlabFunctions" / filename
+    path = phase_root / "science" / filename
     text = path.read_text(encoding="utf-8")
     assert "runGeoSplinter(" in text, f"{filename}: direct runner not used"
     assert "tempname()" not in text, f"{filename}: legacy Windows batch file remains"
@@ -22,7 +22,7 @@ def test_geosplinter_uses_cross_platform_direct_runner(phase_root: Path, filenam
 
 
 def test_direct_runner_resolves_windows_executable_and_redirects_job(phase_root: Path):
-    runner = (phase_root / "MatlabFunctions" / "runGeoSplinter.m").read_text(
+    runner = (phase_root / "science" / "runGeoSplinter.m").read_text(
         encoding="utf-8"
     )
     assert "java.lang.ProcessBuilder" in runner
@@ -33,7 +33,7 @@ def test_direct_runner_resolves_windows_executable_and_redirects_job(phase_root:
 
 
 def test_model_jobs_support_absolute_project_paths(phase_root: Path):
-    functions = phase_root / "MatlabFunctions"
+    functions = phase_root / "science"
     helper = (functions / "geoSplinterJobPath.m").read_text(encoding="utf-8")
     assert "folderParent" in helper and "jobParent" in helper
     assert "value = fullfile('.',folderName" in helper

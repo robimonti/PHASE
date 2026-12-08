@@ -193,7 +193,7 @@ def test_model_app_reports_prediction_uncertainty_and_descriptive_anomalies(phas
 
 def test_model_app_rejects_empty_aoi_and_never_reverse_geocodes_nan(phase_root):
     engine = _text(phase_root / "+phase_model" / "ProcessingEngine.m")
-    reverse = _text(phase_root / "MatlabFunctions" / "get_place_from_coordinates.m")
+    reverse = _text(phase_root / "science" / "get_place_from_coordinates.m")
 
     assert "PHASE_Model:noPsInsideAoi" in engine
     assert "isfinite(query_lon) && isfinite(query_lat)" in engine
@@ -203,13 +203,13 @@ def test_model_app_rejects_empty_aoi_and_never_reverse_geocodes_nan(phase_root):
 
 def test_model_app_uses_stable_output_root_and_direct_geosplinter_runner(phase_root):
     engine = _text(phase_root / "+phase_model" / "ProcessingEngine.m")
-    runner = _text(phase_root / "MatlabFunctions" / "runGeoSplinter.m")
+    runner = _text(phase_root / "science" / "runGeoSplinter.m")
     model_files = [
-        phase_root / "MatlabFunctions" / "ModellingInTime.m",
-        phase_root / "MatlabFunctions" / "STmodel_DET1D.m",
-        phase_root / "MatlabFunctions" / "STmodel_DET2D.m",
-        phase_root / "MatlabFunctions" / "STmodel_STC1D.m",
-        phase_root / "MatlabFunctions" / "STmodel_STC2D.m",
+        phase_root / "science" / "ModellingInTime.m",
+        phase_root / "science" / "STmodel_DET1D.m",
+        phase_root / "science" / "STmodel_DET2D.m",
+        phase_root / "science" / "STmodel_STC1D.m",
+        phase_root / "science" / "STmodel_STC2D.m",
     ]
 
     assert "outputRoot = fileparts(runtimeRoot)" in engine
@@ -234,10 +234,10 @@ def test_model_app_uses_stable_output_root_and_direct_geosplinter_runner(phase_r
 
 
 def test_temporal_interpolation_consolidates_duplicate_sample_points(phase_root):
-    helper = _text(phase_root / "MatlabFunctions" / "interp1Unique.m")
-    modelling = _text(phase_root / "MatlabFunctions" / "ModellingInTime.m")
+    helper = _text(phase_root / "science" / "interp1Unique.m")
+    modelling = _text(phase_root / "science" / "ModellingInTime.m")
     fitters = "\n".join(
-        _text(phase_root / "MatlabFunctions" / name)
+        _text(phase_root / "science" / name)
         for name in (
             "fit_exp_auto.m",
             "fit_gaussian_auto.m",
@@ -294,7 +294,7 @@ def test_model_app_temporal_mode_skips_spatial_grid_and_exports_report_figures(p
 def test_model_app_hard_stop_reaches_temporal_loop_and_external_helpers(phase_root):
     package = phase_root / "+phase_model"
     engine = _text(package / "ProcessingEngine.m")
-    modelling = _text(phase_root / "MatlabFunctions" / "ModellingInTime.m")
+    modelling = _text(phase_root / "science" / "ModellingInTime.m")
     runner = _text(package / "runCommandHidden.m")
 
     assert "phase_model.throwIfStopped(app)" in engine
@@ -308,7 +308,7 @@ def test_model_app_exposes_temporal_thresholds_to_modelling_backend(phase_root):
     defaults = _text(phase_root / "+phase_model" / "defaultConfig.m")
     schema = _text(phase_root / "+phase_model" / "schema.m")
     engine = _text(phase_root / "+phase_model" / "ProcessingEngine.m")
-    modelling = _text(phase_root / "MatlabFunctions" / "ModellingInTime.m")
+    modelling = _text(phase_root / "science" / "ModellingInTime.m")
 
     thresholds = (
         "min_period_days",
@@ -327,7 +327,7 @@ def test_model_app_exposes_temporal_thresholds_to_modelling_backend(phase_root):
 
 
 def test_model_app_skips_unresolvable_temporal_covariance_before_fitting(phase_root):
-    modelling = _text(phase_root / "MatlabFunctions" / "ModellingInTime.m")
+    modelling = _text(phase_root / "science" / "ModellingInTime.m")
     covariance_start = modelling.index("% -- 4) Covariance modelling")
     empirical_fit = modelling.index("f1DEmpCovEst", covariance_start)
     early_guard = modelling.index("n_obs_coll < 8 || n_epochs_coll < 8", covariance_start)
@@ -339,7 +339,7 @@ def test_model_app_skips_unresolvable_temporal_covariance_before_fitting(phase_r
 
 
 def test_geosplinter_runner_closes_process_output_stream(phase_root):
-    runner = _text(phase_root / "MatlabFunctions" / "runGeoSplinter.m")
+    runner = _text(phase_root / "science" / "runGeoSplinter.m")
 
     assert "process.waitFor();" in runner
     assert "reader.close();" in runner

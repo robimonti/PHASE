@@ -6,7 +6,7 @@ import subprocess
 def test_custom_filter_and_automatic_filter_remain_verbatim(phase_root):
     for family in ("DET", "STC"):
         for dimension in ("1D", "2D"):
-            path = f"MatlabFunctions/STmodel_{family}{dimension}.m"
+            path = f"science/STmodel_{family}{dimension}.m"
             original = (phase_root / path).read_text()
             committed = subprocess.check_output(
                 ["git", "show", f"HEAD:{path}"], cwd=phase_root, text=True
@@ -41,7 +41,7 @@ def test_custom_residual_methods_reuse_native_algorithms(phase_root):
             assert fitter + "(" in source
         assert "r(ia)-r(ib)" not in source
     for dimension, adapter in (("1D", covariance_1d), ("2D", covariance)):
-        original = (phase_root / f"MatlabFunctions/STmodel_STC{dimension}.m").read_text()
+        original = (phase_root / f"science/STmodel_STC{dimension}.m").read_text()
         expected = original.split("    % 3.7) Global Empirical Covariance Estimation", 1)[1].split(
             "    % Compute the covariance matrix of observations", 1
         )[0]
@@ -52,7 +52,7 @@ def test_custom_residual_methods_reuse_native_algorithms(phase_root):
         optional = r"    \[c_opt_[ts],.*?\]=phase_model_science.constrainCovariance.*?;\n"
         assert re.sub(optional, "", expected, flags=re.S) in re.sub(optional, "", adapter, flags=re.S)
     for dimension in ("1D", "2D"):
-        original = (phase_root / f"MatlabFunctions/STmodel_DET{dimension}.m").read_text()
+        original = (phase_root / f"science/STmodel_DET{dimension}.m").read_text()
         expected = original.split("%% 4) SPLINES INTERPOLATION", 1)[1].split(
             "% 4.8) Splines solution estimation", 1
         )[0]

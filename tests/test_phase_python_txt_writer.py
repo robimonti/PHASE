@@ -20,7 +20,7 @@ def test_phase_writes_python_txt(phase_root: Path, tmp_path: Path,
     monkeypatch.setenv("APPDATA", str(tmp_path))
     cmd = [
         "matlab", "-batch",
-        f"cd('{phase_root}/MatlabFunctions'); setupPythonEnvironment; exit(0);",
+        f"cd('{phase_root}/science'); setupPythonEnvironment; exit(0);",
     ]
     proc = subprocess.run(cmd, capture_output=True, timeout=120)
     assert proc.returncode == 0, proc.stderr.decode(errors="replace")

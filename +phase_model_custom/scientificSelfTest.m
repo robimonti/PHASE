@@ -6,7 +6,7 @@ function result=scientificSelfTest()
 %   the optional constant offset, rejection of invalid definitions, the
 %   supplied DSC example and the expression/function source selector.
 %   Run in MATLAB; it errors on the first failed assertion.
-root=phase_model.projectRoot();addpath(fullfile(root,'MatlabFunctions'));
+root=phase_model.projectRoot();addpath(fullfile(root,'science'));
 stream=RandStream('mt19937ar','Seed',7101);
 config=phase_model.defaultConfig();config.customParameters='[{"name":"a","value":0.02,"estimate":true}]';
 definition=phase_model_custom.parseDefinition(config);

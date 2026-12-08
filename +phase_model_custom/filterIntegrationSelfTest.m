@@ -15,7 +15,7 @@ if nargin<1,policy='quadratic';end
 if nargin<2,restoreTrend=true;end
 root=phase_model.projectRoot(); old=pwd; cd(root);
 pathCleanup=onCleanup(@() cd(old)); %#ok<NASGU>
-addpath(fullfile(root,'MatlabFunctions'));
+addpath(fullfile(root,'science'));
 folder=tempname; mkdir(folder); cleanup=onCleanup(@() rmdir(folder,'s')); %#ok<NASGU>
 input=fullfile(folder,'input'); output=fullfile(folder,'output');
 jobs=fullfile(folder,'jobs'); synthesis=fullfile(folder,'synthesis');

@@ -10,7 +10,7 @@ function residualFieldSelfTest()
 %     - detection of local drifts that cancel in the AOI mean;
 %     - rejection of dependent terms, of pure noise and of oscillations.
 %   Run in MATLAB; it errors on the first failed assertion.
-root=phase_model.projectRoot();addpath(fullfile(root,'MatlabFunctions'));
+root=phase_model.projectRoot();addpath(fullfile(root,'science'));
 [x,y]=ndgrid(linspace(-100,100,6),linspace(-70,70,6));
 xy=[x(:) y(:)];times=0:30:540;np=size(xy,1);nt=numel(times);
 c=[repmat(xy,nt,1),repmat((1:np)',nt,1),repelem(times(:),np)];

@@ -34,7 +34,7 @@ function [state,B,M]=selectResidualField(c,r,ids,dimension,referenceDay,config)
 %
 %   See also phase_model_custom.augmentTemporalTrend.
 if nargin<6,config=struct();end
-addpath(fullfile(phase_model.projectRoot(),'MatlabFunctions'));
+addpath(fullfile(phase_model.projectRoot(),'science'));
 if strcmp(dimension,'1D'),z=c(:,3);else,z=c(:,1:2);end
 [point,first,group]=unique(ids);positions=z(first,:);
 origin=mean(positions,1);spatialScale=max(range(positions,1),1);

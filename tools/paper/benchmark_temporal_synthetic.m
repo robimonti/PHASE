@@ -60,7 +60,7 @@ if ~isfolder(outDir), mkdir(outDir); end
 
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 oldDir = pwd; cd(root); restoreDir = onCleanup(@() cd(oldDir));
-addpath(root, fullfile(root, 'MatlabFunctions'));
+addpath(root, fullfile(root, 'science'));
 
 % Acquisition calendar and master epoch
 dates = (o.startDate:days(o.revisit):o.endDate)';

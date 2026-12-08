@@ -114,8 +114,8 @@ classdef ProcessingEngine < dynamicprops
 
                 % --- 0. Prepare the environment ---
 
-                % - 0.1) Add the path to the MatlabFunctions folder
-                    addpath(fullfile(phase_model.projectRoot(), 'MatlabFunctions'));
+                % - 0.1) Add the path to the science folder
+                    addpath(fullfile(phase_model.projectRoot(), 'science'));
 
                 % - 0.2) Detect the current environment
                 detectedOS = detectOS();

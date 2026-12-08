@@ -8,7 +8,7 @@ function result = geoSplinterSelfTest()
 %   PHASE_Model:geoSplinterSelfTestFailed.
 
 runtimeRoot = phase_model.projectRoot();
-functionsDir = fullfile(runtimeRoot,'MatlabFunctions');
+functionsDir = fullfile(runtimeRoot,'science');
 addpath(functionsDir);
 previousFolder = pwd;
 folderRestore = onCleanup(@() cd(previousFolder)); %#ok<NASGU>

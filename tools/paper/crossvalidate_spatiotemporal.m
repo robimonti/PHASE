@@ -54,7 +54,7 @@ if ~isfolder(outDir), mkdir(outDir); end
 
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 oldDir = pwd; cd(root); restoreDir = onCleanup(@() cd(oldDir));
-addpath(root, fullfile(root, 'MatlabFunctions'));
+addpath(root, fullfile(root, 'science'));
 
 L = load(char(o.inputsFile));
 S = L.modelInputs;

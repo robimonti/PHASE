@@ -15,7 +15,7 @@ function residual=nativeDetFit(c,r,ids,fit,config)
 %
 %   RESIDUAL fields: kind ('DET'), native, nativeState, basis,
 %   coefficientMap, coefficients, noiseVariance and lambda.
-root=phase_model.projectRoot(); addpath(fullfile(root,'MatlabFunctions'));
+root=phase_model.projectRoot(); addpath(fullfile(root,'science'));
 state=struct(); suffix=['DET' config.projDim];
 state.varNoise_method=config.(['varNoise_' suffix]);
 state.varNoise_manual=config.(['varNoise_manual_' suffix]);
