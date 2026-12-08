@@ -1,4 +1,16 @@
-# PHASE v7.2.9
+# PHASE v7.3.0
+
+Code reorganization. Processing, results and project folders are unchanged.
+
+- **Update to v7.2.9 first.** The in-app updater of v7.2.8 and earlier cannot apply this release (it reports an incomplete update). Installations on v7.2.9 update normally; older ones can update to v7.2.9 only while it is the latest release, otherwise reinstall PHASE with the installer below.
+- The application packages lose the `beta` suffix: `phase_preprocessing`, `phase_stamps` and `phase_model`, with interface folders `phase_preprocessing_ui`, `phase_stamps_ui` and `phase_model_ui`. `PHASE_Preprocessing`, `PHASE_StaMPS` and `PHASE_Model` open the single modules; the `*_beta` launchers are removed. Scripts that called `phase_*_beta` functions directly must use the new names.
+- `MatlabFunctions/` is renamed `science/`.
+- The map scripts used by all modules (`map.js`, `quality.js`) exist once, in `phase_shared_ui/`.
+- The README describes the code layout.
+
+Update PHASE from the hub (**Check for updates**), close MATLAB and relaunch from the application shortcut. Confirm **v7.3.0**.
+
+## PHASE v7.2.9
 
 Maintenance release that prepares the code reorganization. Processing and results are unchanged.
 

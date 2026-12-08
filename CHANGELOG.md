@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v7.3.0 — unreleased
 
 Code reorganization; processing and results are unchanged. Requires an
 installation updated to v7.2.9 or later (older updaters reject the new
