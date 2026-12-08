@@ -1,5 +1,12 @@
 function data = psiAreaMap(cfg)
-%PSIAREAMAP Lightweight radar-coverage preview, never used as the mask.
+%PSIAREAMAP Coverage preview of the SNAP export for the PSI area map.
+%   DATA = phase_stamps_beta.psiAreaMap(CFG) samples the geolocation
+%   rasters on a coarse grid and returns the convex hull of the valid
+%   pixels as a footprint, plus the requested preprocessing AOI and the
+%   preliminary quality screening when available.
+%
+%   This is only a preview: the PSI mask is computed on every pixel by
+%   preparePsiArea.
 grid=phase_stamps_beta.psiGrid(cfg);
 rows=unique(round(linspace(1,grid.height,min(64,grid.height))));
 cols=unique(round(linspace(1,grid.width,min(64,grid.width))));
@@ -25,6 +32,7 @@ if ~isempty(bounds)
 end
 
     function values=sample(path)
+        %SAMPLE Read the sampled rows and columns of a float32 raster.
         fid=fopen(path,'r',grid.byteOrder);
         if fid<0,error('PHASE:PsiGridReadFailed','Cannot read %s.',path);end
         cleanup=onCleanup(@()fclose(fid)); %#ok<NASGU>

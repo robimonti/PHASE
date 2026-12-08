@@ -1,5 +1,10 @@
 function [errors, warnings] = validateConfig(cfg, forStart)
-%VALIDATECONFIG Validate values before Save or Start.
+%VALIDATECONFIG Check a StaMPS configuration before saving or running.
+%   [ERRORS, WARNINGS] = phase_stamps_beta.validateConfig(CFG, FORSTART)
+%   returns cell arrays of messages. With FORSTART true (default false)
+%   an incomplete StaMPS installation or a missing project folder is an
+%   error and the PSI sub-area is checked against the SNAP export; when
+%   only saving, installation and project problems are warnings.
 
 if nargin < 2, forStart = false; end
 errors = {};

@@ -1,5 +1,11 @@
 function [target,cfg] = psiAreaWorkDir(current,cfg)
-%PSIAREAWORKDIR Keep each selection separate from the full-area PSI dataset.
+%PSIAREAWORKDIR Dataset folder in which a PSI area is processed.
+%   [TARGET, CFG] = phase_stamps_beta.psiAreaWorkDir(CURRENT, CFG) returns
+%   the full-area dataset folder, or for a sub-area the sibling folder
+%   <dataset>_AOI_<hash>, where the hash identifies polygon and master.
+%   A new sub-area must start with data preparation from step 1.
+%
+%   Each selection is kept separate from the full-area PSI dataset.
 parent=fileparts(current);[~,name]=fileparts(current);
 if ~isempty(cfg.psi_source_dataset),name=cfg.psi_source_dataset;end
 if isempty(regexp(name,'^[^/\\]+$','once')) || any(strcmp(name,{'.','..'}))

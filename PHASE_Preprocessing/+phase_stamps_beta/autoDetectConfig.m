@@ -1,5 +1,11 @@
 function [cfg, detected, messages] = autoDetectConfig(cfg, workDir)
-%AUTODETECTCONFIG Read acquisition metadata from SNAP .diff.par files.
+%AUTODETECTCONFIG Fill in settings that can be read from the data.
+%   [CFG, DETECTED, MESSAGES] = phase_stamps_beta.autoDetectConfig(CFG,
+%   WORKDIR) sets the StaMPS installation folder, the project path, the
+%   master date (from the INSAR_* export), the first date and time span,
+%   the heading and wavelength (from the SNAP .diff.par files) and the
+%   satellite UTC time (from the SNAP master product). DETECTED lists the
+%   fields changed; MESSAGES explains them.
 
 detected = {};
 messages = {};
@@ -145,6 +151,7 @@ detected = unique(detected, 'stable');
 end
 
 function utc = masterAcquisitionUtc(preprocFolder, masterDate)
+%MASTERACQUISITIONUTC Acquisition time (HH:mm) of the SNAP master product, or ''.
 utc = '';
 masterFolder = fullfile(preprocFolder,'master');
 if ~isfolder(masterFolder)
@@ -168,6 +175,7 @@ end
 end
 
 function tf = samePath(left, right)
+%SAMEPATH True if two paths are equal (case-insensitive on Windows).
 left = char(string(left));
 right = char(string(right));
 if isempty(left) || isempty(right)

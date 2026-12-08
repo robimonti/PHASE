@@ -1,7 +1,16 @@
 function report = repairStaMPSCompatibility(installationFolder)
-%REPAIRSTAMPSCOMPATIBILITY Narrow, idempotent upstream control-flow fixes.
-% Scientific selection thresholds, covariance/phase operators and weeding
-% rules are unchanged. The ps_select typo is reached when gamma_stdev_reject > 0. Original files are retained as .phase-original.
+%REPAIRSTAMPSCOMPATIBILITY Patch known control-flow bugs of StaMPS.
+%   REPORT = phase_stamps_beta.repairStaMPSCompatibility(INSTALLATIONFOLDER)
+%   edits the StaMPS MATLAB files in place, once:
+%     ps_select.m        - fix the 'sfprintf' typo;
+%     ps_weed.m          - clear error when too few PS remain to triangulate;
+%     ps_merge_patches.m - clear error when no PS remain after selection;
+%     stamps.m           - reload the no-PS flags saved by each step.
+%   REPORT has fields changed and message.
+%
+%   Scientific selection thresholds, covariance/phase operators and weeding
+%   rules are unchanged. The ps_select typo is reached when
+%   gamma_stdev_reject > 0. Original files are retained as .phase-original.
 report=struct('changed',false,'message','');changed={};
 for entry={'ps_select.m','ps_weed.m','ps_merge_patches.m','stamps.m'}
     name=entry{1};file=fullfile(char(string(installationFolder)),'matlab',name);

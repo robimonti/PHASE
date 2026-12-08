@@ -1,5 +1,10 @@
 function cfg = uiToConfig(ui, base)
-%UITOCONFIG Normalize values received from the HTML form.
+%UITOCONFIG Convert the values sent by the HTML form to a configuration.
+%   CFG = phase_stamps_beta.uiToConfig(UI, BASE) starts from BASE (default:
+%   defaultConfig) and converts each field present in UI back to the
+%   types and 0/1 conventions of input_StaMPS.mat.
+%
+%   See also phase_stamps_beta.configToUi.
 
 if nargin < 2 || isempty(base)
     base = phase_stamps_beta.defaultConfig();
@@ -66,6 +71,7 @@ cfg.ref_centre_lonlat_w = [numericValue(ui.ref_centre_lon_w, 'ref_centre_lon_w')
 end
 
 function value = logicalValue(ui, name)
+%LOGICALVALUE Value of the switch NAME as logical.
 if ~isfield(ui, name)
     value = false;
     return
@@ -81,6 +87,7 @@ end
 end
 
 function value = numericValue(raw, name)
+%NUMERICVALUE Convert RAW to a number, or raise an error naming NAME.
 if isnumeric(raw) && isscalar(raw)
     value = double(raw);
 else
@@ -93,6 +100,7 @@ end
 end
 
 function out = vectorValue(ui, name)
+%VECTORVALUE Parse the space-separated vector field NAME.
 if ~isfield(ui, name)
     out = '[]';
     return

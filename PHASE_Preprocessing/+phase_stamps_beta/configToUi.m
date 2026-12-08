@@ -1,5 +1,11 @@
 function ui = configToUi(cfg)
-%CONFIGTOUI Convert MAT-compatible values to JSON-safe form controls.
+%CONFIGTOUI Convert a StaMPS configuration to form values.
+%   UI = phase_stamps_beta.configToUi(CFG) returns the values as the HTML
+%   form shows them: numbers and vectors as text, the 0/1 flags of the
+%   PHASE 6 file as switches, the initial date as yyyy-MM-dd and the
+%   reference centres split into longitude and latitude.
+%
+%   See also phase_stamps_beta.uiToConfig.
 
 ui = struct();
 ui.psi_polygon = cfg.psi_polygon;
@@ -41,6 +47,7 @@ ui.ref_centre_lat_w = scalarText(cfg.ref_centre_lonlat_w(2));
 end
 
 function out = scalarText(value)
+%SCALARTEXT Number as text (Inf, -Inf and NaN included).
 if ischar(value) || isstring(value)
     out = char(string(value));
 elseif isinf(value)
@@ -53,6 +60,7 @@ end
 end
 
 function out = vectorText(value)
+%VECTORTEXT Vector as space-separated text, or '[]'.
 if ischar(value) || isstring(value)
     out = char(string(value));
 elseif isempty(value)

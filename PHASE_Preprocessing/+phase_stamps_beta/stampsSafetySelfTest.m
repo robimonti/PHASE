@@ -1,5 +1,9 @@
 function stampsSafetySelfTest(stampsRoot)
-%STAMPSSAFETYSELFTEST Exercise patched upstream files on temporary fixtures.
+%STAMPSSAFETYSELFTEST Self-test of repairStaMPSCompatibility.
+%   phase_stamps_beta.stampsSafetySelfTest(STAMPSROOT) patches copies of
+%   the StaMPS files of STAMPSROOT and checks, on small fixtures, that the
+%   patches are idempotent, that an empty merge and a two-point weeding
+%   fail with clear errors, and that flags saved by a step are kept.
 oldPath=path;oldDir=pwd;folder=tempname;mkdir(folder);
 cleanup=onCleanup(@()finish(oldPath,oldDir,folder)); %#ok<NASGU>
 runtime=fullfile(folder,'runtime');matlabDir=fullfile(runtime,'matlab');mkdir(matlabDir);
@@ -59,12 +63,15 @@ assert(flags.stamps_step_no_ps(4)==1,'The caller overwrote the no-PS flag.');
 fprintf('StaMPS safety regressions passed: empty merge, two-point weeding, saved flags and idempotency.\n');
 end
 function writeText(file,text)
+%WRITETEXT Write TEXT to FILE ('\n' becomes a newline).
 fid=fopen(file,'w');fprintf(fid,'%s',strrep(text,'\n',newline));fclose(fid);
 end
 function mustFail(action,id)
+%MUSTFAIL Assert that ACTION raises the error identifier ID.
 try,action();catch ME,assert(strcmp(ME.identifier,id),'Unexpected error [%s]: %s',ME.identifier,ME.message);return;end
 error('Expected failure: %s',id);
 end
 function finish(oldPath,oldDir,folder)
+%FINISH Restore path and folder, clear the patched functions, delete FOLDER.
 cd(oldDir);path(oldPath);clear stamps ps_weed ps_merge_patches getparm logit;rmdir(folder,'s');
 end

@@ -1,6 +1,12 @@
 function frame = radarGridMap(source, request)
-%RADARGRIDMAP Bounded viewport data from the same grid used by diagnostics.
-% Grid curves use zero-based cell boundaries, never a shifted map overlay.
+%RADARGRIDMAP Data of the radar-grid map for one view.
+%   FRAME = phase_stamps_beta.radarGridMap(SOURCE, REQUEST) selects, from
+%   the diagnostics SOURCE (exportGridDiagnostics with interactiveOnly),
+%   the PS candidates inside REQUEST.bounds (optionally of one selection
+%   stage, REQUEST.stage) and the radar grid lines crossing the view. At
+%   most 40000 points and about 90 lines per direction are returned.
+%
+%   Grid curves use zero-based cell boundaries, never a shifted map overlay.
 if nargin<2,request=struct();end
 b=source.extent;
 if isfield(request,'bounds') && ~isempty(request.bounds)
@@ -61,6 +67,7 @@ frame=struct('available',true,'extent',source.extent,'bounds',b,'points',points,
 end
 
 function xy=curve(g,az,rg)
+%CURVE Geographic coordinates of a grid line given in azimuth/range.
 az=az(:);rg=rg(:);
 if strcmp(g.mode,'grid')
     lon=g.lonF(az+1,rg+1);lat=g.latF(az+1,rg+1);

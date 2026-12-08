@@ -1,5 +1,11 @@
 function [bounds,signature]=preprocessingArea(exportRoot)
-%PREPROCESSINGAREA Exact ground AOI associated with a terrain-aware CSK export.
+%PREPROCESSINGAREA Ground AOI requested for a terrain-aware CSK export.
+%   [BOUNDS, SIGNATURE] = phase_stamps_beta.preprocessingArea(EXPORTROOT)
+%   reads phase_preprocessing_aoi.json in the SNAP export folder and
+%   returns BOUNDS = [lonMin lonMax latMin latMax] and a signature used to
+%   detect changes. Both are empty when there is no such file (e.g.
+%   Sentinel-1); a COSMO-SkyMed export without it must be preprocessed
+%   again.
 bounds=[];signature=[];
 file=fullfile(exportRoot,'phase_preprocessing_aoi.json');
 if ~isfile(file)

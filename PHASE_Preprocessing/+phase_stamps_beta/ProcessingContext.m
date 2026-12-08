@@ -1,12 +1,23 @@
 classdef ProcessingContext < handle
-    %PROCESSINGCONTEXT Bridge between the StaMPS .m runner and the hub.
-    % Lightweight properties preserve the runner's parameter interface;
-    % logging, status and TS-picker actions belong to the visible app.
+    %PROCESSINGCONTEXT Object passed to runProcessing in place of the old app.
+    %   CTX = phase_stamps_beta.ProcessingContext(OWNER, CFG) wraps the
+    %   phase_stamps_beta.App OWNER and the configuration CFG.
+    %
+    %   runProcessing was adapted from the PHASE 6 App Designer callback and
+    %   still reads values such as app.headingEditField.Value. The
+    %   properties below provide those names as plain structures holding
+    %   the CFG values, so the scientific code did not need to change.
+    %   Logging and the time-series picker are forwarded to OWNER.
+    %
+    %   See also phase_stamps_beta.runProcessing, phase_stamps_beta.App.
 
     properties
+        % --- Owner app (phase_stamps_beta.App), dataset folder, figure --
         Owner
         WorkDir
         UIFigure
+
+        % --- Former App Designer controls, as plain structs (Value, ...) --
         MessagesTextArea
         PreprocessingstatusLamp
         headingEditField
@@ -24,17 +35,22 @@ classdef ProcessingContext < handle
         StaMPSfirststepDropDown
         StaMPSlaststepDropDown
         FilenameEditField
+
+        % --- Values copied from the configuration -----------------------
         master_date
         year_0
         month_0
         day_0
         train_flag
+
+        % --- Unused placeholders kept for the runner --------------------
         TabGroup
         TSPointsTab
     end
 
     methods
         function obj = ProcessingContext(owner, cfg)
+            %PROCESSINGCONTEXT Copy the configuration values into the fields.
             obj.Owner = owner;
             obj.WorkDir = owner.WorkDir;
             obj.UIFigure = owner.UIFigure;
@@ -70,15 +86,18 @@ classdef ProcessingContext < handle
         end
 
         function log(obj, message)
+            %LOG Send MESSAGE to the app log.
             obj.Owner.appendLog(message);
         end
 
         function openTsPicker(obj)
+            %OPENTSPICKER Open the time-series picker of the app.
             obj.Owner.openTsPicker();
         end
     end
 end
 
 function out = field(value)
+%FIELD Stand-in for a UI control: struct with Value and Enable.
 out = struct('Value', value, 'Enable', 'on');
 end

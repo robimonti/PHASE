@@ -1,5 +1,13 @@
 function [cfg, info] = loadConfig(workDir)
-%LOADCONFIG Load input_StaMPS.mat and migrate fields introduced later.
+%LOADCONFIG Load the StaMPS configuration of a dataset.
+%   [CFG, INFO] = phase_stamps_beta.loadConfig(WORKDIR) reads
+%   WORKDIR/input_StaMPS.mat. Fields added after the file was written are
+%   filled in so that the former behaviour is kept (e.g. the time windows
+%   default to time_span) and are listed in INFO.migratedFields. Without a
+%   file CFG is the default configuration. INFO also has fields exists and
+%   path.
+%
+%   See also phase_stamps_beta.saveConfig.
 
 defaults = phase_stamps_beta.defaultConfig();
 matPath = fullfile(workDir, 'input_StaMPS.mat');

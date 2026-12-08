@@ -1,5 +1,9 @@
 function valueType = tsValueType(workDir, cfg)
-%TSVALUETYPE Resolve the series actually exported by the last PSI run.
+%TSVALUETYPE ps_plot series exported by the last run, or ''.
+%   VALUETYPE = phase_stamps_beta.tsValueType(WORKDIR, CFG) reads the
+%   series metadata in EXPORT; without it, the expected series is chosen
+%   from CFG and the first ps_plot_ts_<type>.mat found is used. Returns ''
+%   for wrapped-phase runs or when no series exists yet.
 valueType = '';
 if strcmp(char(string(cfg.ph_output)), 'wrapped')
     return

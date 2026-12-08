@@ -1,6 +1,14 @@
 function cleanup = renderTsPicker(workDir, host, valueType, exportName)
-%RENDERTSPICKER Native map integrated into the StaMPS TS Points section.
-% The complete export already exists; this view only exports chosen points.
+%RENDERTSPICKER Draw the time-series picker (map and point list).
+%   CLEANUP = phase_stamps_beta.renderTsPicker(WORKDIR, HOST, VALUETYPE,
+%   EXPORTNAME) loads ps_plot_ts_<VALUETYPE>.mat and draws, in the panel
+%   HOST, a map of the PS coloured by mean velocity and a list of points.
+%   Points can be clicked on the map, typed in or loaded from a file, each
+%   with a search radius; the time series of the PS around them are then
+%   exported. CLEANUP restores HOST and the figure callbacks. Requires the
+%   Mapping Toolbox.
+%
+%   The complete export already exists; this view only exports chosen points.
 
 matPath = fullfile(workDir,['ps_plot_ts_' valueType '.mat']);
 series = load(matPath,'ph_mm','lonlat','day');
@@ -200,6 +208,7 @@ end
 cleanup = @restoreMap;
 
     function button = actionButton(parent,textValue,background,foreground,callback)
+        %ACTIONBUTTON Create a styled button.
         htmlSource = fullfile(fileparts(fileparts(mfilename('fullpath'))), ...
             'phase_stamps_beta_ui','rounded_button.html');
         button = uihtml(parent,'HTMLSource',htmlSource, ...
@@ -211,17 +220,20 @@ cleanup = @restoreMap;
     end
 
     function value = cssColor(rgb)
+        %CSSCOLOR RGB triplet as a CSS colour.
         channels = round(255*rgb);
         value = sprintf('#%02X%02X%02X',channels(1),channels(2),channels(3));
     end
 
     function setButtonState(button,field,value)
+        %SETBUTTONSTATE Set a property of a button if it still exists.
         data = button.Data;
         data.(field) = value;
         button.Data = data;
     end
 
     function restoreMap()
+        %RESTOREMAP Restore HOST and the figure callbacks (the CLEANUP output).
         try
             topfig.WindowButtonDownFcn = previousClick;
             host.SizeChangedFcn = previousResize;
@@ -233,6 +245,7 @@ cleanup = @restoreMap;
     end
 
     function resizeCanvas(~,~)
+        %RESIZECANVAS Keep a minimum canvas height so the panel can scroll.
         if ~isvalid(host) || ~isvalid(canvas), return; end
         viewport = host.Position;
         canvas.Position = [0 0 max(760,viewport(3)-14) ...
@@ -240,6 +253,7 @@ cleanup = @restoreMap;
     end
 
     function togglePick(~,~)
+        %TOGGLEPICK Turn picking points on the map on or off.
         pickMode = ~pickMode;
         if pickMode
             ax.Interactions = zoomInteraction;
@@ -257,6 +271,7 @@ cleanup = @restoreMap;
     end
 
     function onMapClick(~,~)
+        %ONMAPCLICK Add the PS nearest to the clicked position.
         if ~pickMode, return; end
         cursor = topfig.CurrentPoint;
         box = getpixelposition(ax,true);
@@ -276,6 +291,7 @@ cleanup = @restoreMap;
     end
 
     function addFreePoint(~,~)
+        %ADDFREEPOINT Add a point at the typed coordinates.
         if pickMode, togglePick([],[]); end
         status.Text = 'Click a position on the map.';
         try
@@ -291,11 +307,13 @@ cleanup = @restoreMap;
     end
 
     function addManual(~,~)
+        %ADDMANUAL Add the point entered in the form.
         addPoint(nextId(),lonInput.Value,latInput.Value,radiusInput.Value);
         status.Text = 'Coordinates added to the selection.';
     end
 
     function addPoint(id,lon,lat,radius)
+        %ADDPOINT Add a point to the list and to the map.
         row = {char(string(id)),double(lon),double(lat),double(radius)};
         points.Data = [points.Data; row];
         [latLimits,lonLimits] = geolimits(ax);
@@ -308,6 +326,7 @@ cleanup = @restoreMap;
     end
 
     function id = nextId()
+        %NEXTID Next free point identifier.
         ids = string(points.Data(:,1));
         n = 1;
         while any(ids == string(sprintf('P%02d',n))), n = n+1; end
@@ -315,11 +334,13 @@ cleanup = @restoreMap;
     end
 
     function selectRow(~,event)
+        %SELECTROW Remember the selected row of the list.
         selectedRow = [];
         if ~isempty(event.Indices), selectedRow = event.Indices(1,1); end
     end
 
     function removeSelected(~,~)
+        %REMOVESELECTED Remove the selected point.
         if isempty(selectedRow) || selectedRow > size(points.Data,1)
             status.Text = 'Select a table row first.';
             return
@@ -334,6 +355,7 @@ cleanup = @restoreMap;
     end
 
     function loadList(~,~)
+        %LOADLIST Ask for a point list file and load it.
         [file,folder] = uigetfile({'*.csv','CSV files'}, ...
             'Load point list',workDir);
         if isequal(file,0), return; end
@@ -346,6 +368,7 @@ cleanup = @restoreMap;
     end
 
     function readList(pathValue)
+        %READLIST Read points (id, lon, lat, radius) from a file.
         tableValue = readtable(pathValue,'TextType','string');
         required = {'id','lon','lat'};
         if ~all(ismember(required,tableValue.Properties.VariableNames))
@@ -372,6 +395,7 @@ cleanup = @restoreMap;
     end
 
     function saveList(~,~)
+        %SAVELIST Save the point list to a file.
         if isempty(points.Data)
             status.Text = 'Select at least one point first.';
             return
@@ -384,6 +408,7 @@ cleanup = @restoreMap;
     end
 
     function result = selectionTable()
+        %SELECTIONTABLE Point list as a table.
         rows = points.Data;
         result = table(string(rows(:,1)),cell2mat(rows(:,2)), ...
             cell2mat(rows(:,3)),cell2mat(rows(:,4)), ...
@@ -391,6 +416,7 @@ cleanup = @restoreMap;
     end
 
     function exportSelected(~,~)
+        %EXPORTSELECTED Export the time series of the PS around each point.
         if isempty(points.Data)
             status.Text = 'Select at least one point first.';
             return
@@ -418,5 +444,6 @@ cleanup = @restoreMap;
 end
 
 function deleteIfPresent(pathValue)
+%DELETEIFPRESENT Delete a file if it exists.
 if isfile(pathValue), delete(pathValue); end
 end

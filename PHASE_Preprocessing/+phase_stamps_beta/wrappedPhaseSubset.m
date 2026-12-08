@@ -1,6 +1,11 @@
 function [indices, phaseRadians] = wrappedPhaseSubset(lonlat, complexPhase, center, radiusMeters)
-%WRAPPEDPHASESUBSET Select raw wrapped PS phases using a geodesic radius.
-% A zero radius means all persistent scatterers, matching the default UI.
+%WRAPPEDPHASESUBSET Wrapped phase of the PS within a radius of a centre.
+%   [INDICES, PHASERADIANS] = phase_stamps_beta.wrappedPhaseSubset(LONLAT,
+%   COMPLEXPHASE, CENTER, RADIUSMETERS) selects the PS of LONLAT within
+%   RADIUSMETERS (great-circle distance) of CENTER = [lon lat] and returns
+%   their rows and the angle of their COMPLEXPHASE.
+%
+%   A zero radius means all persistent scatterers, matching the default UI.
 
 if size(lonlat,2) < 2 || size(lonlat,1) ~= size(complexPhase,1)
     error('PHASE_StaMPS:wrappedShape', ...

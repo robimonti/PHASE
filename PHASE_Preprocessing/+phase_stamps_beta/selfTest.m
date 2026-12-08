@@ -1,5 +1,8 @@
 function report = selfTest()
-%SELFTEST Exercise configuration conversion and MAT persistence in MATLAB.
+%SELFTEST Self-test of the StaMPS configuration layer.
+%   REPORT = phase_stamps_beta.selfTest() checks the default configuration,
+%   the form and MAT round trips, validation and the schema. StaMPS itself
+%   is not needed.
 %
 % Run before the first Windows processing test:
 %   addpath('C:\path\to\PHASE\PHASE_Preprocessing')
@@ -45,6 +48,7 @@ disp(report)
 end
 
 function removeTemporary(folder)
+%REMOVETEMPORARY Delete the temporary folder, ignoring errors.
 try
     if isfolder(folder), rmdir(folder, 's'); end
 catch

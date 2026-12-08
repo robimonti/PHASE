@@ -1,5 +1,7 @@
 function equal = configsEqual(left, right)
-%CONFIGSEQUAL Compare configuration structs independent of field ordering.
+%CONFIGSEQUAL True if two StaMPS configurations are identical.
+%   EQUAL = phase_stamps_beta.configsEqual(LEFT, RIGHT) ignores the order
+%   of the fields and treats NaN values as equal.
 
 leftNames = sort(fieldnames(left));
 rightNames = sort(fieldnames(right));

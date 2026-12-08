@@ -1,5 +1,9 @@
 function folder = findStaMPSInstallation(cfg, workDir)
-%FINDSTAMPSINSTALLATION Locate a complete StaMPS clone near PHASE/dataset.
+%FINDSTAMPSINSTALLATION Find a StaMPS installation for a dataset.
+%   FOLDER = phase_stamps_beta.findStaMPSInstallation(CFG, WORKDIR) checks
+%   the configured folder, then StaMPS folders beside the PHASE
+%   installation, the project and the dataset. Returns the first folder
+%   containing matlab/stamps.m and matlab/setparm.m, or ''.
 
 candidates = {};
 if isfield(cfg,'installation_folder') && ~isempty(cfg.installation_folder)
@@ -36,12 +40,14 @@ end
 end
 
 function tf = isStaMPSRoot(folder)
+%ISSTAMPSROOT True if FOLDER looks like a StaMPS installation.
 tf = isfolder(folder) && ...
     isfile(fullfile(folder,'matlab','stamps.m')) && ...
     isfile(fullfile(folder,'matlab','setparm.m'));
 end
 
 function pathValue = canonicalPath(pathValue)
+%CANONICALPATH Absolute canonical path, or the input if it cannot be resolved.
 pathValue = char(string(pathValue));
 try
     pathValue = char(java.io.File(pathValue).getCanonicalPath());
@@ -50,6 +56,7 @@ end
 end
 
 function matches = samePath(candidate,visited)
+%SAMEPATH Which VISITED paths equal CANDIDATE (case-insensitive on Windows).
 matches = false(size(visited));
 for k = 1:numel(visited)
     if ispc

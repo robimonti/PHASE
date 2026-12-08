@@ -1,5 +1,11 @@
 function saveConfig(workDir, cfg)
-%SAVECONFIG Persist a configuration using the legacy MAT variable layout.
+%SAVECONFIG Save the StaMPS configuration of a dataset.
+%   phase_stamps_beta.saveConfig(WORKDIR, CFG) writes the fields of CFG as
+%   variables of WORKDIR/input_StaMPS.mat (the PHASE 6 layout read by
+%   runProcessing). The file is written to a temporary file and then moved
+%   into place; the previous version is kept as .bak.
+%
+%   See also phase_stamps_beta.loadConfig.
 
 matPath = fullfile(workDir, 'input_StaMPS.mat');
 if ~isfolder(workDir)

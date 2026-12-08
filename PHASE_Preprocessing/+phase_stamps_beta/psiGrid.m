@@ -1,5 +1,10 @@
 function grid = psiGrid(cfg)
-%PSIGRID Match mt_prep_snap's master parameter and geolocation selection.
+%PSIGRID Radar grid and geolocation rasters of the SNAP export.
+%   GRID = phase_stamps_beta.psiGrid(CFG) finds, as mt_prep_snap does, the
+%   master .slc.par file and the geo/*.lon and *.lat rasters of the export
+%   of CFG.master_date. GRID has fields width, height, longitude, latitude
+%   (raster paths), source, byteOrder ('ieee-be') and signature (used to
+%   detect changes of the export).
 root=phase_stamps_beta.exportPath(cfg.project_path,cfg.master_date);
 pars=dir(fullfile(root,'*slc',[cfg.master_date '.*slc.par']));
 lons=dir(fullfile(root,'geo','*.lon'));lats=dir(fullfile(root,'geo','*.lat'));
@@ -30,6 +35,7 @@ if ~isempty(area),grid.signature.preprocessingAOI=area;end
 end
 
 function out=sortEntries(out)
+%SORTENTRIES Sort dir entries by full path.
 paths=arrayfun(@(entry)fullfile(entry.folder,entry.name),out,'UniformOutput',false);
 [~,order]=sort(paths);out=out(order);
 end

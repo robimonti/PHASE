@@ -1,5 +1,9 @@
 function report = inspectStaMPSInstallation(folder, requireWindowsBinaries)
-%INSPECTSTAMPSINSTALLATION Verify the MATLAB and native StaMPS runtime.
+%INSPECTSTAMPSINSTALLATION Check that a StaMPS installation is complete.
+%   REPORT = phase_stamps_beta.inspectStaMPSInstallation(FOLDER,
+%   REQUIREWINDOWSBINARIES) checks the MATLAB entry points, mt_prep_snap
+%   and, on Windows (default) and macOS, the native executables. REPORT has
+%   fields ok, folder, errors, warnings, missingMatlab and missingBinaries.
 
 if nargin < 2
     requireWindowsBinaries = ispc;
@@ -80,6 +84,7 @@ report.ok = isempty(report.errors);
 end
 
 function pathValue = findNamedFile(root,name)
+%FINDNAMEDFILE First file called NAME below ROOT, or ''.
 pathValue = '';
 matches = dir(fullfile(root,'**',name));
 matches = matches(~[matches.isdir]);
@@ -89,5 +94,6 @@ end
 end
 
 function out = ternary(condition,yesValue,noValue)
+%TERNARY Return YESVALUE if CONDITION is true, otherwise NOVALUE.
 if condition, out = yesValue; else, out = noValue; end
 end

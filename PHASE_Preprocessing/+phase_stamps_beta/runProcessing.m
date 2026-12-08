@@ -1,7 +1,26 @@
 function result = runProcessing(app)
-%RUNPROCESSING PHASE StaMPS engine, adapted from the legacy PHASE_StaMPS app.
-% Keep export and UI integration changes here; this file is no longer a
-% byte-for-byte generated copy of the legacy callback.
+%RUNPROCESSING Run StaMPS PSI on the current dataset folder.
+%   RESULT = phase_stamps_beta.runProcessing(APP) runs in APP.WorkDir with
+%   the settings of input_StaMPS.mat. APP is a ProcessingContext. RESULT
+%   has fields ok, message and identifier; errors are caught, logged and
+%   written in full to PHASE_StaMPS_error.log.
+%
+%   Steps, as logged:
+%     1. data preparation: mt_prep_snap on the SNAP export, optionally
+%        restricted to the PSI area (preparePsiArea), and the PATCH_*
+%        folders;
+%     2. StaMPS processing from the first to the last chosen step, with the
+%        StaMPS parameters set from the configuration; before step 6 the
+%        unwrapping tools are checked, and before step 7 the TRAIN/GACOS
+%        tropospheric correction is prepared when requested;
+%     3. export: the displacement time series (ps_plot series chosen by
+%        chooseExportValueType) or the wrapped phase, in EXPORT/.
+%
+%   Adapted from the PHASE 6 PHASE_StaMPS App Designer callback. Keep
+%   export and UI integration changes here; this file is no longer a
+%   byte-for-byte copy of the legacy callback.
+%
+%   See also phase_stamps_beta.ProcessingContext, phase_stamps_beta.App.
 
 result = struct('ok', false, 'message', '', 'identifier', '');
 if ~isfolder(app.WorkDir)
@@ -14,7 +33,6 @@ workDirCleanup = onCleanup(@() restoreWorkDir(app.WorkDir)); %#ok<NASGU>
 
     app.MessagesTextArea.Value = '';
 
-    % Display a message in the UIAxes
     updateOutput(app, 'Button pressed! Running the script...');
 
     % Change lamp color to yellow (running)
@@ -1126,11 +1144,15 @@ end % source all the softwares and prepare the data
 end
 
 
+%% Local helpers
+
 function updateOutput(app, message)
+%UPDATEOUTPUT Send MESSAGE to the log of the context.
 app.log(message);
 end
 
 function restoreWorkDir(workDir)
+%RESTOREWORKDIR Return to the dataset folder, ignoring errors.
 try
     if isfolder(workDir), cd(workDir); end
 catch

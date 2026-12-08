@@ -1,5 +1,12 @@
 function valueType = chooseExportValueType(choice, trainEffective, lastStep, outputKind)
-%CHOOSEEXPORTVALUETYPE Select one scientifically explicit ps_plot series.
+%CHOOSEEXPORTVALUETYPE ps_plot series exported as displacement time series.
+%   VALUETYPE = phase_stamps_beta.chooseExportValueType(CHOICE,
+%   TRAINEFFECTIVE, LASTSTEP, OUTPUTKIND) returns:
+%     'v-do'  for CHOICE 'standard' (DEM error and orbit ramps removed);
+%     'v-dao' for 'corrected' with an effective TRAIN correction;
+%     'v-dso' for 'corrected' without TRAIN, once StaMPS step 8 has run
+%             (spatially correlated look-angle error also removed).
+%   For OUTPUTKIND 'wrapped' it returns ''. Other cases raise an error.
 choice = char(string(choice));
 outputKind = char(string(outputKind));
 if strcmp(outputKind,'wrapped')

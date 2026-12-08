@@ -1,5 +1,7 @@
 function psiAreaSelfTest()
-%PSIAREASELFTEST Radar mask alignment, dataset isolation and resume safeguards.
+%PSIAREASELFTEST Self-test of the PSI area selection.
+%   phase_stamps_beta.psiAreaSelfTest() builds a tiny SNAP export and
+%   checks radar mask alignment, dataset isolation and resume safeguards.
 folder=tempname;mkdir(folder);cleanup=onCleanup(@()rmdir(folder,'s')); %#ok<NASGU>
 cfg=phase_stamps_beta.defaultConfig();cfg.project_path=folder;cfg.master_date='20200101';
 root=phase_stamps_beta.exportPath(folder,cfg.master_date);
@@ -82,20 +84,24 @@ mustFail(@()phase_stamps_beta.psiAreaMap(cfg),'PHASE:CskTerrainRebuildRequired')
 fprintf('PSI area regression passed: byte order, masks, ground AOI/halo, legacy guard, isolation, resume, invalid pixels and date line.\n');
 
     function writeRaster(extension,values)
+        %WRITERASTER Write a big-endian float32 geo raster of the fixture.
         fid=fopen(fullfile(root,'geo',['20200101.' extension]),'w','ieee-be');
         fwrite(fid,values.','single');fclose(fid);
     end
     function values=readRaster(extension)
+        %READRASTER Read back a geo raster of the fixture.
         fid=fopen(fullfile(root,'geo',['20200101.' extension]),'r','ieee-be');
         values=fread(fid,[4 3],'single=>double').';fclose(fid);
     end
 end
 
 function mustFail(action,id)
+%MUSTFAIL Assert that ACTION raises the error identifier ID.
 try,action();catch ME,assert(strcmp(ME.identifier,id),'Unexpected error: %s',ME.message);return;end
 error('PHASE:TestExpectedFailure','Expected %s.',id);
 end
 
 function writeText(path,text)
+%WRITETEXT Write TEXT to PATH ('\n' becomes a newline).
 fid=fopen(path,'w');fprintf(fid,text);fclose(fid);
 end

@@ -1,5 +1,9 @@
 function pathValue = exportPath(projectRoot, masterDate)
-%EXPORTPATH Locate SNAP's INSAR_<date> export in old or new layouts.
+%EXPORTPATH Folder of the SNAP export INSAR_<MASTERDATE>.
+%   PATHVALUE = phase_stamps_beta.exportPath(PROJECTROOT, MASTERDATE)
+%   returns the export folder in the preprocessing folder of a PHASE
+%   project, or in PROJECTROOT/PHASE_Preprocessing for a PHASE 6 folder.
+%   MASTERDATE must be yyyymmdd.
 
 projectRoot = char(string(projectRoot));
 masterDate = char(string(masterDate));

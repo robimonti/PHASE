@@ -1,5 +1,13 @@
 function report = exportGridDiagnostics(workDir, cfg, logFcn, options)
 %EXPORTGRIDDIAGNOSTICS Export radar sampling grid and PS selection history.
+%   REPORT = phase_stamps_beta.exportGridDiagnostics(WORKDIR, CFG, LOGFCN,
+%   OPTIONS) collects the initial PS candidates of all PATCH_* folders with
+%   their amplitude dispersion and the stage at which they were rejected
+%   (ps_select, weeding) or kept, and writes to EXPORT a CSV table, two maps
+%   (amplitude dispersion, stage) as PNG and FIG over the radar grid, and a
+%   JSON metadata file. OPTIONS.bounds limits the map extent;
+%   OPTIONS.interactiveOnly returns the data for radarGridMap without
+%   writing files.
 %
 % The grid is the SLC/interferometric sampling grid, not the physical SAR
 % resolution. SNAP longitude/latitude rasters are preferred. Candidate
@@ -115,6 +123,7 @@ report = struct('ok', true, 'candidateCount', height(candidateTable), ...
 end
 
 function padding=cellPadding(values)
+%CELLPADDING Largest step between neighbouring cells of a raster.
 steps=zeros(1,2);
 for dimension=1:2
     increments=abs(diff(values,1,dimension));
@@ -125,11 +134,13 @@ padding=max(sum(steps),1e-10);
 end
 
 function record = emptyRecord()
+%EMPTYRECORD Empty candidate record of one patch.
 record = struct('patch', '', 'internalId', [], 'azimuth', [], 'range', [], ...
     'lon', [], 'lat', [], 'da', [], 'passesSelect', [], 'survivesWeeding', []);
 end
 
 function record = loadPatchRecord(patchDir, patchName, width, imageLength)
+%LOADPATCHRECORD Candidates of one patch with their selection stage.
 required = {'ps1.mat','da1.mat','select1.mat','weed1.mat'};
 for k = 1:numel(required)
     path = fullfile(patchDir, required{k});
@@ -194,6 +205,7 @@ record = struct('patch', patchName, 'internalId', double(ps.ij(:,1)), ...
 end
 
 function [out, values] = concatenateRecords(records, threshold)
+%CONCATENATERECORDS Join the patch records into the candidate table.
 patch = strings(0,1); patchIndex = zeros(0,1); internalId = zeros(0,1);
 az = zeros(0,1); rg = zeros(0,1); lon = zeros(0,1); lat = zeros(0,1);
 da = zeros(0,1); passes = false(0,1); survives = false(0,1);
@@ -231,11 +243,13 @@ values = struct('patch',patch,'azimuth',az,'range',rg,'lon',lon,'lat',lat, ...
 end
 
 function [width, imageLength] = readDimensions(workDir)
+%READDIMENSIONS Width and length of the radar image.
 width = readPositiveInteger(fullfile(workDir, 'width.txt'), 'width');
 imageLength = readPositiveInteger(fullfile(workDir, 'len.txt'), 'length');
 end
 
 function value = readPositiveInteger(path, label)
+%READPOSITIVEINTEGER Positive integer read from a text file.
 if exist(path, 'file') ~= 2
     error('PHASE_StaMPS:gridDiagnosticDimensionMissing', ...
         'Radar-grid %s file is missing: %s', label, path);
@@ -248,6 +262,7 @@ end
 end
 
 function threshold = readAmplitudeThreshold(workDir, fallback)
+%READAMPLITUDETHRESHOLD Amplitude dispersion threshold used by mt_prep_snap.
 threshold = fallback;
 path = fullfile(workDir, 'selpsc.in');
 if exist(path, 'file') == 2
@@ -260,6 +275,7 @@ end
 end
 
 function source = thresholdSource(workDir)
+%THRESHOLDSOURCE Where the threshold was read from.
 if exist(fullfile(workDir,'selpsc.in'),'file') == 2
     source = 'selpsc.in';
 else
@@ -268,6 +284,7 @@ end
 end
 
 function [geo, mode, details] = loadGeolocationGrid(workDir, cfg, width, imageLength, candidates)
+%LOADGEOLOCATIONGRID Geolocation of the radar grid (SNAP rasters or candidates).
 [lonPath, latPath] = resolveGeolocationPaths(workDir, cfg);
 if ~isempty(lonPath) && ~isempty(latPath)
     [lonGrid, latGrid, byteOrder, residual] = readAndValidateGeoRasters( ...
@@ -303,6 +320,7 @@ details = struct('longitudeRaster','','latitudeRaster','', ...
 end
 
 function [lonPath, latPath] = resolveGeolocationPaths(workDir, cfg)
+%RESOLVEGEOLOCATIONPATHS Longitude and latitude rasters of the SNAP export.
 lonPath = ''; latPath = '';
 inputPath = fullfile(workDir, 'psclonlat.in');
 if exist(inputPath, 'file') == 2
@@ -339,11 +357,13 @@ end
 end
 
 function value = stripQuotes(value)
+%STRIPQUOTES Remove surrounding quotes.
 value = regexprep(value, '^["'']|["'']$', '');
 end
 
 function [lonGrid, latGrid, byteOrder, residual] = readAndValidateGeoRasters( ...
         lonPath, latPath, width, imageLength, candidates)
+%READANDVALIDATEGEORASTERS Read the geo rasters and check them against the candidates.
 expectedBytes = width * imageLength * 4;
 lonInfo = dir(lonPath); latInfo = dir(latPath);
 if lonInfo.bytes ~= expectedBytes || latInfo.bytes ~= expectedBytes
@@ -380,6 +400,7 @@ lonGrid = bestLon; latGrid = bestLat; residual = bestScore;
 end
 
 function grid = readFloatRaster(path, width, imageLength, byteOrder)
+%READFLOATRASTER Read a float32 raster of the radar grid.
 fid = fopen(path,'r',byteOrder);
 if fid < 0
     error('PHASE_StaMPS:gridDiagnosticGeoRead','Cannot open %s.',path);
@@ -389,11 +410,13 @@ grid = fread(fid,[width imageLength],'single=>double')';
 end
 
 function [azStep, rgStep] = gridSteps(imageLength, width, maximum)
+%GRIDSTEPS Grid line spacing giving at most MAXIMUM lines per direction.
 azStep = max(1,ceil(imageLength/maximum));
 rgStep = max(1,ceil(width/maximum));
 end
 
 function extent = bufferedExtent(lon, lat, bufferMetres)
+%BUFFEREDEXTENT Extent of the points enlarged by BUFFERMETRES.
 valid = isfinite(lon) & isfinite(lat);
 lon = lon(valid); lat = lat(valid);
 if isempty(lon)
@@ -408,6 +431,7 @@ extent = [min(lon)-lonBuffer max(lon)+lonBuffer ...
 end
 
 function createDaFigure(path, geo, candidates, extent, azStep, rgStep, threshold, runName, mode)
+%CREATEDAFIGURE Map of the candidates coloured by amplitude dispersion.
 fig = figure('Visible','off','Color','w','Position',[50 50 1600 1000]);
 cleanup = onCleanup(@() close(fig)); %#ok<NASGU>
 ax = geoaxes(fig); hold(ax,'on'); setBasemap(ax);
@@ -423,6 +447,7 @@ savefig(fig,strrep(path,'.png','.fig'));
 end
 
 function createStageFigure(path, geo, candidates, extent, azStep, rgStep, threshold, runName, mode)
+%CREATESTAGEFIGURE Map of the candidates coloured by selection stage.
 fig = figure('Visible','off','Color','w','Position',[50 50 1600 1000]);
 cleanup = onCleanup(@() close(fig)); %#ok<NASGU>
 ax = geoaxes(fig); hold(ax,'on'); setBasemap(ax);
@@ -446,11 +471,13 @@ savefig(fig,strrep(path,'.png','.fig'));
 end
 
 function subtitle = gridSubtitle(azStep,rgStep,mode)
+%GRIDSUBTITLE Figure subtitle describing the grid lines.
 subtitle = sprintf(['Radar sampling grid: lines every %d azimuth ', ...
     'and %d range cells; geolocation %s'],azStep,rgStep,strrep(mode,'_',' '));
 end
 
 function setBasemap(ax)
+%SETBASEMAP Satellite basemap when available.
 try
     geobasemap(ax,'satellite');
 catch
@@ -459,6 +486,7 @@ end
 end
 
 function drawRadarGrid(ax, geo, azStep, rgStep)
+%DRAWRADARGRID Draw the radar grid lines on a geographic axes.
 azBoundaries = unique([-0.5:azStep:(geo.length-0.5), geo.length-0.5]);
 rgBoundaries = unique([-0.5:rgStep:(geo.width-0.5), geo.width-0.5]);
 azCurve = linspace(-0.5,geo.length-0.5,geo.length+1);
@@ -476,6 +504,7 @@ end
 end
 
 function [lon,lat] = evaluateGeo(geo,azBoundary,rgBoundary)
+%EVALUATEGEO Geographic coordinates of azimuth/range positions.
 % Candidate indices are zero-based centres. Convert them to the one-based
 % centre coordinate system used by MATLAB interpolation. Boundaries remain
 % at +/- 0.5 around each integer-valued candidate centre.
@@ -491,6 +520,7 @@ end
 end
 
 function name = safeRunName(exportName, workDir)
+%SAFERUNNAME Run name usable in file names.
 name = regexprep(strtrim(char(string(exportName))), '[^A-Za-z0-9._-]+', '_');
 if isempty(name)
     [~,name] = fileparts(workDir);
@@ -498,6 +528,7 @@ end
 end
 
 function writeJson(path, value)
+%WRITEJSON Write VALUE as indented JSON.
 fid = fopen(path,'w','n','UTF-8');
 if fid < 0
     error('PHASE_StaMPS:gridDiagnosticMetadata','Cannot create %s.',path);

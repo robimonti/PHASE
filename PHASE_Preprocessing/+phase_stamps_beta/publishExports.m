@@ -1,6 +1,11 @@
 function destination = publishExports(workDir)
-%PUBLISHEXPORTS Copy final StaMPS products into the PHASE 7 result area.
-% The native EXPORT folder remains intact for StaMPS resume and reruns.
+%PUBLISHEXPORTS Copy the StaMPS exports into the project exports folder.
+%   DESTINATION = phase_stamps_beta.publishExports(WORKDIR) copies the
+%   files of WORKDIR/EXPORT (and psi_area.json, if any) to
+%   <project exports>/<dataset name> and returns that folder. Outside a
+%   PHASE project nothing is copied and DESTINATION is ''.
+%
+%   The native EXPORT folder remains intact for StaMPS resume and reruns.
 
 destination = '';
 projectRoot = phase_project.findRoot(workDir);

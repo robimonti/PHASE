@@ -1,5 +1,10 @@
 function messages = prepareRuntime(cfg)
-%PREPARERUNTIME Configure StaMPS/TRAIN paths in the current MATLAB process.
+%PREPARERUNTIME Set up StaMPS and TRAIN in the current MATLAB session.
+%   MESSAGES = phase_stamps_beta.prepareRuntime(CFG) checks the StaMPS
+%   installation, adds it to the MATLAB path, puts its native tools on the
+%   system PATH, repairs Triangle on Windows and adds TRAIN when found
+%   beside StaMPS or in the project. A missing TRAIN is an error only when
+%   the TRAIN correction is enabled.
 
 report = phase_stamps_beta.inspectStaMPSInstallation( ...
     cfg.installation_folder,ispc);
@@ -56,6 +61,7 @@ end
 end
 
 function root = findTrainRoot(cfg,stampsRoot)
+%FINDTRAINROOT Folder of a TRAIN installation, or ''.
 candidates = {fullfile(fileparts(stampsRoot),'TRAIN')};
 if isfield(cfg,'project_path') && ~isempty(cfg.project_path)
     candidates = [candidates, { ...
@@ -73,6 +79,7 @@ end
 end
 
 function pathValue = canonicalPath(pathValue)
+%CANONICALPATH Absolute canonical path, or the input if it cannot be resolved.
 pathValue = char(string(pathValue));
 try
     pathValue = char(java.io.File(pathValue).getCanonicalPath());
@@ -81,6 +88,7 @@ end
 end
 
 function matches = pathMatches(candidate,paths)
+%PATHMATCHES Which PATHS equal CANDIDATE (case-insensitive on Windows).
 matches = false(size(paths));
 for k = 1:numel(paths)
     if ispc

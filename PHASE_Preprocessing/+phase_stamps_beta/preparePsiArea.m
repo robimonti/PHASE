@@ -1,6 +1,15 @@
 function [mask,info] = preparePsiArea(cfg,workDir)
-%PREPAREPSIAREA Generate StaMPS's uint8 exclusion mask in radar pixel order.
-% 0 includes a pixel; 1 excludes it. Source SNAP rasters are read only.
+%PREPAREPSIAREA Build the radar-pixel mask restricting the PSI candidates.
+%   [MASK, INFO] = phase_stamps_beta.preparePsiArea(CFG, WORKDIR) writes
+%   the mask file used by mt_prep_snap and returns its path ('' when no
+%   mask is needed) and a summary (polygon, grid signature, pixel counts).
+%   Pixels are excluded when their geolocation is invalid, when they fall
+%   outside the CSK preprocessing AOI, or, for a sub-area, outside the PSI
+%   polygon. When resuming, the saved mask must still match the polygon
+%   and the SNAP export.
+%
+%   The mask is uint8 in radar pixel order: 0 includes a pixel, 1 excludes
+%   it. Source SNAP rasters are read only.
 mask='';info=struct();
 [bounds,~]=phase_stamps_beta.preprocessingArea(phase_stamps_beta.exportPath(cfg.project_path,cfg.master_date));
 isSubarea=strcmp(cfg.psi_area_mode,'subarea');
@@ -86,6 +95,7 @@ end
 end
 
 function closeFiles(handles,temporary)
+%CLOSEFILES Close the file handles and delete the temporary mask.
 for handle=handles
     if handle>0,try,fclose(handle);catch,end,end
 end

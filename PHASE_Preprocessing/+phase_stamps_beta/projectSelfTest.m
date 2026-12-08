@@ -1,5 +1,8 @@
 function projectSelfTest()
-%PROJECTSELFTEST Verify the PHASE 7 StaMPS path and export adapters.
+%PROJECTSELFTEST Self-test of the StaMPS project folder helpers.
+%   phase_stamps_beta.projectSelfTest() creates a temporary PHASE project
+%   and checks exportPath, publishExports and the detection of the
+%   project path.
 
 temporaryRoot = tempname();
 mkdir(temporaryRoot);

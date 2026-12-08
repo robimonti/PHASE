@@ -1,6 +1,12 @@
 function [status, output] = runCommandHidden(app, command, label)
 %RUNCOMMANDHIDDEN Run a shell command without opening a terminal window.
-% Output is forwarded line by line to the PHASE StaMPS Run monitor.
+%   [STATUS, OUTPUT] = phase_stamps_beta.runCommandHidden(APP, COMMAND,
+%   LABEL) runs COMMAND (text, or a cell array of arguments to quote)
+%   through cmd.exe on Windows or bash elsewhere and returns its exit
+%   status and output. LABEL names the command in the log. The current
+%   MATLAB PATH is passed on, so tools added just before are found.
+%
+%   Output is forwarded line by line to the PHASE StaMPS Run monitor.
 
 if nargin < 3 || isempty(label), label = 'External command'; end
 commandLine = buildCommandLine(command);
@@ -65,6 +71,7 @@ end
 end
 
 function commandLine = buildCommandLine(command)
+%BUILDCOMMANDLINE Command text; cell arrays are quoted and joined.
 if iscell(command)
     values = cellfun(@(value) char(string(value)),command, ...
         'UniformOutput',false);
@@ -80,14 +87,17 @@ end
 end
 
 function value = quoteWindows(value)
+%QUOTEWINDOWS Quote an argument for cmd.exe.
 value = ['"' strrep(value,'"','""') '"'];
 end
 
 function value = quotePosix(value)
+%QUOTEPOSIX Quote an argument for bash (double quotes).
 value = ['"' strrep(value,'"','\"') '"'];
 end
 
 function array = javaStrings(values)
+%JAVASTRINGS Convert a cell array of char to a java.lang.String[] array.
 array = javaArray('java.lang.String',numel(values));
 for k = 1:numel(values)
     array(k) = java.lang.String(values{k});
@@ -95,5 +105,6 @@ end
 end
 
 function closeReader(reader)
+%CLOSEREADER Close the output reader, ignoring errors.
 try, reader.close(); catch, end
 end

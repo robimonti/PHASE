@@ -1,5 +1,9 @@
 function polygon = validatePsiPolygon(polygon)
-%VALIDATEPSIPOLYGON Validate a simple geographic ring; unwrap the date line.
+%VALIDATEPSIPOLYGON Check the PSI area polygon and return it closed.
+%   POLYGON = phase_stamps_beta.validatePsiPolygon(POLYGON) requires at
+%   least three distinct valid [lon lat] vertices, a non-zero area smaller
+%   than a hemisphere and no self-intersection. Polygons crossing the date
+%   line are handled by unwrapping the longitudes.
 if ~isnumeric(polygon) || size(polygon,2)~=2 || size(polygon,1)<3 || ...
         any(~isfinite(polygon),'all') || any(abs(polygon(:,1))>180) || ...
         any(abs(polygon(:,2))>=90)
@@ -25,6 +29,7 @@ end
 end
 
 function yes=intersectSegments(a,b,c,d)
+%INTERSECTSEGMENTS True if segments AB and CD cross or touch.
 cross2=@(u,v)u(1)*v(2)-u(2)*v(1);
 o=[cross2(b-a,c-a),cross2(b-a,d-a),cross2(d-c,a-c),cross2(d-c,b-c)];
 tol=1e-12;

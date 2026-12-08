@@ -1,5 +1,10 @@
 function validatePreparedGeolocation(workDir)
-%VALIDATEPREPAREDGEOLOCATION Never resume candidates at SNAP's (0,0) NoData.
+%VALIDATEPREPAREDGEOLOCATION Refuse prepared candidates with invalid positions.
+%   phase_stamps_beta.validatePreparedGeolocation(WORKDIR) checks the
+%   lonlat of ps1.mat/ps2.mat in WORKDIR and its PATCH_* folders and raises
+%   PHASE:InvalidPreparedGeolocation if any candidate is not finite, out of
+%   range or at SNAP's (0,0) NoData position. Such data must be prepared
+%   again from step 1.
 folders=dir(fullfile(workDir,'PATCH_*'));folders=folders([folders.isdir]);
 paths=[{workDir},arrayfun(@(v)fullfile(v.folder,v.name),folders,'UniformOutput',false)];
 for k=1:numel(paths)

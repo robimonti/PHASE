@@ -1,5 +1,10 @@
 function cfg = defaultConfig()
-%DEFAULTCONFIG Canonical PHASE/StaMPS defaults, independent of the UI.
+%DEFAULTCONFIG Default StaMPS configuration.
+%   CFG = phase_stamps_beta.defaultConfig() returns one field per variable
+%   of input_StaMPS.mat, with the PHASE defaults. As in the PHASE 6 file,
+%   several switches use 0 for "on" (e.g. stamps_preparation, train_flag).
+%
+%   See also phase_stamps_beta.schema, phase_stamps_beta.loadConfig.
 
 cfg = struct();
 cfg.stamps_preparation = 0;

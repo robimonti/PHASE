@@ -1,36 +1,67 @@
 classdef App < handle
-    %APP Controller for the HTML/CSS/JavaScript PHASE StaMPS beta.
+    %APP Controller of the StaMPS PSI user interface.
+    %   APP = phase_stamps_beta.App(WORKDIR, LAUNCHERDIR) opens the StaMPS
+    %   module in its own window for the dataset folder WORKDIR (an
+    %   ASC_*/DES_* folder created by Preprocessing). LAUNCHERDIR is the
+    %   folder holding the interface files (phase_stamps_beta_ui).
+    %   APP = phase_stamps_beta.App(WORKDIR, LAUNCHERDIR, PARENT) embeds the
+    %   interface in the container PARENT (used by the PHASE hub).
+    %
+    %   The interface is an HTML page shown in a uihtml component. The page
+    %   sends events handled by onHtmlEvent; this class answers by pushing
+    %   the full state with sendState. The processing itself is done by
+    %   phase_stamps_beta.runProcessing through a ProcessingContext.
+    %   Besides the configuration and the run, the app manages the map of
+    %   the PSI area, the radar-grid diagnostic map and the time-series
+    %   picker, shown in a MATLAB panel over the page.
+    %
+    %   The configuration is stored as input_StaMPS.mat in the dataset
+    %   folder. Values detected from the data are shown as unsaved changes;
+    %   Start saves them automatically.
+    %
+    %   See also phase_stamps_beta.runProcessing,
+    %   phase_stamps_beta.ProcessingContext, phase_hub.App.
 
     properties (SetAccess = private)
-        UIFigure
-        HTML
-        HostContainer
-        ContentGrid
-        OwnsFigure = true
-        WorkDir
-        LauncherDir
-        UiDir
-        Config
-        SavedConfig
-        AutoDetectedFields = {}
-        Logs = {}
-        Status = 'idle'
-        StatusDetail = 'Ready'
-        IsDirty = false
-        IsRunning = false
-        TSPickerOverlay = []
-        TSPickerContainer = []
-        TSPickerCleanup = []
-        LiveLogFile = ''
-        LiveLogUrl = ''
-        DiaryActive = false
-        MapTileBusy = false
-        GridMapSource = []
-        GridMapBusy = false
+        % --- User interface ---------------------------------------------
+        UIFigure                % Figure hosting the interface
+        HTML                    % uihtml component with the page
+        HostContainer           % Container the interface is placed in
+        ContentGrid             % 1x1 grid holding HTML inside the container
+        OwnsFigure = true       % False when embedded in the hub
+
+        % --- Folders and configuration -----------------------------------
+        WorkDir                 % StaMPS dataset folder
+        LauncherDir             % Folder holding the interface files
+        UiDir                   % Writable copy of the HTML interface
+        Config                  % Configuration shown in the interface
+        SavedConfig             % Configuration last saved to disk
+        AutoDetectedFields = {} % Fields filled in from the data
+
+        % --- Run state and logs ------------------------------------------
+        Logs = {}               % Log entries (time, message)
+        Status = 'idle'         % idle | saved | running | success | error
+        StatusDetail = 'Ready'  % Text shown next to the status
+        IsDirty = false         % Visible configuration differs from saved one
+        IsRunning = false       % A run is in progress
+        LiveLogFile = ''        % Command-window diary of the current run
+        LiveLogUrl = ''         % Same file, relative to the HTML page
+        DiaryActive = false     % The diary is recording
+
+        % --- Time-series picker ------------------------------------------
+        TSPickerOverlay = []    % Panel shown over the page
+        TSPickerContainer = []  % Panel the picker is drawn in
+        TSPickerCleanup = []    % Function closing the picker
+
+        % --- Maps ----------------------------------------------------------
+        MapTileBusy = false     % A satellite-tile download is in progress
+        GridMapSource = []      % Cached radar-grid diagnostics
+        GridMapBusy = false     % A radar-grid map operation is running
     end
 
     methods
         function obj = App(workDir, launcherDir, parent)
+            %APP Load and auto-complete the configuration, then build the interface.
             obj.WorkDir = char(java.io.File(workDir).getCanonicalPath());
             obj.LauncherDir = launcherDir;
             obj.UiDir = phase_project.uiRuntime( ...
@@ -94,6 +125,7 @@ classdef App < handle
         end
 
         function appendLog(obj, message)
+            %APPENDLOG Add a timestamped line to the log, the console and the page.
             message = char(string(message));
             timestamp = char(datetime('now', 'Format', 'HH:mm:ss'));
             entry = struct('time', timestamp, 'message', message);
@@ -112,6 +144,8 @@ classdef App < handle
         end
 
         function openTsPicker(obj)
+            %OPENTSPICKER Show the time-series picker over the page.
+            %   Also called by the processing context during a run.
             try
                 obj.closeTsPicker();
                 if isempty(obj.TSPickerOverlay) || ~isvalid(obj.TSPickerOverlay)
@@ -132,6 +166,7 @@ classdef App < handle
         end
 
         function delete(obj)
+            %DELETE Close the picker, stop the diary and remove the interface.
             obj.closeTsPicker();
             obj.endLiveDiary();
             try
@@ -154,7 +189,10 @@ classdef App < handle
     end
 
     methods (Access = private)
+        %% Interface events
         function onHtmlEvent(obj, event)
+            %ONHTMLEVENT Dispatch an event sent by the HTML page.
+            %   Errors are logged and shown in a dialog; the app stays usable.
             try
                 name = char(string(event.HTMLEventName));
                 payload = event.HTMLEventData;
@@ -219,7 +257,9 @@ classdef App < handle
             end
         end
 
+        %% Configuration
         function loadFromDisk(obj)
+            %LOADFROMDISK Reload input_StaMPS.mat and auto-detect missing values.
             if obj.IsRunning, return; end
             [loaded, info] = phase_stamps_beta.loadConfig(obj.WorkDir);
             [detected, fields, messages] = ...
@@ -244,6 +284,7 @@ classdef App < handle
         end
 
         function saveFromPayload(obj, payload)
+            %SAVEFROMPAYLOAD Validate and save the configuration sent by the page.
             if obj.IsRunning, return; end
             candidate = obj.configFromPayload(payload);
             [errors, warnings] = phase_stamps_beta.validateConfig(candidate, false);
@@ -262,7 +303,70 @@ classdef App < handle
             obj.sendState();
         end
 
+        function browseFromPayload(obj, payload)
+            %BROWSEFROMPAYLOAD Choose a folder for the StaMPS installation or project path.
+            if obj.IsRunning, return; end
+            obj.updateFromPayload(payload);
+            if ~isstruct(payload) || ~isfield(payload, 'field')
+                error('PHASE_StaMPS_beta:missingBrowseField', 'Browse action has no target field.');
+            end
+            fieldName = char(string(payload.field));
+            if ~any(strcmp(fieldName, {'installation_folder','project_path'}))
+                error('PHASE_StaMPS_beta:invalidBrowseField', 'Unsupported path field: %s', fieldName);
+            end
+            startFolder = obj.WorkDir;
+            if isfield(obj.Config, fieldName) && isfolder(obj.Config.(fieldName))
+                startFolder = obj.Config.(fieldName);
+            end
+            selected = uigetdir(startFolder, ['Select ' strrep(fieldName, '_', ' ')]);
+            if ~isequal(selected, 0)
+                obj.Config.(fieldName) = selected;
+                obj.IsDirty = true;
+                obj.Status = 'idle';
+                obj.StatusDetail = 'Unsaved changes';
+                obj.sendState();
+            end
+        end
+
+        function updateFromPayload(obj, payload)
+            %UPDATEFROMPAYLOAD Accept edits from the page without saving them.
+            obj.Config = obj.configFromPayload(payload);
+            obj.IsDirty = isempty(obj.SavedConfig) || ...
+                ~phase_stamps_beta.configsEqual(obj.Config, obj.SavedConfig);
+        end
+
+        function cfg = configFromPayload(obj, payload)
+            %CONFIGFROMPAYLOAD Configuration contained in an event payload.
+            if ~isstruct(payload) || ~isfield(payload, 'config')
+                error('PHASE_StaMPS_beta:missingConfig', 'The interface did not send a configuration.');
+            end
+            cfg = phase_stamps_beta.uiToConfig(payload.config, obj.Config);
+        end
+
+        function candidate = routePsiDataset(obj,candidate)
+            %ROUTEPSIDATASET Switch to the dataset folder of the selected PSI area.
+            %   A PSI area smaller than the full dataset is processed in its own
+            %   folder (see psiAreaWorkDir); the hub is told about the new folder.
+            [target,candidate] = phase_stamps_beta.psiAreaWorkDir(obj.WorkDir,candidate);
+            target=char(java.io.File(target).getCanonicalPath());
+            if strcmp(target,obj.WorkDir),return;end
+            obj.closeTsPicker();
+            if ~isfolder(target),mkdir(target);end
+            obj.WorkDir=target;
+            obj.GridMapSource=[];
+            obj.SavedConfig=[];obj.IsDirty=true;
+            obj.configureLiveLog();
+            obj.appendLog(['PSI dataset selected: ' target]);
+            if ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App')
+                obj.UIFigure.UserData.adoptStampsDataset(target);
+            end
+        end
+
+        %% Processing run
         function startFromPayload(obj, payload)
+            %STARTFROMPAYLOAD Save if needed, prepare the runtime and run StaMPS.
+            %   After a successful run the exports are copied to the project and the
+            %   next stage is offered.
             if obj.IsRunning, return; end
             candidate = obj.configFromPayload(payload);
             [errors, warnings] = phase_stamps_beta.validateConfig(candidate, true);
@@ -341,6 +445,7 @@ classdef App < handle
         end
 
         function offerModelLaunch(obj)
+            %OFFERMODELLAUNCH Offer Displacement Modeling once StaMPS has finished.
             if ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App')
                 obj.UIFigure.UserData.offerNextStage('stamps');
             else
@@ -350,60 +455,9 @@ classdef App < handle
             end
         end
 
-        function browseFromPayload(obj, payload)
-            if obj.IsRunning, return; end
-            obj.updateFromPayload(payload);
-            if ~isstruct(payload) || ~isfield(payload, 'field')
-                error('PHASE_StaMPS_beta:missingBrowseField', 'Browse action has no target field.');
-            end
-            fieldName = char(string(payload.field));
-            if ~any(strcmp(fieldName, {'installation_folder','project_path'}))
-                error('PHASE_StaMPS_beta:invalidBrowseField', 'Unsupported path field: %s', fieldName);
-            end
-            startFolder = obj.WorkDir;
-            if isfield(obj.Config, fieldName) && isfolder(obj.Config.(fieldName))
-                startFolder = obj.Config.(fieldName);
-            end
-            selected = uigetdir(startFolder, ['Select ' strrep(fieldName, '_', ' ')]);
-            if ~isequal(selected, 0)
-                obj.Config.(fieldName) = selected;
-                obj.IsDirty = true;
-                obj.Status = 'idle';
-                obj.StatusDetail = 'Unsaved changes';
-                obj.sendState();
-            end
-        end
-
-        function updateFromPayload(obj, payload)
-            obj.Config = obj.configFromPayload(payload);
-            obj.IsDirty = isempty(obj.SavedConfig) || ...
-                ~phase_stamps_beta.configsEqual(obj.Config, obj.SavedConfig);
-        end
-
-        function cfg = configFromPayload(obj, payload)
-            if ~isstruct(payload) || ~isfield(payload, 'config')
-                error('PHASE_StaMPS_beta:missingConfig', 'The interface did not send a configuration.');
-            end
-            cfg = phase_stamps_beta.uiToConfig(payload.config, obj.Config);
-        end
-
-        function candidate = routePsiDataset(obj,candidate)
-            [target,candidate] = phase_stamps_beta.psiAreaWorkDir(obj.WorkDir,candidate);
-            target=char(java.io.File(target).getCanonicalPath());
-            if strcmp(target,obj.WorkDir),return;end
-            obj.closeTsPicker();
-            if ~isfolder(target),mkdir(target);end
-            obj.WorkDir=target;
-            obj.GridMapSource=[];
-            obj.SavedConfig=[];obj.IsDirty=true;
-            obj.configureLiveLog();
-            obj.appendLog(['PSI dataset selected: ' target]);
-            if ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App')
-                obj.UIFigure.UserData.adoptStampsDataset(target);
-            end
-        end
-
+        %% Maps
         function refreshPsiMap(obj)
+            %REFRESHPSIMAP Send the dataset footprint and PSI area to the map.
             try
                 data=phase_stamps_beta.psiAreaMap(obj.Config);
             catch ME
@@ -413,6 +467,7 @@ classdef App < handle
         end
 
         function updateGridMap(obj,payload)
+            %UPDATEGRIDMAP Send the radar-grid diagnostic map for the requested view.
             if obj.IsRunning||obj.GridMapBusy,return;end
             obj.GridMapBusy=true;cleanup=onCleanup(@()obj.finishGridMapOperation()); %#ok<NASGU>
             try
@@ -430,6 +485,7 @@ classdef App < handle
         end
 
         function exportGridMap(obj,payload)
+            %EXPORTGRIDMAP Export the radar-grid maps (PNG, FIG) and candidate CSV.
             if obj.IsRunning||obj.GridMapBusy,return;end
             obj.GridMapBusy=true;cleanup=onCleanup(@()obj.finishGridMapOperation()); %#ok<NASGU>
             try
@@ -451,10 +507,12 @@ classdef App < handle
         end
 
         function finishGridMapOperation(obj)
+            %FINISHGRIDMAPOPERATION Clear the busy flag of the radar-grid map.
             if isvalid(obj),obj.GridMapBusy=false;end
         end
 
         function cachePsiTiles(obj,payload)
+            %CACHEPSITILES Download satellite map tiles requested by the page.
             if obj.MapTileBusy || ~isstruct(payload) || ~isfield(payload,'requests'),return;end
             obj.MapTileBusy=true;
             try
@@ -467,7 +525,9 @@ classdef App < handle
             obj.MapTileBusy=false;
         end
 
+        %% Interface state and logs
         function sendState(obj)
+            %SENDSTATE Send the complete state to the page.
             if isempty(obj.HTML) || ~isvalid(obj.HTML), return; end
             state = struct();
             state.kind = 'state';
@@ -492,6 +552,7 @@ classdef App < handle
         end
 
         function configureLiveLog(obj)
+            %CONFIGURELIVELOG Choose the diary file for this session.
             runtimeDir = fullfile(obj.UiDir,'runtime_logs');
             if ~isfolder(runtimeDir), mkdir(runtimeDir); end
             token = char(java.util.UUID.randomUUID());
@@ -501,6 +562,7 @@ classdef App < handle
         end
 
         function beginLiveDiary(obj)
+            %BEGINLIVEDIARY Start recording the command window to the live log.
             obj.endLiveDiary();
             if isempty(obj.LiveLogFile), obj.configureLiveLog(); end
             try
@@ -515,6 +577,7 @@ classdef App < handle
         end
 
         function endLiveDiary(obj)
+            %ENDLIVEDIARY Stop recording and copy the log into the project.
             if ~obj.DiaryActive, return; end
             try, diary off; catch, end
             obj.DiaryActive = false;
@@ -531,7 +594,18 @@ classdef App < handle
             end
         end
 
+        function showError(obj, titleText, message)
+            %SHOWERROR Show an error dialog, or a warning if no figure is available.
+            try
+                uialert(obj.UIFigure, char(string(message)), titleText);
+            catch
+                warning('%s: %s', titleText, char(string(message)));
+            end
+        end
+
+        %% Time-series picker
         function createTsPickerOverlay(obj)
+            %CREATETSPICKEROVERLAY Create the hidden panel that hosts the picker.
             if ~isempty(obj.TSPickerOverlay) && isvalid(obj.TSPickerOverlay)
                 return
             end
@@ -546,6 +620,7 @@ classdef App < handle
         end
 
         function layoutTsPickerOverlay(obj)
+            %LAYOUTTSPICKEROVERLAY Place the picker panel beside the page sidebar.
             if isempty(obj.TSPickerOverlay) || ~isvalid(obj.TSPickerOverlay) || ...
                     isempty(obj.UIFigure) || ~isvalid(obj.UIFigure)
                 return
@@ -561,6 +636,7 @@ classdef App < handle
         end
 
         function closeTsPicker(obj)
+            %CLOSETSPICKER Close the picker and hide its panel.
             if ~isempty(obj.TSPickerCleanup)
                 try, obj.TSPickerCleanup(); catch, end
                 obj.TSPickerCleanup = [];
@@ -569,18 +645,12 @@ classdef App < handle
                 obj.TSPickerOverlay.Visible = 'off';
             end
         end
-
-        function showError(obj, titleText, message)
-            try
-                uialert(obj.UIFigure, char(string(message)), titleText);
-            catch
-                warning('%s: %s', titleText, char(string(message)));
-            end
-        end
     end
 end
 
+%% Local helpers
 function pos = centeredPosition(width, height)
+%CENTEREDPOSITION Figure position of WIDTHxHEIGHT centred on the screen.
 screen = get(groot, 'ScreenSize');
 width = min(width, max(1000, screen(3) - 80));
 height = min(height, max(700, screen(4) - 120));
@@ -588,10 +658,12 @@ pos = [max(20, (screen(3)-width)/2), max(40, (screen(4)-height)/2), width, heigh
 end
 
 function out = ternary(condition, yesValue, noValue)
+%TERNARY Return YESVALUE if CONDITION is true, otherwise NOVALUE.
 if condition, out = yesValue; else, out = noValue; end
 end
 
 function openFolder(pathValue)
+%OPENFOLDER Open a folder in the system file browser.
 if ispc
     winopen(pathValue);
 else
@@ -601,6 +673,7 @@ end
 end
 
 function openFile(pathValue)
+%OPENFILE Open a file with the default application.
 if ispc
     winopen(pathValue);
 else

@@ -1,5 +1,8 @@
 function out = schema()
-%SCHEMA UI metadata kept outside both the HTML and the processing engine.
+%SCHEMA Description of the settings shown in the StaMPS interface.
+%   OUT = phase_stamps_beta.schema() describes each setting (id, label,
+%   group, control type, unit, help text, options and whether it is an
+%   advanced setting). The HTML page builds its form from it.
 
 items = repmat(item('', '', '', '', '', '', {}, false), 0, 1);
 
@@ -132,6 +135,7 @@ out = struct('groups', groups, 'items', items);
 end
 
 function s = item(id, label, group, type, unit, help, options, advanced)
+%ITEM Description of one setting.
 s = struct('id', id, 'label', label, 'group', group, 'type', type, ...
     'unit', unit, 'help', help, 'options', {options}, 'advanced', advanced);
 end

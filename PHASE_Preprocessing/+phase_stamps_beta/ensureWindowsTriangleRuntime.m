@@ -1,7 +1,13 @@
 function messages = ensureWindowsTriangleRuntime(stampsRoot)
-%ENSUREWINDOWSTRIANGLERUNTIME Repair older managed installs before StaMPS.
-% The upstream Windows binaries archive does not bundle MinGW DLLs. Keep
-% Triangle's dependencies beside triangle.exe, avoiding a global PATH edit.
+%ENSUREWINDOWSTRIANGLERUNTIME Make sure Triangle runs on Windows.
+%   MESSAGES = phase_stamps_beta.ensureWindowsTriangleRuntime(STAMPSROOT)
+%   copies the MinGW DLLs needed by triangle.exe from the PHASE Portable
+%   Git runtime next to the executable when missing, then triangulates a
+%   three-point test. Returns the repairs made; does nothing outside
+%   Windows.
+%
+%   The upstream Windows binaries archive does not bundle MinGW DLLs. Keep
+%   Triangle's dependencies beside triangle.exe, avoiding a global PATH edit.
 
 messages = {};
 if ~ispc
