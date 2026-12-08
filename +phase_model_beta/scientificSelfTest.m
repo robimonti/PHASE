@@ -1,6 +1,11 @@
 function scientificSelfTest()
-%SCIENTIFICSELFTEST Small synthetic checks for model reporting and CRS logic.
-% Run in MATLAB with the Mapping Toolbox before a scientific release.
+%SCIENTIFICSELFTEST Synthetic checks of the CRS and anomaly logic.
+%   phase_model_beta.scientificSelfTest() checks that the dominant UTM zone
+%   is selected for an AOI crossing a zone boundary, that projection round
+%   trips are exact, and that modelAnomalies labels persistent contrasts and
+%   ignores single-epoch ones.
+%
+%   Run in MATLAB with the Mapping Toolbox before a scientific release.
 
 % Most of this AOI is east of the 6-degree boundary (UTM zone 32).
 aoi = [5.9 45; 6.4 45; 6.4 45.2; 5.9 45.2; 5.9 45];

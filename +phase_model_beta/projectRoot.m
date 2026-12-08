@@ -1,5 +1,6 @@
 function root = projectRoot()
-%PROJECTROOT Absolute PHASE folder containing the standalone Model beta.
+%PROJECTROOT PHASE installation folder (parent of this package).
+%   ROOT = phase_model_beta.projectRoot()
 
 packageFolder = fileparts(mfilename('fullpath'));
 root = fileparts(packageFolder);

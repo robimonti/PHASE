@@ -1,5 +1,12 @@
 function config = uiToConfig(payload)
-%UITOCONFIG Convert HTML form values into the typed Model configuration.
+%UITOCONFIG Convert the values sent by the HTML form to a configuration.
+%   CONFIG = phase_model_beta.uiToConfig(PAYLOAD) starts from the default
+%   configuration and converts each schema field found in PAYLOAD to its
+%   type (boolean, number with empty meaning NaN, date, text). It also
+%   copies the hidden custom-model settings and the AOI polygon, and clears
+%   covariance values whose method is 'auto'.
+%
+%   See also phase_model_beta.configToUi, phase_model_beta.schema.
 
 config = phase_model_beta.defaultConfig();
 definition = phase_model_beta.schema();
@@ -60,6 +67,7 @@ end
 end
 
 function value = numericMatrix(raw)
+%NUMERICMATRIX Convert a JSON-decoded coordinate list to an N-by-2 matrix.
 if isempty(raw)
     value = zeros(0,2);
 elseif iscell(raw)

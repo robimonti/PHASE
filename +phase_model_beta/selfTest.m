@@ -1,5 +1,13 @@
 function result = selfTest()
-%SELFTEST Verify that the standalone Model beta runtime is complete.
+%SELFTEST Check that the Displacement Modeling runtime is complete.
+%   RESULT = phase_model_beta.selfTest() checks that the required files
+%   exist (launcher, package, MATLAB functions, geoSplinter binaries, UI),
+%   that a configuration survives a save/load round trip and validates, and
+%   that the PS extent of a small sample file is estimated correctly.
+%   RESULT has fields ok, message and engine.
+%
+%   See also phase_model_beta.geoSplinterSelfTest,
+%   phase_model_beta.scientificSelfTest, phase_model_beta.queryPointsSelfTest.
 
 rootDir = phase_model_beta.projectRoot();
 required = {
@@ -79,6 +87,7 @@ fprintf('%s\n', result.message);
 end
 
 function removeTemporary(folder)
+%REMOVETEMPORARY Delete the temporary folder, ignoring errors.
 try
     if isfolder(folder), rmdir(folder,'s'); end
 catch

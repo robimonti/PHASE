@@ -1,20 +1,31 @@
 classdef ProcessingEngine < dynamicprops
-    %PROCESSINGENGINE Native .m-only backend for PHASE displacement modelling.
-    % The visible App owns the UI; this object owns configuration, progress,
-    % cancellation and the unchanged scientific modelling sequence.
+    %PROCESSINGENGINE Displacement Modeling engine (no user interface).
+    %   ENGINE = phase_model_beta.ProcessingEngine(CONFIG, CONFIGROOT,
+    %   OUTPUTROOT) creates an engine for the configuration CONFIG (default:
+    %   phase_model_beta.defaultConfig). Each configuration field becomes a
+    %   dynamic property of the engine, so the modelling code below can read
+    %   it as app.<field>, exactly as in the former App Designer callback.
+    %   ENGINE.run() then performs the complete modelling sequence.
+    %
+    %   phase_model_beta.App owns the interface; this object owns the
+    %   configuration, progress reporting, cancellation and the scientific
+    %   sequence, which is kept unchanged from the validated application.
+    %
+    %   See also phase_model_beta.App, phase_model_beta.applyConfigToEngine.
 
     properties
-        ConfigRoot = ''
-        OutputRoot = ''
-        outputDir = ''
-        StopRequested = false
-        ReportFormattingErrors = {}
-        ExternalLogCallback = []
-        ExternalProgressCallback = []
+        ConfigRoot = ''              % Folder holding input_model.mat
+        OutputRoot = ''              % Folder receiving output_<n> runs
+        outputDir = ''               % Output folder of the last run
+        StopRequested = false        % Set by the interface to cancel a run
+        ReportFormattingErrors = {}  % Non-fatal Excel formatting problems
+        ExternalLogCallback = []     % f(message), log messages to the UI
+        ExternalProgressCallback = [] % f(progress), progress to the UI
     end
 
     methods
         function app = ProcessingEngine(config,configRoot,outputRoot)
+            %PROCESSINGENGINE Create the engine and apply CONFIG.
             if nargin < 1 || isempty(config)
                 config = phase_model_beta.defaultConfig();
             end
@@ -24,6 +35,9 @@ classdef ProcessingEngine < dynamicprops
         end
 
         function applyConfig(app,config)
+            %APPLYCONFIG Copy every field of CONFIG to an engine property.
+            %   Missing properties are created on the fly; the Python path
+            %   is resolved to an executable.
             if ~isstruct(config) || ~isscalar(config)
                 error('PHASE_Model_beta:invalidEngineConfig', ...
                     'The model configuration must be a scalar structure.');
@@ -38,6 +52,10 @@ classdef ProcessingEngine < dynamicprops
         end
 
         function notifyBetaProgress(app,percentage,phase)
+            %NOTIFYBETAPROGRESS Report progress and honour a stop request.
+            %   Sends PERCENTAGE and the PHASE text to the interface
+            %   callbacks, then raises PHASE_Model_beta:hardStopped if the
+            %   user asked to stop. Called between modelling steps.
             progress = struct('percentage',double(percentage), ...
                 'phase',char(string(phase)));
             if ~isempty(app.ExternalProgressCallback)
@@ -51,6 +69,22 @@ classdef ProcessingEngine < dynamicprops
         end
 
         function run(app)
+            %RUN Run the complete displacement modelling sequence.
+            %   Steps, as numbered in the code below:
+            %     0. prepare MATLAB paths, Python and report dependencies;
+            %     1. read the user inputs from the configuration;
+            %     2. import the PS time series and the AOI;
+            %     3. create the next output_<n> folder;
+            %     4. prepare the data (projection, AOI selection, centreline);
+            %     5. model each PS time series in time ('temporal' types);
+            %     6. fit the spatio-temporal model ('spatialDET'/'spatialSTC'),
+            %        with the automatic or the custom deterministic model;
+            %     7. collect report variables and write GeoTIFF rasters;
+            %     8. interpolate time series at the query points;
+            %     10. write the Excel report; each sheet is filled by a
+            %         pythonScripts/reportSheet<n>.py script.
+            %   Progress is reported through notifyBetaProgress. Any error is
+            %   reported to the interface and rethrown.
 
 
             % set figures always to light mode

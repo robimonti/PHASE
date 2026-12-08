@@ -1,5 +1,11 @@
 function [status, output] = runCommandHidden(app, commandLine, label)
-%RUNCOMMANDHIDDEN Execute report helpers without opening a terminal window.
+%RUNCOMMANDHIDDEN Run a shell command without opening a terminal window.
+%   [STATUS, OUTPUT] = phase_model_beta.runCommandHidden(APP, COMMANDLINE,
+%   LABEL) runs COMMANDLINE through cmd.exe (Windows) or /bin/sh and returns
+%   its exit status and combined stdout/stderr text. Each output line is
+%   forwarded to APP.ExternalLogCallback (or printed) as it arrives. If
+%   APP.StopRequested becomes true, the process is killed and the run stops.
+%   LABEL names the command in error messages.
 
 if nargin < 3 || isempty(label)
     label = 'External command';
@@ -53,6 +59,7 @@ end
 end
 
 function array = javaStrings(values)
+%JAVASTRINGS Convert a cell array of char to a java.lang.String[] array.
 array = javaArray('java.lang.String',numel(values));
 for k = 1:numel(values)
     array(k) = java.lang.String(values{k});
@@ -60,6 +67,7 @@ end
 end
 
 function forwardLog(app, message)
+%FORWARDLOG Send MESSAGE to the app log callback, or print it.
 try
     callback = app.ExternalLogCallback;
     if ~isempty(callback)

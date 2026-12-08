@@ -1,5 +1,11 @@
 function result = geoSplinterSelfTest()
-%GEOSPLINTERSELFTEST Exercise the native analysis binary on a tiny dataset.
+%GEOSPLINTERSELFTEST Run the geoSplinter analysis binary on a tiny dataset.
+%   RESULT = phase_model_beta.geoSplinterSelfTest() writes a six-sample time
+%   series, creates its job file, runs geoSplinter_analysis for the current
+%   platform and checks that all six output files exist. The data lives in
+%   an absolute temporary folder, as in real projects, to catch path
+%   problems. RESULT has fields ok, message and executable; failures raise
+%   PHASE_Model_beta:geoSplinterSelfTestFailed.
 
 runtimeRoot = phase_model_beta.projectRoot();
 functionsDir = fullfile(runtimeRoot,'MatlabFunctions');
@@ -68,6 +74,7 @@ fprintf('%s\n',result.message);
 end
 
 function removeTestFolder(folder)
+%REMOVETESTFOLDER Delete the temporary test folder, ignoring errors.
 try
     if isfolder(folder), rmdir(folder,'s'); end
 catch

@@ -1,5 +1,9 @@
 function exportFigure(fig,pathValue)
-%EXPORTFIGURE Reliably render a report figure before Python embeds it.
+%EXPORTFIGURE Save a report figure as PNG (300 dpi) and as .fig.
+%   phase_model_beta.exportFigure(FIG, PATHVALUE) writes FIG to the PNG file
+%   PATHVALUE (exportgraphics, or print as a fallback) and a .fig copy next
+%   to it. It raises PHASE_Model_beta:figureExportFailed if the PNG is
+%   missing or empty, since Python later embeds it in the Excel report.
 
 folder = fileparts(pathValue);
 if ~isfolder(folder), mkdir(folder); end

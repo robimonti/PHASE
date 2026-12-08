@@ -1,9 +1,13 @@
 function executable = resolvePythonPath(configured)
-%RESOLVEPYTHONPATH Reuse the Python selected by the PHASE Windows installer.
-%
-% A saved input_model.mat remains authoritative. Before one exists, the
-% standalone Model beta reads %APPDATA%\PHASE\python.txt, which is written by
-% the installer and shared with the preprocessing and StaMPS modules.
+%RESOLVEPYTHONPATH Python interpreter used for the Excel report.
+%   EXECUTABLE = phase_model_beta.resolvePythonPath(CONFIGURED) returns, in
+%   order of preference:
+%     1. CONFIGURED, if not empty: a saved input_model.mat remains authoritative;
+%     2. the PHASE_PYTHON environment variable;
+%     3. on Windows, the path in %APPDATA%\PHASE\python.txt, written by the
+%        installer and shared with the Preprocessing and StaMPS modules;
+%     4. 'python' on Windows, 'python3' elsewhere.
+%   Surrounding double quotes are removed.
 
 if nargin < 1
     configured = '';
@@ -40,6 +44,7 @@ end
 end
 
 function value = stripOuterQuotes(value)
+%STRIPOUTERQUOTES Remove one pair of surrounding double quotes.
 if numel(value) >= 2 && value(1) == '"' && value(end) == '"'
     value = value(2:end-1);
 end

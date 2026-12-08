@@ -1,5 +1,10 @@
 function applyConfigToEngine(engine,config)
-%APPLYCONFIGTOENGINE Apply typed configuration to the native model runner.
+%APPLYCONFIGTOENGINE Apply a Model configuration to the processing engine.
+%   phase_model_beta.applyConfigToEngine(ENGINE, CONFIG) checks that ENGINE
+%   is a valid phase_model_beta.ProcessingEngine and CONFIG a scalar
+%   structure, then calls ENGINE.applyConfig(CONFIG).
+%
+%   See also phase_model_beta.ProcessingEngine.
 
 if isempty(engine) || ~isvalid(engine)
     error('PHASE_Model_beta:engineUnavailable', ...

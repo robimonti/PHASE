@@ -1,5 +1,10 @@
 function points=parseQueryPoints(raw)
-%PARSEQUERYPOINTS Validate manually entered station IDs and WGS84 coordinates.
+%PARSEQUERYPOINTS Parse and validate the query points entered in the UI.
+%   POINTS = phase_model_beta.parseQueryPoints(RAW) decodes the JSON list
+%   RAW of {id, longitude, latitude} objects and returns a table with
+%   variables id, longitude and latitude. IDs must be non-empty, unique
+%   (case-insensitive) and usable as file names; coordinates must be valid
+%   WGS84 values. Errors raise PHASE_Model_beta:queryPoints.
 try
     entries=jsondecode(char(string(raw)));
 catch

@@ -1,5 +1,15 @@
 function [lonlat,segments,info] = readAoiShapefile(filepathAOI,filepathIN)
-%READAOISHAPEFILE Read the selected AOI as geographic polygon segments.
+%READAOISHAPEFILE Read the AOI shapefile as WGS84 polygons.
+%   [LONLAT, SEGMENTS, INFO] = phase_model_beta.readAoiShapefile(FILEPATHAOI)
+%   reads the polygon shapefile FILEPATHAOI. SEGMENTS is a cell array of
+%   closed N-by-2 [lon lat] polygons, one per part; LONLAT joins them,
+%   separated by NaN rows. INFO has fields coordinateType ('geographic' or
+%   'projected'), partCount and bounds ([lonMin lonMax latMin latMax]).
+%   The second argument FILEPATHIN is accepted but not used.
+%
+%   The shapefile must have a .prj file with a WGS84 geographic CRS or a
+%   projected CRS based on WGS84. Parts with fewer than three distinct
+%   vertices are ignored.
 %
 % The standalone map and the numerical engine call this same function so
 % the geometry displayed to the user is the geometry used to select PS.
@@ -98,6 +108,7 @@ info = struct( ...
 end
 
 function coordinates = removeConsecutiveDuplicates(coordinates)
+%REMOVECONSECUTIVEDUPLICATES Drop vertices equal to the previous one.
 if size(coordinates,1)<2, return; end
 keep = [true; any(diff(coordinates,1,1)~=0,2)];
 coordinates = coordinates(keep,:);

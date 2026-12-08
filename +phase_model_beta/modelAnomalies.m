@@ -1,7 +1,20 @@
 function result = modelAnomalies(displacement,uncertainty)
-%MODELANOMALIES Explore deformation contrasting with the modelled AOI field.
-% This is a descriptive, AOI-relative score, not a hazard probability or
-% a statistical p-value. A regular 1D/2D grid samples length/area evenly.
+%MODELANOMALIES Flag points whose modelled deformation stands out in the AOI.
+%   RESULT = phase_model_beta.modelAnomalies(DISPLACEMENT, UNCERTAINTY)
+%   takes points-by-epochs matrices of modelled displacement and its
+%   uncertainty. For each epoch the contrast with the AOI median is divided
+%   by a robust scale (the larger of 1.4826*MAD and the median uncertainty).
+%   RESULT has fields:
+%     baseline, scale    - per-epoch median and scale
+%     peakDeviationMm    - largest absolute contrast of each point
+%     peakContrast       - largest standardized contrast of each point
+%     persistence        - fraction of epochs with contrast >= 3
+%     class              - 'typical', 'transient' or 'persistent'
+%   A point is labelled only if two consecutive epochs reach contrast 3;
+%   it is 'persistent' when persistence is at least 0.2.
+%
+%   This is a descriptive, AOI-relative score, not a hazard probability or
+%   a statistical p-value. A regular 1D/2D grid samples length/area evenly.
 
 if ~ismatrix(displacement) || isempty(displacement) || ...
         ~isequal(size(displacement),size(uncertainty))

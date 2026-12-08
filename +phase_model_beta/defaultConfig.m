@@ -1,5 +1,10 @@
 function config = defaultConfig()
-%DEFAULTCONFIG Defaults matching the validated PHASE Model application.
+%DEFAULTCONFIG Default Displacement Modeling configuration.
+%   CONFIG = phase_model_beta.defaultConfig() returns a structure with one
+%   field per setting and the defaults of the validated PHASE Model
+%   application. NaN means "not set" (automatic or unused value).
+%
+%   See also phase_model_beta.schema, phase_model_beta.loadConfig.
 
 config = struct( ...
     'filepathIN','', ...

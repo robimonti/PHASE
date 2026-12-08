@@ -1,5 +1,11 @@
 function assertReportComplete(app,folder)
-%ASSERTREPORTCOMPLETE Formatting failure cannot become a successful run.
+%ASSERTREPORTCOMPLETE Fail the run if any Excel formatting step failed.
+%   phase_model_beta.assertReportComplete(APP, FOLDER) raises
+%   PHASE_Model_beta:reportIncomplete when APP.ReportFormattingErrors is not
+%   empty. Results and workbook are already saved in FOLDER; the error makes
+%   sure an incomplete report is never reported as a successful run.
+%
+%   See also phase_model_beta.runReportCommand.
 if ~isempty(app.ReportFormattingErrors)
     error('PHASE_Model_beta:reportIncomplete', ...
         ['Modelling results and workbook were saved in %s, but %d report formatting step(s) failed. ' ...

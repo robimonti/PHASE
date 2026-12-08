@@ -1,5 +1,11 @@
 function [errors,warnings] = validateConfig(config,forRun)
-%VALIDATECONFIG Validate visible Model settings before save or execution.
+%VALIDATECONFIG Check a Model configuration before saving or running.
+%   [ERRORS, WARNINGS] = phase_model_beta.validateConfig(CONFIG, FORRUN)
+%   returns cell arrays of messages. With FORRUN false (default) the checks
+%   needed to save are made, so a configuration can be saved before an
+%   input file is chosen; with FORRUN true the input and Python files must
+%   also exist. Scientific options are checked by
+%   phase_model_science.options.
 
 if nargin < 2, forRun = false; end
 errors = {};
@@ -179,6 +185,9 @@ end
 end
 
 function errors = validateTemporalThreshold(config,methodName,valueName,predicate,message)
+%VALIDATETEMPORALTHRESHOLD Check an auto/manual setting and its manual value.
+%   The method field METHODNAME must be 'auto' or 'manual'; when manual,
+%   the value field VALUENAME must be finite and satisfy PREDICATE.
 errors = {};
 method = config.(methodName);
 if ~any(strcmp(method,{'auto','manual'}))
@@ -192,6 +201,7 @@ end
 end
 
 function errors = validateDeterministic(config,dimension)
+%VALIDATEDETERMINISTIC Check the manual DET settings of DIMENSION ('1D'/'2D').
 errors = {};
 suffix = ['DET' dimension];
 noiseMethod = config.(['varNoise_' suffix]);

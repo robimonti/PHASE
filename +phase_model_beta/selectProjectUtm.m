@@ -1,6 +1,11 @@
 function [crs,utmZone,epsgCode] = selectProjectUtm(lonlatAOI)
-%SELECTPROJECTUTM Choose one metric CRS for the complete modelling domain.
-% Adjacent UTM zones are projected into the zone covering most AOI area.
+%SELECTPROJECTUTM Choose the UTM projection for the modelling domain.
+%   [CRS, UTMZONE, EPSGCODE] = phase_model_beta.selectProjectUtm(LONLATAOI)
+%   returns the WGS84 UTM projcrs covering most of the area of the AOI
+%   polygon LONLATAOI ([lon lat] rows), its zone label (e.g. '32 T') and
+%   EPSG code. An AOI spanning adjacent zones is projected into the dominant
+%   one. AOIs crossing the antimeridian or the equator, polar AOIs and AOIs
+%   wider than the adjacent zones raise an error.
 
 valid = all(isfinite(lonlatAOI),2);
 vertices = double(lonlatAOI(valid,:));

@@ -1,5 +1,14 @@
 function schema = schema()
-%SCHEMA Visible metadata for the standalone PHASE Model interface.
+%SCHEMA Description of the settings shown in the Modeling interface.
+%   SCHEMA = phase_model_beta.schema() returns a structure with fields:
+%     version - PHASE version shown in the interface
+%     groups  - panels (id, title, kicker, subtitle)
+%     fields  - settings (id, label, type, group, description, browse,
+%               options, optionLabels, unit)
+%   The HTML page builds its form from this structure; uiToConfig uses the
+%   field types to convert the values it sends back.
+%
+%   See also phase_model_beta.defaultConfig, phase_model_beta.uiToConfig.
 
 schema.version = phase_project.displayVersion();
 schema.groups = [
@@ -208,10 +217,12 @@ schema.fields = [
 end
 
 function value = group(id,title,kicker,subtitle)
+%GROUP Description of one panel of the interface.
 value = struct('id',id,'title',title,'kicker',kicker,'subtitle',subtitle);
 end
 
 function value = field(id,label,type,groupId,description,browse,options,labels,unit)
+%FIELD Description of one setting of the interface.
 value = struct( ...
     'id',id,'label',label,'type',type,'group',groupId, ...
     'description',description,'browse',browse, ...

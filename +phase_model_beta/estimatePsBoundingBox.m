@@ -1,5 +1,10 @@
 function bounds = estimatePsBoundingBox(filepath)
-%ESTIMATEPSBOUNDINGBOX Read the complete PS extent from PHASE XLSX/CSV.
+%ESTIMATEPSBOUNDINGBOX Geographic extent of the PS in a time-series file.
+%   BOUNDS = phase_model_beta.estimatePsBoundingBox(FILEPATH) reads the
+%   PHASE XLSX or CSV time series FILEPATH (longitude and latitude in
+%   columns 2 and 3, data from row 3) and returns
+%   BOUNDS = [lonMin lonMax latMin latMax], padded by 0.5% of each range.
+%   Invalid coordinates are ignored.
 
 filepath = char(string(filepath));
 if isempty(strtrim(filepath)) || ~isfile(filepath)

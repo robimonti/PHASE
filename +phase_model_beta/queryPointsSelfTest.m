@@ -1,5 +1,10 @@
 function queryPointsSelfTest()
-%QUERYPOINTSSELFTEST GUI/TXT equivalence and input validation.
+%QUERYPOINTSSELFTEST Self-test of the manual query points.
+%   phase_model_beta.queryPointsSelfTest() checks that points entered in
+%   the interface are written to the TXT file without loss, survive a
+%   save/load round trip, produce a .bak on re-save, and that invalid lists
+%   (empty, out of range, missing values, path characters, duplicate IDs)
+%   are rejected.
 folder=tempname;mkdir(folder);cleanup=onCleanup(@() rmdir(folder,'s')); %#ok<NASGU>
 c=phase_model_beta.defaultConfig();c.flag_tsExtr=true;c.queryPointSource='manual';
 c.queryPoints='[{"id":"GNSS_01","longitude":152.20890917,"latitude":-4.23823009},{"id":"GNSS_02","longitude":152.21,"latitude":-4.24}]';

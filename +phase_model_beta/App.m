@@ -1,39 +1,66 @@
 classdef App < handle
-    %APP Liquid Glass controller around the editable PHASE Model engine.
+    %APP Controller of the Displacement Modeling user interface.
+    %   APP = phase_model_beta.App() opens the Modeling module in its own
+    %   window, using the installation folder for configuration and outputs.
+    %   APP = phase_model_beta.App(ROOTDIR, PROJECTDIR) works on the PHASE
+    %   project PROJECTDIR with the code installed in ROOTDIR.
+    %   APP = phase_model_beta.App(ROOTDIR, PROJECTDIR, PARENT) embeds the
+    %   interface in the container PARENT (used by the PHASE hub).
+    %
+    %   The interface is an HTML page (phase_model_beta_ui) shown in a
+    %   uihtml component. The page sends events (save, start, browse, map
+    %   edits, ...) handled by onHtmlEvent; this class answers by pushing
+    %   the full state (sendState) or a light status update (sendStatus).
+    %   The numerical work is done by phase_model_beta.ProcessingEngine.
+    %
+    %   The configuration is stored as input_model.mat in the project and
+    %   must be saved before a run can start.
+    %
+    %   See also phase_model_beta.ProcessingEngine, phase_hub.App.
 
     properties (SetAccess = private)
-        UIFigure
-        HTML
-        HostContainer
-        ContentGrid
-        OwnsFigure = true
-        Engine
-        RootDir
-        ProjectDir
-        UiDir
-        Config
-        SavedConfig
-        Logs = {}
-        Status = 'idle'
-        StatusDetail = 'Initialising PHASE Model'
-        IsDirty = false
-        IsRunning = false
-        StopRequested = false
-        RunStartedAt = []
+        % --- User interface ---------------------------------------------
+        UIFigure                % Figure hosting the interface
+        HTML                    % uihtml component with the Model page
+        HostContainer           % Container the interface is placed in
+        ContentGrid             % 1x1 grid holding HTML inside the container
+        OwnsFigure = true       % False when embedded in the hub
+
+        % --- Engine, folders and configuration ---------------------------
+        Engine                  % phase_model_beta.ProcessingEngine
+        RootDir                 % Installation folder (code)
+        ProjectDir              % Project folder (data), or RootDir
+        UiDir                   % Writable copy of the HTML interface
+        Config                  % Configuration shown in the interface
+        SavedConfig             % Configuration last saved to disk
+
+        % --- Run state and logs ------------------------------------------
+        Logs = {}               % Recent log entries (time, message)
+        Status = 'idle'         % idle | saved | running | success | stopped | error
+        StatusDetail = 'Initialising PHASE Model' % Text shown next to the status
+        IsDirty = false         % Visible configuration differs from saved one
+        IsRunning = false       % A modelling run is in progress
+        StopRequested = false   % The user pressed Stop during the run
+        RunStartedAt = []       % Start time of the current run
         Progress = struct('percentage',0,'phase','Ready', ...
             'elapsedSeconds',0)
-        LiveLogFile = ''
-        LiveLogUrl = ''
-        DiaryActive = false
-        MapBase
-        MapPolygon
-        MapPsExtent = zeros(0,2)
-        MapAoiFootprints = struct([])
-        MapTileBusy = false
+        LiveLogFile = ''        % Command-window diary of the current run
+        LiveLogUrl = ''         % Same file, relative to the HTML page
+        DiaryActive = false     % The diary is recording
+
+        % --- Map ------------------------------------------------------------
+        MapBase                 % Coastline vectors for the map background
+        MapPolygon              % AOI polygon (lon, lat), closed
+        MapPsExtent = zeros(0,2) % Bounding box of the PS in the input file
+        MapAoiFootprints = struct([]) % Parts of the AOI shapefile
+        MapTileBusy = false     % A satellite-tile download is in progress
     end
 
     methods
         function obj = App(rootDir,projectDir,parent)
+            %APP Load the configuration, build the interface and create the engine.
+            %   Engine creation errors are shown in the interface instead of
+            %   aborting, so the user can fix the configuration.
             if nargin < 1 || isempty(rootDir)
                 rootDir = phase_model_beta.projectRoot();
             end
@@ -115,6 +142,7 @@ classdef App < handle
         end
 
         function appendLog(obj,message)
+            %APPENDLOG Add a timestamped line to the log panel (last 800 kept).
             message = char(string(message));
             if isempty(strtrim(message)), return; end
             entry = struct( ...
@@ -134,6 +162,7 @@ classdef App < handle
         end
 
         function delete(obj)
+            %DELETE Stop the diary, delete the engine and remove the interface.
             obj.endDiary();
             try
                 if ~isempty(obj.Engine) && isvalid(obj.Engine)
@@ -155,7 +184,10 @@ classdef App < handle
     end
 
     methods (Access = private)
+        %% Interface events
         function onHtmlEvent(obj,event)
+            %ONHTMLEVENT Dispatch an event sent by the HTML page.
+            %   Errors are logged and shown in a dialog; the app stays usable.
             try
                 name = lower(char(string(event.HTMLEventName)));
                 payload = event.HTMLEventData;
@@ -202,7 +234,22 @@ classdef App < handle
             end
         end
 
+        function config = payloadConfig(~,payload)
+            %PAYLOADCONFIG Convert the configuration sent by the page to MATLAB types.
+            if isstruct(payload) && isfield(payload,'config')
+                payload = payload.config;
+            end
+            if ~isstruct(payload)
+                error('PHASE_Model_beta:missingConfig', ...
+                    'The interface did not send a configuration.');
+            end
+            config = phase_model_beta.uiToConfig(payload);
+        end
+
+        %% Configuration
         function updateFromPayload(obj,payload)
+            %UPDATEFROMPAYLOAD Accept edits from the page without saving them.
+            %   A new input file resets the AOI to the extent of its PS.
             candidate = obj.payloadConfig(payload);
             inputChanged = ~strcmp(char(string(candidate.filepathIN)), ...
                 char(string(obj.Config.filepathIN)));
@@ -221,6 +268,7 @@ classdef App < handle
         end
 
         function saveFromPayload(obj,payload)
+            %SAVEFROMPAYLOAD Validate and save the configuration to input_model.mat.
             if obj.IsRunning, return; end
             candidate = obj.payloadConfig(payload);
             [errors,warnings] = phase_model_beta.validateConfig(candidate,false);
@@ -241,6 +289,7 @@ classdef App < handle
         end
 
         function loadFromDisk(obj)
+            %LOADFROMDISK Reload the saved configuration, discarding unsaved edits.
             if obj.IsRunning, return; end
             [candidate,info] = phase_model_beta.loadConfig(obj.ProjectDir);
             if ~info.exists
@@ -262,7 +311,69 @@ classdef App < handle
             obj.sendState();
         end
 
+        function browseFromPayload(obj,payload)
+            %BROWSEFROMPAYLOAD Open a file/folder dialog for one configuration field.
+            %   Supported fields: filepathIN, pythonPath, filepathAOI, filepath_EXTR,
+            %   customFunctionFile and coherence_dir.
+            if obj.IsRunning, return; end
+            if isstruct(payload) && isfield(payload,'config')
+                obj.updateFromPayload(payload.config);
+            end
+            fieldName = char(string(payload.field));
+            selected = '';
+            switch fieldName
+                case 'filepathIN'
+                    startFolder = obj.ProjectDir;
+                    if ~strcmp(obj.ProjectDir,obj.RootDir)
+                        projectPaths = phase_project.paths(obj.ProjectDir);
+                        startFolder = projectPaths.exports;
+                    end
+                    [file,path] = uigetfile({'*.xlsx;*.csv','Time-series files (*.xlsx, *.csv)'}, ...
+                        'Select displacement time series',startFolder);
+                    if ~isequal(file,0), selected = fullfile(path,file); end
+                case 'pythonPath'
+                    [file,path] = uigetfile({'*','Python executable'}, ...
+                        'Select Python executable');
+                    if ~isequal(file,0), selected = fullfile(path,file); end
+                case 'filepathAOI'
+                    [file,path] = uigetfile({'*.shp','Shapefile (*.shp)'}, ...
+                        'Select AOI shapefile',obj.ProjectDir);
+                    if ~isequal(file,0), selected = fullfile(path,file); end
+                case 'filepath_EXTR'
+                    [file,path] = uigetfile({'*.txt;*.csv','Query-point files (*.txt, *.csv)'}, ...
+                        'Select query-points file',obj.ProjectDir);
+                    if ~isequal(file,0), selected = fullfile(path,file); end
+                case 'customFunctionFile'
+                    [file,path] = uigetfile({'*.m','MATLAB model function (*.m)'}, ...
+                        'Select custom deterministic model',obj.ProjectDir);
+                    if ~isequal(file,0), selected = fullfile(path,file); end
+                case 'coherence_dir'
+                    value = uigetdir(obj.ProjectDir,'Select coherence folder');
+                    if ~isequal(value,0), selected = value; end
+                otherwise
+                    error('PHASE_Model_beta:invalidBrowseField', ...
+                        'Unsupported browse field: %s',fieldName);
+            end
+            if isempty(selected), return; end
+            obj.Config.(fieldName) = selected;
+            if strcmp(fieldName,'filepathIN')
+                obj.applyDefaultPsBounds(true);
+            elseif strcmp(fieldName,'filepathAOI')
+                obj.Config.flag_AOIbb = false;
+            end
+            obj.refreshMapAoi(true);
+            obj.IsDirty = ~phase_model_beta.configsEqual(obj.Config,obj.SavedConfig);
+            obj.Status = 'idle';
+            obj.StatusDetail = 'Unsaved changes';
+            obj.sendState();
+        end
+
+        %% Processing run
         function startFromPayload(obj,payload)
+            %STARTFROMPAYLOAD Run the model with the saved configuration.
+            %   The visible configuration must be valid and identical to the saved
+            %   one. The run is synchronous; its output is recorded in a diary that
+            %   the page shows live and that is copied to the project log folder.
             if obj.IsRunning, return; end
             candidate = obj.payloadConfig(payload);
             [errors,warnings] = phase_model_beta.validateConfig(candidate,true);
@@ -324,61 +435,32 @@ classdef App < handle
             obj.sendState();
         end
 
-        function browseFromPayload(obj,payload)
-            if obj.IsRunning, return; end
-            if isstruct(payload) && isfield(payload,'config')
-                obj.updateFromPayload(payload.config);
+        function requestHardStop(obj)
+            %REQUESTHARDSTOP Ask the engine to stop at its next safe checkpoint.
+            if ~obj.IsRunning || obj.StopRequested, return; end
+            obj.StopRequested = true;
+            if ~isempty(obj.Engine) && isvalid(obj.Engine)
+                obj.Engine.StopRequested = true;
             end
-            fieldName = char(string(payload.field));
-            selected = '';
-            switch fieldName
-                case 'filepathIN'
-                    startFolder = obj.ProjectDir;
-                    if ~strcmp(obj.ProjectDir,obj.RootDir)
-                        projectPaths = phase_project.paths(obj.ProjectDir);
-                        startFolder = projectPaths.exports;
-                    end
-                    [file,path] = uigetfile({'*.xlsx;*.csv','Time-series files (*.xlsx, *.csv)'}, ...
-                        'Select displacement time series',startFolder);
-                    if ~isequal(file,0), selected = fullfile(path,file); end
-                case 'pythonPath'
-                    [file,path] = uigetfile({'*','Python executable'}, ...
-                        'Select Python executable');
-                    if ~isequal(file,0), selected = fullfile(path,file); end
-                case 'filepathAOI'
-                    [file,path] = uigetfile({'*.shp','Shapefile (*.shp)'}, ...
-                        'Select AOI shapefile',obj.ProjectDir);
-                    if ~isequal(file,0), selected = fullfile(path,file); end
-                case 'filepath_EXTR'
-                    [file,path] = uigetfile({'*.txt;*.csv','Query-point files (*.txt, *.csv)'}, ...
-                        'Select query-points file',obj.ProjectDir);
-                    if ~isequal(file,0), selected = fullfile(path,file); end
-                case 'customFunctionFile'
-                    [file,path] = uigetfile({'*.m','MATLAB model function (*.m)'}, ...
-                        'Select custom deterministic model',obj.ProjectDir);
-                    if ~isequal(file,0), selected = fullfile(path,file); end
-                case 'coherence_dir'
-                    value = uigetdir(obj.ProjectDir,'Select coherence folder');
-                    if ~isequal(value,0), selected = value; end
-                otherwise
-                    error('PHASE_Model_beta:invalidBrowseField', ...
-                        'Unsupported browse field: %s',fieldName);
-            end
-            if isempty(selected), return; end
-            obj.Config.(fieldName) = selected;
-            if strcmp(fieldName,'filepathIN')
-                obj.applyDefaultPsBounds(true);
-            elseif strcmp(fieldName,'filepathAOI')
-                obj.Config.flag_AOIbb = false;
-            end
-            obj.refreshMapAoi(true);
-            obj.IsDirty = ~phase_model_beta.configsEqual(obj.Config,obj.SavedConfig);
-            obj.Status = 'idle';
-            obj.StatusDetail = 'Unsaved changes';
-            obj.sendState();
+            obj.StatusDetail = 'Hard stop requested; stopping at the next safe checkpoint';
+            obj.Progress.phase = 'Stopping…';
+            obj.appendLog('HARD STOP requested by the user.');
+            obj.sendStatus();
+            drawnow;
         end
 
+        function onProgress(obj,progress)
+            %ONPROGRESS Engine progress callback: update and send the status.
+            obj.Progress.percentage = max(0,min(100,double(progress.percentage)));
+            obj.Progress.phase = char(string(progress.phase));
+            obj.Progress.elapsedSeconds = elapsedSeconds(obj.RunStartedAt);
+            obj.StatusDetail = obj.Progress.phase;
+            obj.sendStatus();
+        end
+
+        %% Area of interest and map
         function estimatePsBoundsFromPayload(obj,payload)
+            %ESTIMATEPSBOUNDSFROMPAYLOAD Set the AOI to the full extent of the PS.
             if obj.IsRunning, return; end
             candidate = obj.payloadConfig(payload);
             bounds = phase_model_beta.estimatePsBoundingBox(candidate.filepathIN);
@@ -401,6 +483,9 @@ classdef App < handle
         end
 
         function applyDefaultPsBounds(obj,force)
+            %APPLYDEFAULTPSBOUNDS Show the PS extent and use it as AOI if none is set.
+            %   An existing AOI polygon or shapefile is never replaced. FORCE is
+            %   accepted for compatibility and currently has no effect.
             if nargin < 2, force = false; end
             inputPath = char(string(obj.Config.filepathIN));
             obj.MapPsExtent = zeros(0,2);
@@ -438,6 +523,8 @@ classdef App < handle
         end
 
         function refreshMapAoi(obj,logFailures)
+            %REFRESHMAPAOI Update the map AOI from the polygon or the shapefile.
+            %   With LOGFAILURES true, the outcome is reported in the log.
             if nargin < 2, logFailures = false; end
             obj.MapAoiFootprints = struct([]);
             if obj.Config.flag_AOIbb
@@ -474,20 +561,8 @@ classdef App < handle
             end
         end
 
-        function requestHardStop(obj)
-            if ~obj.IsRunning || obj.StopRequested, return; end
-            obj.StopRequested = true;
-            if ~isempty(obj.Engine) && isvalid(obj.Engine)
-                obj.Engine.StopRequested = true;
-            end
-            obj.StatusDetail = 'Hard stop requested; stopping at the next safe checkpoint';
-            obj.Progress.phase = 'Stopping…';
-            obj.appendLog('HARD STOP requested by the user.');
-            obj.sendStatus();
-            drawnow;
-        end
-
         function mapAoiChanged(obj,payload)
+            %MAPAOICHANGED Store the AOI polygon drawn on the map.
             if obj.IsRunning, return; end
             if ~isstruct(payload) || ~isfield(payload,'polygon') || ~isfield(payload,'bbox')
                 error('PHASE_Model_beta:invalidMapAOI', ...
@@ -521,6 +596,9 @@ classdef App < handle
         end
 
         function cacheMapTiles(obj,payload)
+            %CACHEMAPTILES Download satellite map tiles requested by the page.
+            %   Runs pythonScripts/cache_phase_map_tiles.py (at most 120 tiles per
+            %   request). On failure the page falls back to the vector map.
             if obj.MapTileBusy || ~isstruct(payload) || ~isfield(payload,'requests'), return; end
             requests = payload.requests;
             if isempty(requests), return; end
@@ -560,26 +638,9 @@ classdef App < handle
             obj.MapTileBusy = false;
         end
 
-        function config = payloadConfig(~,payload)
-            if isstruct(payload) && isfield(payload,'config')
-                payload = payload.config;
-            end
-            if ~isstruct(payload)
-                error('PHASE_Model_beta:missingConfig', ...
-                    'The interface did not send a configuration.');
-            end
-            config = phase_model_beta.uiToConfig(payload);
-        end
-
-        function onProgress(obj,progress)
-            obj.Progress.percentage = max(0,min(100,double(progress.percentage)));
-            obj.Progress.phase = char(string(progress.phase));
-            obj.Progress.elapsedSeconds = elapsedSeconds(obj.RunStartedAt);
-            obj.StatusDetail = obj.Progress.phase;
-            obj.sendStatus();
-        end
-
+        %% Interface state
         function sendState(obj)
+            %SENDSTATE Send the complete state (schema, configuration, map, logs).
             if isempty(obj.HTML) || ~isvalid(obj.HTML), return; end
             if isempty(obj.MapPsExtent)
                 mapFootprints = struct([]);
@@ -616,6 +677,7 @@ classdef App < handle
         end
 
         function sendStatus(obj)
+            %SENDSTATUS Send only status and progress, cheap enough during a run.
             if isempty(obj.HTML) || ~isvalid(obj.HTML), return; end
             state = struct( ...
                 'status',obj.Status, ...
@@ -630,7 +692,17 @@ classdef App < handle
             end
         end
 
+        function showError(obj,titleText,message)
+            %SHOWERROR Show an error dialog, ignoring failures (e.g. figure closed).
+            try
+                uialert(obj.UIFigure,message,titleText,'Icon','error');
+            catch
+            end
+        end
+
+        %% Logs and assets
         function configureLiveLog(obj)
+            %CONFIGURELIVELOG Choose the diary file for this session.
             runtimeDir = fullfile(obj.UiDir,'runtime_logs');
             if ~isfolder(runtimeDir), mkdir(runtimeDir); end
             fileName = ['model_' char(datetime('now','Format','yyyyMMdd_HHmmss_SSS')) '.log'];
@@ -639,6 +711,7 @@ classdef App < handle
         end
 
         function beginDiary(obj)
+            %BEGINDIARY Start recording the command window to the live log.
             obj.endDiary();
             try
                 if isfile(obj.LiveLogFile), delete(obj.LiveLogFile); end
@@ -651,6 +724,7 @@ classdef App < handle
         end
 
         function endDiary(obj)
+            %ENDDIARY Stop recording and copy the log into the project.
             if ~obj.DiaryActive, return; end
             try, diary off; catch, end
             obj.DiaryActive = false;
@@ -667,6 +741,7 @@ classdef App < handle
         end
 
         function ensureAssets(obj)
+            %ENSUREASSETS Copy logos and the shared map script next to the page.
             assetsDir = fullfile(obj.UiDir,'assets');
             if ~isfolder(assetsDir), mkdir(assetsDir); end
             assets = {
@@ -696,17 +771,12 @@ classdef App < handle
                     'Could not prepare the local Model map runtime: %s', message);
             end
         end
-
-        function showError(obj,titleText,message)
-            try
-                uialert(obj.UIFigure,message,titleText,'Icon','error');
-            catch
-            end
-        end
     end
 end
 
+%% Local helpers
 function position = centeredPosition(width,height)
+%CENTEREDPOSITION Figure position of WIDTHxHEIGHT centred on the screen.
 screen = get(groot,'ScreenSize');
 width = min(width,max(1000,screen(3)-80));
 height = min(height,max(720,screen(4)-100));
@@ -714,14 +784,17 @@ position = [max(1,(screen(3)-width)/2) max(1,(screen(4)-height)/2) width height]
 end
 
 function value = ternary(condition,whenTrue,whenFalse)
+%TERNARY Return WHENTRUE if CONDITION is true, otherwise WHENFALSE.
 if condition, value = whenTrue; else, value = whenFalse; end
 end
 
 function value = elapsedSeconds(startedAt)
+%ELAPSEDSECONDS Seconds since STARTEDAT (0 if empty).
 if isempty(startedAt), value = 0; else, value = max(0,seconds(datetime('now')-startedAt)); end
 end
 
 function openFolder(pathValue)
+%OPENFOLDER Open a folder in the system file browser.
 if ispc
     winopen(pathValue);
 elseif ismac
@@ -732,10 +805,34 @@ end
 end
 
 function value = quoteShell(raw)
+%QUOTESHELL Quote a value for a POSIX shell command.
 value = ['''' strrep(char(string(raw)),'''','''"''"''') ''''];
 end
 
+function value = quoteCommandArgument(raw)
+%QUOTECOMMANDARGUMENT Quote a command-line argument with double quotes.
+value = char(string(raw)); value = strrep(value,'"','""'); value = ['"' value '"'];
+end
+
+function writeJson(pathValue,value)
+%WRITEJSON Write VALUE as compact JSON to PATHVALUE.
+fid = fopen(pathValue,'w');
+if fid==-1, error('PHASE:CannotWriteJSON','Cannot write %s.',pathValue); end
+cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
+fprintf(fid,'%s',jsonencode(value));
+end
+
+function cleanupFiles(paths)
+%CLEANUPFILES Delete the given files, ignoring errors.
+for k=1:numel(paths)
+    if isfile(paths{k}), try, delete(paths{k}); catch, end, end
+end
+end
+
 function polygon = configPolygon(config)
+%CONFIGPOLYGON AOI polygon stored in CONFIG, or its bounding box.
+%   Returns an empty 0x2 matrix when the AOI comes from a shapefile or the
+%   bounds are invalid.
 polygon = config.aoi_polygon_lonlat;
 if ~config.flag_AOIbb
     polygon = zeros(0,2);
@@ -750,11 +847,13 @@ end
 end
 
 function polygon = bboxPolygon(bounds)
+%BBOXPOLYGON Closed polygon of BOUNDS = [lonMin lonMax latMin latMax].
 polygon = [bounds(1) bounds(3); bounds(2) bounds(3); ...
     bounds(2) bounds(4); bounds(1) bounds(4); bounds(1) bounds(3)];
 end
 
 function value = numericMatrix(raw)
+%NUMERICMATRIX Convert a JSON-decoded coordinate list to an N-by-2 matrix.
 if iscell(raw)
     try, value = cell2mat(raw); catch, value = zeros(0,2); end
 else
@@ -764,24 +863,8 @@ value = squeeze(value);
 if size(value,2)~=2 && size(value,1)==2, value=value.'; end
 end
 
-function writeJson(pathValue,value)
-fid = fopen(pathValue,'w');
-if fid==-1, error('PHASE:CannotWriteJSON','Cannot write %s.',pathValue); end
-cleanup = onCleanup(@() fclose(fid)); %#ok<NASGU>
-fprintf(fid,'%s',jsonencode(value));
-end
-
-function value = quoteCommandArgument(raw)
-value = char(string(raw)); value = strrep(value,'"','""'); value = ['"' value '"'];
-end
-
-function cleanupFiles(paths)
-for k=1:numel(paths)
-    if isfile(paths{k}), try, delete(paths{k}); catch, end, end
-end
-end
-
 function keys = successfulTileKeys(result)
+%SUCCESSFULTILEKEYS Keys of the tiles downloaded by the tile cache script.
 keys = {};
 if isstruct(result) && isfield(result,'successful') && ...
         isstruct(result.successful) && isfield(result.successful,'key')

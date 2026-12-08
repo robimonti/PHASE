@@ -1,5 +1,10 @@
 function value = configToUi(config)
-%CONFIGTOUI Convert MATLAB-only values into JSON-friendly values.
+%CONFIGTOUI Convert a Model configuration into JSON-friendly values.
+%   VALUE = phase_model_beta.configToUi(CONFIG) returns CONFIG with the
+%   first displacement date (t0IN) as 'yyyy-MM-dd' text and every scalar NaN
+%   replaced by [], so that the HTML page receives empty fields.
+%
+%   See also phase_model_beta.uiToConfig.
 
 value = config;
 value.t0IN = char(datetime(config.t0IN,'Format','yyyy-MM-dd'));
