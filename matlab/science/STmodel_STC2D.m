@@ -103,19 +103,19 @@ data_raw_cleanT = zeros(size(displIN_AOI));
 switch detectedOS
     case 'windows'
         % Windows case
-        gS_dir = fullfile('bin', 'geoSplinter', 'windows'); 
+        gS_dir = fullfile(phase_model.projectRoot(), 'bin', 'geoSplinter', 'windows'); 
 
     case 'linux'
         % Linux case
-        gS_dir = fullfile('bin', 'geoSplinter', 'linux'); 
+        gS_dir = fullfile(phase_model.projectRoot(), 'bin', 'geoSplinter', 'linux'); 
 
     case 'macos_intel'
         % macOS (Intel) case
-        gS_dir = fullfile('bin', 'geoSplinter', 'macos_intel'); 
+        gS_dir = fullfile(phase_model.projectRoot(), 'bin', 'geoSplinter', 'macos_intel'); 
 
     case 'macos_apple_silicon'
         % macOS (Apple Silicon) case
-        gS_dir = fullfile('bin', 'geoSplinter', 'macos_apple_silicon'); 
+        gS_dir = fullfile(phase_model.projectRoot(), 'bin', 'geoSplinter', 'macos_apple_silicon'); 
 
     otherwise
         error('Unsupported operating system.');

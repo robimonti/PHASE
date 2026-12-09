@@ -64,6 +64,20 @@ phase_project.writeJson(fullfile(legacyProjectRoot,'phase-project.json'), ...
 assert(strcmp(legacyPaths.processing,fullfile(legacyProjectRoot,'processing')));
 assert(strcmp(legacyPaths.results,fullfile(legacyProjectRoot,'results')));
 
+% Project data never goes into the installation, which updates replace.
+assert(phase_project.isInsideInstallation(phase_project.installationRoot()));
+assert(phase_project.isInsideInstallation(fullfile(phase_project.installationRoot(),'data','x')));
+assert(~phase_project.isInsideInstallation(testRoot));
+try
+    phase_project.create(fullfile(phase_project.installationRoot(),'not-a-project'),'Bad');
+    error('PHASE:SelfTestFailed','A project was created inside the installation.');
+catch ME
+    assert(strcmp(ME.identifier,'PHASE:ProjectInsideInstallation'),ME.message);
+end
+assert(~isfolder(fullfile(phase_project.installationRoot(),'not-a-project')));
+assert(strcmp(phase_project.chooseProject(legacyProjectRoot,'Test'), ...
+    char(java.io.File(legacyProjectRoot).getCanonicalPath())));
+
 % Every module UI can be staged in a writable cache.
 installation = phase_project.installationRoot();
 uiCache = fullfile(testRoot,'ui-cache');

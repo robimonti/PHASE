@@ -241,7 +241,7 @@ requiredFunctions = {'read_coherence_tifs', 'compute_varNoise_from_coherence1D',
                     'compute_B_spline_row', 'f1DEmpCovEst', 'nearestSPD', ...
                     'runGeoSplinter', 'interp1Unique'};
 for func = requiredFunctions
-    if ~exist(fullfile('matlab', 'science', func{1}), 'file')
+    if ~exist(func{1}, 'file')
         error('Required function %s not found in science folder.', func{1});
     end
 end
@@ -727,19 +727,19 @@ for i = 1:size(dataIN_AOI, 1)
         switch detectedOS
             case 'windows'
                 % Windows case
-                gS_dir = fullfile('bin', 'geoSplinter', 'windows'); 
+                gS_dir = fullfile(phase_model.projectRoot(), 'bin', 'geoSplinter', 'windows'); 
         
             case 'linux'
                 % Linux case
-                gS_dir = fullfile('bin', 'geoSplinter', 'linux'); 
+                gS_dir = fullfile(phase_model.projectRoot(), 'bin', 'geoSplinter', 'linux'); 
         
             case 'macos_intel'
                 % macOS (Intel) case
-                gS_dir = fullfile('bin', 'geoSplinter', 'macos_intel'); 
+                gS_dir = fullfile(phase_model.projectRoot(), 'bin', 'geoSplinter', 'macos_intel'); 
         
             case 'macos_apple_silicon'
                 % macOS (Apple Silicon) case
-                gS_dir = fullfile('bin', 'geoSplinter', 'macos_apple_silicon'); 
+                gS_dir = fullfile(phase_model.projectRoot(), 'bin', 'geoSplinter', 'macos_apple_silicon'); 
         
             otherwise
                 error('Unsupported operating system.');
@@ -2013,7 +2013,7 @@ for i = 1:size(dataIN_AOI, 1)
             % check for positive definite covariance matrix (for inversion)
             min_eig = min(eig(C_obs_obs));
             if min_eig <= 0
-                if ~exist(fullfile('matlab', 'science', 'nearestSPD'), 'file')
+                if ~exist('nearestSPD', 'file')
                     warning('nearestSPD not found. Using diagonal adjustment for positive definiteness.');
                     C_obs_obs = C_obs_obs + 1e-6 * eye(size(C_obs_obs)); % small diagonal adjustment
                 else
@@ -2058,7 +2058,7 @@ for i = 1:size(dataIN_AOI, 1)
             % check for positive definite covariance matrix (for inversion)
             min_eig = min(eig(C_obs_obs));
             if min_eig <= 0
-                if ~exist(fullfile('matlab', 'science', 'nearestSPD'), 'file')
+                if ~exist('nearestSPD', 'file')
                     warning('nearestSPD not found. Using diagonal adjustment for positive definiteness.');
                     C_obs_obs = C_obs_obs + 1e-6 * eye(size(C_obs_obs)); % small diagonal adjustment
                 else

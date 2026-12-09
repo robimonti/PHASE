@@ -23,6 +23,11 @@ if isempty(name)
     error('PHASE:ProjectNameMissing','Project name cannot be empty.');
 end
 p = phase_project.paths(projectRoot);
+if phase_project.isInsideInstallation(p.root)
+    error('PHASE:ProjectInsideInstallation', ...
+        ['Create the project outside the PHASE installation (%s): ', ...
+         'updates replace that folder.'],phase_project.installationRoot());
+end
 if isfile(p.manifest)
     error('PHASE:ProjectExists','A PHASE project already exists at %s.',p.root);
 end

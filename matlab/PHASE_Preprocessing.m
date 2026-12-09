@@ -1,6 +1,6 @@
 function app = PHASE_Preprocessing(projectRoot)
 %PHASE_PREPROCESSING Launch the PHASE Preprocessing application on its own.
-%   PHASE_Preprocessing() opens the application on the installation folder.
+%   PHASE_Preprocessing() asks for a PHASE 7 project folder.
 %   PHASE_Preprocessing(PROJECTROOT) opens the PHASE 7 project in PROJECTROOT.
 %   APP = PHASE_Preprocessing(...) returns the phase_preprocessing.App instance.
 %
@@ -10,12 +10,11 @@ function app = PHASE_Preprocessing(projectRoot)
 
 addpath(fileparts(mfilename('fullpath')));
 rootDir = phase_project.installationRoot();
-if nargin < 1 || isempty(projectRoot)
-    projectRoot = rootDir;
-else
-    projectRoot = char(java.io.File(char(string(projectRoot))).getCanonicalPath());
-    phase_project.open(projectRoot);
-end
+if nargin < 1, projectRoot = ''; end
+% Data never goes into the installation: updates replace that folder.
+projectRoot = phase_project.chooseProject(projectRoot,'PHASE Preprocessing');
+if isempty(projectRoot), app = []; return; end
+phase_project.open(projectRoot);
 app = phase_preprocessing.App(rootDir,projectRoot);
 if nargout == 0, clear app; end
 end

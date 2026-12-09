@@ -41,13 +41,13 @@ assert(contains(jobText,fullfile('.','data_input',inputName)) && ...
 
 switch detectOS()
     case 'windows'
-        executable = fullfile('bin','geoSplinter','windows','geoSplinter_analysis');
+        executable = fullfile(runtimeRoot,'bin','geoSplinter','windows','geoSplinter_analysis');
     case 'linux'
-        executable = fullfile('bin','geoSplinter','linux','geoSplinter_analysis');
+        executable = fullfile(runtimeRoot,'bin','geoSplinter','linux','geoSplinter_analysis');
     case 'macos_intel'
-        executable = fullfile('bin','geoSplinter','macos_intel','geoSplinter_analysis');
+        executable = fullfile(runtimeRoot,'bin','geoSplinter','macos_intel','geoSplinter_analysis');
     case 'macos_apple_silicon'
-        executable = fullfile('bin','geoSplinter','macos_apple_silicon','geoSplinter_analysis');
+        executable = fullfile(runtimeRoot,'bin','geoSplinter','macos_apple_silicon','geoSplinter_analysis');
     otherwise
         error('PHASE_Model:unsupportedPlatform', ...
             'Unsupported platform for the geoSplinter self-test.');
