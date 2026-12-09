@@ -1,6 +1,6 @@
 function value = displayVersion(installRoot)
 %DISPLAYVERSION Version label shown by the hub and every workflow module.
-%   VALUE = phase_project.displayVersion() returns a label such as 'v7.3.0'.
+%   VALUE = phase_project.displayVersion() returns a label such as 'v7.3.1'.
 %   VALUE = phase_project.displayVersion(INSTALLROOT) uses the given engine
 %   folder instead of the folder containing this package.
 %
@@ -13,7 +13,7 @@ if nargin < 1 || isempty(installRoot)
     installRoot = phase_project.installationRoot();
 end
 installRoot = char(string(installRoot));
-value = 'v7.3.0 dev';
+value = 'v7.3.1 dev';
 
 % Update packages carry their release tag with the engine itself.
 releaseFile = fullfile(installRoot,'phase-release.json');

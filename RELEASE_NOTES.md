@@ -1,4 +1,15 @@
-# PHASE v7.3.0
+# PHASE v7.3.1
+
+Maintenance release. Processing and results are unchanged.
+
+- **PHASE Model reads the CSV export again.** Selecting the `.csv` displacement export of PHASE StaMPS in PHASE Model gave an error or wrong values; only the `.xlsx` worked. Both formats are now read the same way. CSV files saved by Excel with a European locale (`;` separator, decimal comma) are accepted too.
+- **Projects always live outside the PHASE installation.** PHASE Preprocessing and PHASE Model opened without a project now ask for one instead of writing into the PHASE folder, and no module accepts a project folder inside the installation (it would be replaced by the next update).
+- PHASE Model finds geoSplinter from the installation folder, whatever the current MATLAB folder is.
+- Windows installer: unused code from PHASE 6 removed.
+
+Update PHASE from the hub (**Check for updates**), close MATLAB and relaunch from the application shortcut. Confirm **v7.3.1**. Installations older than v7.2.9 must update to v7.2.9 first, as for v7.3.0.
+
+## PHASE v7.3.0
 
 Code reorganization. Processing, results and project folders are unchanged.
 
