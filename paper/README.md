@@ -37,15 +37,15 @@ addpath paper
 reproduce_benchmark('benchmark_results')
 ```
 
-This takes a few minutes. `benchmark_results/benchmark_temporal_summary.csv`
+This takes about 8 minutes on an Apple M-series Mac. `benchmark_results/benchmark_temporal_summary.csv`
 contains, for each scenario, the mean and standard deviation over the 50
 realizations of the RMS error of the linear, linear + annual and PHASE models
 (the RMS table of Section 4.2) and of the 2σ coverage. `figure_9*.png` and
 `figure_10*.png` are the panels of the settlement and non-stationary seasonal
 figures. `benchmark_temporal_rms.csv` lists every realization.
 
-The noise is generated with `rng(42)`; the same MATLAB release gives the same
-numbers. Other options (number of realizations, noise level, calendar) are
+The noise is generated with `rng(42)`; with MATLAB R2026a on macOS the run
+gives exactly the values and figures of the paper. Other options (number of realizations, noise level, calendar) are
 listed in `help benchmark_temporal_synthetic`.
 
 ## Spatial cross-validation
