@@ -14,7 +14,7 @@ class PhaseUnwrapView {
   constructor(sendEvent) {
     this.send=sendEvent; this.el=id=>document.getElementById(id);
     this.busy=false; this.running=false; this.available=false; this.workDir="";
-    this.groups=[]; this.detected=false; this.halfWavelength=NaN; this.timeOrigin="";
+    this.loaded=false; this.loadTried=false; this.groups=[]; this.detected=false; this.halfWavelength=NaN; this.timeOrigin="";
     this.map=new PhasePointMap(this.el("unwrap-map"), {
       onTilesRequested:requests=>this.send("MapTilesRequested",{requests}),
       colourOf:()=>"rgba(167,172,180,.75)",
@@ -23,7 +23,7 @@ class PhaseUnwrapView {
     this.el("unwrap-detect").onclick=()=>this.request("UnwrapDetect",this.options());
     this.el("unwrap-fit").onclick=()=>this.map.fitRows(this.map.points);
     this.el("unwrap-create").onclick=()=>this.request("UnwrapCreate",{...this.options(), groups:this.selected()});
-    this.el("unwrap-source").onchange=()=>this.clear();
+    this.el("unwrap-source").onchange=()=>{ this.clear(); this.load(); };
     this.controls();
   }
   /** Follow the app state; a new folder or a run clears the page. */
@@ -32,12 +32,21 @@ class PhaseUnwrapView {
     if (this.workDir && (this.workDir!==state.workDir || (running && !this.running))) this.clear();
     this.running=running; this.workDir=state.workDir; this.available=Boolean(state.pickerAvailable);
     fillExportSelect(this.el("unwrap-source"), asArray(state.seriesExports)); this.controls();
+    if (this.el("unwrap-page").classList.contains("active")) this.autoLoad();
   }
-  /** Render when the page is shown. */
-  show() { this.map.render(); }
-  /** Forget the last detection (new export or new run). */
+  /** Render when the page is shown; the first time, load the PS to frame the study area. */
+  show() { this.map.render(); this.autoLoad(); }
+  /** Load the PS once per export: a failed load is not retried on every state update. */
+  autoLoad() { if (!this.loaded && !this.loadTried) this.load(); }
+  /** Ask MATLAB for the PS of the chosen export (no detection yet). */
+  load() {
+    if (!this.available || this.busy || this.running) return;
+    this.loadTried=true;
+    this.request("UnwrapLoad",{source:this.el("unwrap-source").value});
+  }
+  /** Forget the loaded PS and the last detection (new export or new run). */
   clear() {
-    this.groups=[]; this.detected=false; this.map.points=[]; this.map.extra=[]; this.map.circles=[]; this.map.render();
+    this.loaded=false; this.loadTried=false; this.groups=[]; this.detected=false; this.map.points=[]; this.map.extra=[]; this.map.circles=[]; this.map.render();
     this.el("unwrap-groups").replaceChildren(); this.message(""); this.controls();
   }
   /** Detection options of the form, with the chosen export. */
@@ -51,7 +60,8 @@ class PhaseUnwrapView {
   request(name, payload) {
     if (this.busy || this.running) return;
     this.busy=true; this.controls(); this.send(name, payload);
-    this.message(name==="UnwrapDetect" ? "Checking every PS for jumps of whole half wavelengths…" : "Writing the corrected export…");
+    this.message({UnwrapLoad:"Loading the displacement export…",
+      UnwrapDetect:"Checking every PS for jumps of whole half wavelengths…"}[name] || "Writing the corrected export…");
   }
   /** Enable the buttons that make sense now. */
   controls() {
@@ -68,7 +78,11 @@ class PhaseUnwrapView {
   receive(data) {
     this.busy=false;
     if (!data?.ok) { this.message(data?.message || "Operation failed.", true); this.controls(); return; }
+    if (data.action==="load") {
+      this.loaded=true; this.map.points=matrixRows(data.points); this.map.fitRows(this.map.points);
+    }
     if (data.action==="detect") {
+      this.loaded=true;
       this.detected=true; this.groups=asArray(data.groups);
       this.halfWavelength=Number(data.halfWavelengthMm); this.timeOrigin=data.timeOrigin||"";
       this.map.points=matrixRows(data.points);

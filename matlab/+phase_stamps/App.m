@@ -231,6 +231,8 @@ classdef App < handle
                         obj.referenceOperation('candidates',payload);
                     case 'referencecreate'
                         obj.referenceOperation('create',payload);
+                    case 'unwrapload'
+                        obj.unwrapOperation('load',payload);
                     case 'unwrapdetect'
                         obj.unwrapOperation('detect',payload);
                     case 'unwrapcreate'
@@ -579,7 +581,8 @@ classdef App < handle
 
         function unwrapOperation(obj,action,payload)
             %UNWRAPOPERATION Detect unwrapping jumps or write a corrected export.
-            %   ACTION is detect or create; PAYLOAD.source names the export,
+            %   ACTION is load (PS of the export, to frame the map), detect
+            %   or create; PAYLOAD.source names the export,
             %   PAYLOAD.clusterRadiusM and minClusterPoints tune the
             %   detection and PAYLOAD.groups lists the groups to correct.
             %   Answers with UnwrapData.
@@ -587,10 +590,12 @@ classdef App < handle
             if ~obj.beginExportTool('UnwrapData',data),return;end
             cleanup=onCleanup(@()obj.finishExportTool()); %#ok<NASGU>
             try
-                [series,source]=obj.exportSeries(payload,strcmp(action,'detect'));
+                [series,source]=obj.exportSeries(payload,any(strcmp(action,{'load','detect'})));
                 data.source=source;
                 options=unwrapOptions(payload);
                 switch action
+                    case 'load'
+                        data.points=exportPoints(series,40000);
                     case 'detect'
                         halfWavelength=phase_stamps.exportHalfWavelength(obj.WorkDir,source);
                         detection=phase_stamps.detectUnwrapJumps(series,halfWavelength,options);
