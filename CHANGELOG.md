@@ -1,5 +1,21 @@
 # Changelog
 
+## v7.3.1 — unreleased
+
+- Projects must live outside the PHASE installation. `PHASE_Preprocessing`
+  and `PHASE_Model` opened without a project ask for one (folder picker;
+  error `PHASE:ProjectRequired` without a desktop) instead of writing into
+  the installation; `phase_project.create`, `phase_project.chooseProject`
+  and `PHASE_StaMPS` refuse a folder inside it
+  (`phase_project.isInsideInstallation`).
+- Model science code locates geoSplinter from the installation root
+  (`phase_model.projectRoot`) instead of the current folder.
+- Windows installer: remove the unused PHASE 6 code (App Designer patch,
+  `project.conf.template` writer, `.mat` path files, the unused
+  `prepare-windows-runtime.ps1`).
+- CI: `.github/workflows/matlab-selftests.yml` runs the MATLAB package
+  self-tests on Linux (`.github/scripts/run_phase_selftests.m`).
+
 ## v7.3.0 — 2026-12-09
 
 Code reorganization; processing and results are unchanged. Requires an
