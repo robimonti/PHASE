@@ -31,9 +31,12 @@ folder layout).
 - `MatlabFunctions/` is renamed `matlab/science/`.
 - Interfaces are staged by `phase_project.uiRuntime` (hub included): shared
   scripts from `ui/shared`, logos from `ui/images` into `assets/`.
-- Tests, design notes, the LaTeX manual source, examples and research
-  scripts move to the private development repository; the public CI checks
-  the layout (`.github/scripts/check_layout.py`).
+- Tests, design notes, the LaTeX manual source and examples move to the
+  private development repository; the public CI checks the layout
+  (`.github/scripts/check_layout.py`).
+- `paper/`: scripts that reproduce the synthetic temporal benchmark and the
+  spatial cross-validation of the PHASE paper (`reproduce_benchmark.m`,
+  `crossvalidate_spatiotemporal.m`); not installed.
 - README: code layout table.
 
 ## v7.2.9 — 2026-12-08

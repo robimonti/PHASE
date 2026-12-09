@@ -6,7 +6,7 @@ Code reorganization and two Displacement Modeling fixes. Project folders are unc
 - **2D GeoTIFF exports were upside down.** `_model.tif` and `_uncertainty.tif` of 2D models were mirrored north-south; they are now written north-up. Rerun 2D models whose GeoTIFFs you use in a GIS.
 
 - **Update to v7.2.9 first.** The in-app updater of v7.2.8 and earlier cannot apply this release (it reports an incomplete update). Installations on v7.2.9 update normally; older ones can update to v7.2.9 only while it is the latest release, otherwise reinstall PHASE with the installer below.
-- Clearer folders: all MATLAB code is in `matlab/`, the interfaces in `ui/`, the Python steps in `python/`, geoSplinter in `bin/` and map data in `data/`. Development material (tests, notes, examples) is no longer distributed. The README describes the layout.
+- Clearer folders: all MATLAB code is in `matlab/`, the interfaces in `ui/`, the Python steps in `python/`, geoSplinter in `bin/` and map data in `data/`. Development material (tests, notes, examples) is no longer distributed. The README describes the layout. The scripts that reproduce the results of the PHASE paper are in `paper/` (not installed).
 - The application packages lose the `beta` suffix: `phase_preprocessing`, `phase_stamps` and `phase_model`. `PHASE_Preprocessing`, `PHASE_StaMPS` and `PHASE_Model` (in `matlab/`) open the single modules; the `*_beta` launchers are removed. Scripts that called `phase_*_beta` functions directly must use the new names.
 - If you run PHASE from a manual checkout instead of the installer shortcut, start it with `PHASE_Hub` from the PHASE folder: it adds `matlab/` to the MATLAB path.
 

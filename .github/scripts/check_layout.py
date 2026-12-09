@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PUBLIC_ROOT = {
     ".git", ".github", ".gitignore", ".gitattributes", "README.md", "LICENSE", "CHANGELOG.md",
     "RELEASE_NOTES.md", "THIRD_PARTY.md", "PHASE_Manual.pdf", "PHASE_Hub.m",
-    "phase_update.py", "matlab", "ui", "python", "bin", "data", "installer",
+    "phase_update.py", "matlab", "ui", "python", "bin", "data", "installer", "paper",
 }
 # Local, untracked folders that may exist in a working installation.
 LOCAL_ROOT = {"StaMPS", "TRAIN", "PHASE_Preprocessing", "__pycache__", ".pytest_cache"}

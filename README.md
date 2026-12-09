@@ -117,6 +117,7 @@ they remain available in the git history and in the PHASE 6 releases.
 | `bin/geoSplinter/` | geoSplinter executables per platform |
 | `data/NaturalEarth/` | Country borders for the Model maps |
 | `installer/` | Installers for Windows, macOS and Linux, and release packaging |
+| `paper/` | Scripts that reproduce the validation results of the PHASE paper (not installed) |
 
 The MATLAB packages (`+` folders) are found through the `matlab/` folder,
 which `PHASE_Hub` adds to the MATLAB path. Every module keeps its data in the
