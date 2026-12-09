@@ -1,6 +1,6 @@
 # Changelog
 
-## v7.4.0 — unreleased
+## v7.4.0 — 2026-12-09
 
 - PHASE StaMPS, new **Reference area** page: refer the exported displacements
   and velocities to another area without running StaMPS again

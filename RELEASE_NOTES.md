@@ -1,4 +1,14 @@
-# PHASE v7.3.1
+# PHASE v7.4.0
+
+Two new tools in PHASE StaMPS that work on the displacement export of a finished run, without running StaMPS again. Each writes a new export next to the original, which is never changed. Includes the fixes of v7.3.1 (PHASE Model reads the CSV export again).
+
+- **Unwrapping check.** Finds jumps of a whole number of half wavelengths (about 27.7 mm for Sentinel-1, 15.5 mm for COSMO-SkyMed) shared by neighbouring PS: the signature of a phase-unwrapping error. Each group found is shown on the map and marked as a wrong single epoch (corrected by default), a step with an abrupt edge or an edge that cannot be tested (corrected only if you tick it), or a step that fades out, likely a real movement (never corrected). **Create corrected export** writes `<export>_unwNN` and lists every correction in its `_series.json`.
+- **Reference area.** Refers the displacements and velocities to another area, as StaMPS does for its own reference. Click the map to centre the new circle; the page previews the PS in the area, how uniformly they move (a warning appears above 1 mm/year), the velocity shift and the mean series of the area. **Suggest stable areas** proposes the three least dispersed areas and shows how much the results change among them: the uncertainty due to the choice of reference. **Create re-referenced export** writes `<export>_refNN`; PHASE Model then shows the new reference area.
+- Both pages can start from any export of the run, so a corrected export can then be re-referenced. Exports written from this version on also record the radar wavelength and the date from which the epochs are counted.
+
+Update PHASE from the hub (**Check for updates**), close MATLAB and relaunch from the application shortcut. Confirm **v7.4.0**. Installations older than v7.2.9 must update to v7.2.9 first.
+
+## PHASE v7.3.1
 
 Maintenance release. Processing and results are unchanged.
 
