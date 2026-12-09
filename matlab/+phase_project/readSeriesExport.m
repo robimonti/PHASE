@@ -14,7 +14,7 @@ function series = readSeriesExport(pathValue)
 %   row is the one just above the first of them. Every cell is read as a
 %   number with no automatic header detection: readmatrix with its default
 %   options drops the header rows of the CSV, and its comma decimal
-%   separator (used by PHASE Model before 7.3.1) breaks comma-delimited
+%   separator (used by PHASE Model before 7.4.0) breaks comma-delimited
 %   files. CSV files may use "," (decimal point) or ";" (decimal comma, as
 %   saved by Excel with a European locale) as delimiter.
 %

@@ -28,9 +28,9 @@
 - PHASE Model shows the reference area of a re-referenced export
   (`phase_model.exportReference`) instead of the StaMPS one.
 - The export tools read exports with `phase_project.readSeriesExport`, the
-  reader of PHASE Model since 7.3.1.
+  same reader as PHASE Model.
 
-## v7.3.1 — 2026-12-09
+Fixes and maintenance (prepared as 7.3.1, released with 7.4.0):
 
 - Projects must live outside the PHASE installation. `PHASE_Preprocessing`
   and `PHASE_Model` opened without a project ask for one (folder picker;
