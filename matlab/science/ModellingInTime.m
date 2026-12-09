@@ -30,6 +30,9 @@ function [obs_p1, obs_p2, obs_p3, obs_p4, obs_p5] = ModellingInTime(...
 %   lambda_manual    - Manual regularization parameter (required if lambda_method = 'manual', default: 1).
 %   coll_step_est    - Time step for prediction mode in days (required if coll_proc = 'prediction', default: 6).
 %   min_period_days  - Shortest Fourier period retained, in days (default: 365.25).
+%   max_period_days  - Longest Fourier period retained, in days (default: 548).
+%                      Longer periods complete too few cycles to be separated
+%                      from the trend and are left to the spline stage.
 %   min_coll_snr     - Minimum residual signal-to-noise ratio for collocation (default: 100.10).
 %   min_coll_corr_samples - Minimum correlation length, in median sampling intervals (default: 1.5).
 %   spline_min_knot_intervals - Minimum knot spacing in median sampling intervals (default: 2).
@@ -108,6 +111,7 @@ addParameter(p, 'spline_method', 'variance', @(x) ischar(x) && ismember(x, {'var
 addParameter(p, 'lambda_manual', 1, @(x) isscalar(x) && x > 0);
 addParameter(p, 'coll_step_est', 6, @(x) isscalar(x) && x > 0);
 addParameter(p, 'min_period_days', 365.25, @(x) isscalar(x) && x > 0);
+addParameter(p, 'max_period_days', 548, @(x) isscalar(x) && x > 0);
 addParameter(p, 'min_coll_snr', 100.10, @(x) isscalar(x) && x > 0);
 addParameter(p, 'min_coll_corr_samples', 1.5, @(x) isscalar(x) && x >= 1);
 addParameter(p, 'spline_min_knot_intervals', 2, @(x) isscalar(x) && x >= 2);
@@ -133,7 +137,7 @@ if ~isempty(OptionalArgs)
     % validate that all parameter names in OptionalArgs are recognized
     validParams = {'varNoise_manual', 'utmZone', 'coherence_dir', 'constellation', 'num_looks', ...
                    'num_spl_manual', 'spline_method', 'lambda_manual', 'coll_step_est', ...
-                   'min_period_days', 'min_coll_snr', 'min_coll_corr_samples', ...
+                   'min_period_days', 'max_period_days', 'min_coll_snr', 'min_coll_corr_samples', ...
                    'spline_min_knot_intervals', 'spline_max_fraction', 'stop_check'};
     for i = 1:2:length(OptionalArgs)
         if ~ismember(OptionalArgs{i}, validParams)
@@ -156,6 +160,7 @@ spline_method = p.Results.spline_method;
 lambda_manual = p.Results.lambda_manual;
 coll_step_est = p.Results.coll_step_est;
 min_period_days = p.Results.min_period_days;
+max_period_days = p.Results.max_period_days;
 min_coll_snr = p.Results.min_coll_snr;
 min_coll_corr_samples = p.Results.min_coll_corr_samples;
 spline_min_knot_intervals = p.Results.spline_min_knot_intervals;
@@ -208,6 +213,10 @@ switch coll_proc
     if isnan(coll_step_est) || coll_step_est <= 0
         error('coll_step_est must be a positive scalar when coll_proc is ''prediction''.');
     end
+end
+% - Fourier period range
+if max_period_days < min_period_days
+    error('max_period_days (%.2f) must not be shorter than min_period_days (%.2f).', max_period_days, min_period_days);
 end
 
 % set lambda_sar based on constellation
@@ -626,9 +635,14 @@ for i = 1:size(dataIN_AOI, 1)
             end
         
             % identify fundamental frequencies
+            % (periods between min_period_days and max_period_days: a longer
+            % period, e.g. half the span of a series with a settlement step,
+            % cannot be told apart from the trend)
             fundamental_freq = freq(idx_cen + fund_idx);
             max_fourier_frequency = 1 / min_period_days;
+            min_fourier_frequency = 1 / max_period_days;
             fundamental_freq = fundamental_freq(fundamental_freq > 0 & ...
+                fundamental_freq >= min_fourier_frequency & ...
                 fundamental_freq <= max_fourier_frequency);
             fundamental_freq = unique(fundamental_freq, 'stable');
         else

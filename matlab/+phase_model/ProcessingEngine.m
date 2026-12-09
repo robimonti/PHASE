@@ -796,6 +796,7 @@ classdef ProcessingEngine < dynamicprops
                         modelConfig = phase_model.loadConfig(app.ConfigRoot);
                         thresholdOptions = {
                             'min_period_days_method', 'min_period_days'
+                            'max_period_days_method', 'max_period_days'
                             'min_coll_snr_method', 'min_coll_snr'
                             'min_coll_corr_samples_method', 'min_coll_corr_samples'
                             'spline_min_knot_intervals_method', 'spline_min_knot_intervals'
