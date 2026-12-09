@@ -34,14 +34,26 @@ for source = {paths.csv, paths.xlsx}
     assert(max(abs(loaded.displacement(:) - displacement(:))) < 1e-9, ...
         'Displacements changed in %s.',source{1});
 end
-% PHASE Model reads the same file with readmatrix: row 2 = epochs, rows 3+ = PS.
-modelValues = readmatrix(paths.csv,'DecimalSeparator',',');
-modelOk = size(modelValues,1) == 3*n + 2 && ...
-    max(abs(modelValues(2,5:end) - timeDays)) < 1e-9 && ...
-    max(abs(modelValues(3:end,5:end) - displacement),[],'all') < 1e-9;
-csvText = fileread(paths.csv);
-assert(modelOk,'PHASE Model would misread the CSV export: size %s, file starts with:\n%s', ...
-    mat2str(size(modelValues)),csvText(1:min(400,numel(csvText))));
+% PHASE Model (ProcessingEngine, step 2.1) reads the export with readmatrix,
+% takes the epochs from row 2 and the PS from rows 3+: check both formats.
+modelRead = {readmatrix(paths.xlsx), readmatrix(paths.csv,'DecimalSeparator',',')};
+formats = {'XLSX','CSV'};
+modelReport = '';
+for k = 1:2
+    values = modelRead{k};
+    ok = size(values,1) == 3*n + 2 && size(values,2) == 4 + numel(timeDays) && ...
+        max(abs(values(2,5:end) - timeDays)) < 1e-9 && ...
+        max(abs(values(3:end,5:end) - displacement),[],'all') < 1e-9;
+    if ~ok
+        rows = min(3,size(values,1)); columns = min(6,size(values,2));
+        modelReport = sprintf(['%s\n%s read by Model: size %s, expected %s; first cells %s; ' ...
+            'expected epochs %s and first PS %s'],modelReport,formats{k}, ...
+            mat2str(size(values)),mat2str([3*n+2, 4+numel(timeDays)]), ...
+            mat2str(values(1:rows,1:columns),6),mat2str(timeDays(1:3)), ...
+            mat2str([1 lon(1) lat(1) velocity(1) displacement(1,1:2)],6));
+    end
+end
+assert(isempty(modelReport),'PHASE Model would misread the export:%s',modelReport);
 
 % Arithmetic: refer to B, then back to A.
 areaA = struct('type','circle','centerLonLat',centreA,'radiusM',150);
