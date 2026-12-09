@@ -1441,7 +1441,11 @@ classdef ProcessingEngine < dynamicprops
                     x_limits = [min(x_grid(:)) - pixel_size_x/2, max(x_grid(:)) + pixel_size_x/2];
                     y_limits = [min(y_grid(:)) - pixel_size_y/2, max(y_grid(:)) + pixel_size_y/2];
 
-                    R = maprefcells(x_limits, y_limits, [n_rows, n_cols]);
+                    % The slices were flipped so row 1 is the northern edge.
+                    % maprefcells defaults to 'south', and geotiffwrite would
+                    % then flip the rows again and write the raster upside down.
+                    R = maprefcells(x_limits, y_limits, [n_rows, n_cols], ...
+                        'ColumnsStartFrom', 'north');
 
                     % 7.11.5) Write rasters in the selected project CRS
                     filenameOUT_tiff_displ = fullfile(filesDir, strcat(filenameOUT, '_model.tif'));
