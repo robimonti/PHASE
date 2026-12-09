@@ -783,10 +783,7 @@ function Set-PhaseGptEnvVar {
 }
 
 # Lancia MATLAB in batch per:
-#   1. addpath + savepath su StaMPS\matlab, StaMPS\matlab_compat e TRAIN\matlab
-#   2. (PhaseRoot) generare input_StaMPS.mat precompilato con installation_folder
-#      e project_path gia' settati, cosi' l'utente apre il .mlapp e clicca
-#      Load senza dover sfogliare i due path manualmente.
+#   addpath + savepath su StaMPS\matlab, StaMPS\matlab_compat e TRAIN\matlab.
 # Fallback graceful: se MATLAB rifiuta -batch (vecchie versioni) o se la
 # licenza non è ancora attivata, scrive un warning nel log ma non blocca.
 function Invoke-MatlabSavePath {
@@ -794,9 +791,6 @@ function Invoke-MatlabSavePath {
         [Parameter(Mandatory)] [string]$MatlabExe,
         [Parameter(Mandatory)] [string]$StampsRoot,
         [string]$TrainRoot,
-        [string]$PhaseRoot,
-        [string]$PythonExe,
-        [string]$SnapGpt,
         [Parameter(Mandatory)] [scriptblock]$StatusCallback
     )
     # Costruisco lo script MATLAB come file .m temporaneo. Più affidabile
@@ -849,136 +843,6 @@ function Invoke-MatlabSavePath {
         "    end"
     )
 
-    # Step 2: scrittura input_StaMPS.mat precompilato (60+ var con i default
-    # del .mlapp + i due path dell'installer). Le 60+ variabili sono
-    # necessarie perche' StartButtonPushed (document.xml:623) fa load di
-    # *tutte* le variabili - se ne manca una, il load esplode.
-    if ($PhaseRoot) {
-        $phaseM = $PhaseRoot.Replace('\','/')
-        $matFile = "$phaseM/PHASE_Preprocessing/input_StaMPS.mat"
-        $installFolder = "$phaseM/StaMPS"
-        # NB: project_path in PHASE_StaMPS e' la PHASE root, non la sottocartella
-        # PHASE_Preprocessing. PHASE_StaMPS appende lui stesso "/PHASE_Preprocessing/INSAR_<date>"
-        # (vedi document.xml:682). Scrivere "$phaseM/PHASE_Preprocessing" qui
-        # duplicava il segmento => path inesistente.
-        $projectPath = "$phaseM"
-        $mLines += @(
-            "    stamps_preparation = 0;"
-            "    installation_folder = '$installFolder';"
-            "    project_path = '$projectPath';"
-            "    amplitude_threshold = 0.40;"
-            "    master_date = '20200305';"
-            "    export_name = 'filename';"
-            "    time_span = 0;"
-            # Independent StaMPS temporal-window defaults from ps_parms_default.m.
-            "    weed_time_win = 730;"
-            "    unwrap_time_win = 730;"
-            "    scn_time_win = 365;"
-            "    year_0 = 2019;"
-            "    month_0 = 7;"
-            "    day_0 = 9;"
-            "    utc_time = '10:30';"
-            "    train_flag = 0;"
-            "    stamps_first_step = '1';"
-            "    stamps_last_step = '7';"
-            "    n_cores = 4;"
-            "    heading = 346.18;"
-            "    lambda = 0.055465763;"
-            "    max_topo_err = 16;"
-            "    filter_grid_size = 40;"
-            "    filter_weighting = 'P-square';"
-            "    gamma_max_iterations = 7;"
-            "    gamma_change_convergence = 0.0050;"
-            "    gamma_stdev_reject = 0;"
-            "    quick_est_gamma_flag = 'y';"
-            "    small_baseline_flag = 'n';"
-            "    clap_win = 16;"
-            "    clap_alpha = 1;"
-            "    clap_beta = 0.3000;"
-            "    clap_low_pass_wavelength = 800;"
-            "    select_method = 'PERCENT';"
-            "    percent_rand = 1;"
-            "    density_rand = 25;"
-            "    weed_standard_dev = 1;"
-            "    weed_neighbours = 'y';"
-            "    weed_zero_elevation = 'n';"
-            "    weed_max_noise = Inf;"
-            "    merge_resample_size = 0;"
-            "    merge_standard_dev = Inf;"
-            "    unwrap_grid_size = 20;"
-            "    unwrap_gold_n_win = 16;"
-            "    unwrap_method = '3D';"
-            "    unwrap_gold_alpha = 0.8;"
-            "    unwrap_alpha = 8;"
-            "    unwrap_spatial_cost_func_flag = 'n';"
-            "    unwrap_prefilter_flag = 'y';"
-            "    unwrap_patch_phase = 'n';"
-            "    unwrap_la_error_flag = 'y';"
-            "    unwrap_hold_good_values = 'y';"
-            # Default a 'n': l'utente puo' attivare la correzione troposferica
-            # in GUI dopo aver installato TRAIN + i dati meteo (NCEP / ERA5 / GACOS).
-            # Con 'y' di default, step 7 (ps_calc_scla) finisce in keyboard
-            # mode su un'installazione fresca senza TRAIN ancora configurato.
-            "    subtr_tropo = 'n';"
-            "    tropo_method = 'a_linear';"
-            "    select_reest_gamma_flag = 'y';"
-            "    drop_ifg_index = '[]';"
-            "    scla_deramp = 'y';"
-            "    scla_method = 'L2';"
-            "    scla_drop_index = '[]';"
-            "    scn_wavelength = 50;"
-            "    scn_kriging_flag = 'n';"
-            "    ref_centre_lonlat = [0.0 0.0];"
-            "    ref_radius = 0;"
-            "    ref_velocity = 0;"
-            "    plot_s = 15;"
-            "    ref_centre_lonlat_w = [0.0 0.0];"
-            "    ref_radius_w = 0;"
-            "    ph_output = 'unwrapped';"
-            "    export_grid_diagnostics = false;"
-            "    save('$matFile', 'stamps_preparation', 'installation_folder', 'project_path', 'amplitude_threshold', 'master_date', 'export_name', 'time_span', 'weed_time_win', 'unwrap_time_win', 'scn_time_win', 'year_0', 'month_0', 'day_0', 'utc_time', 'train_flag', 'stamps_first_step', 'stamps_last_step', 'n_cores', 'heading', 'lambda', 'max_topo_err', 'filter_grid_size', 'filter_weighting', 'gamma_max_iterations', 'gamma_change_convergence', 'gamma_stdev_reject', 'quick_est_gamma_flag', 'small_baseline_flag', 'clap_win', 'clap_alpha', 'clap_beta', 'clap_low_pass_wavelength', 'select_method', 'percent_rand', 'density_rand', 'weed_standard_dev', 'weed_neighbours', 'weed_zero_elevation', 'weed_max_noise', 'merge_resample_size', 'merge_standard_dev', 'unwrap_grid_size', 'unwrap_gold_n_win', 'unwrap_method', 'unwrap_gold_alpha', 'unwrap_alpha', 'unwrap_spatial_cost_func_flag', 'unwrap_prefilter_flag', 'unwrap_patch_phase', 'unwrap_la_error_flag', 'unwrap_hold_good_values', 'subtr_tropo', 'tropo_method', 'select_reest_gamma_flag', 'drop_ifg_index', 'scla_deramp', 'scla_method', 'scla_drop_index', 'scn_wavelength', 'scn_kriging_flag', 'ref_centre_lonlat', 'ref_radius', 'ref_velocity', 'plot_s', 'ref_centre_lonlat_w', 'ref_radius_w', 'ph_output', 'export_grid_diagnostics', '-mat');"
-        )
-    }
-
-    # Step 3: scrittura input_preprocessing.mat precompilato (24 var; configurazione
-    # SEN di default - costellazione piu' usata. Le 2 var di installazione sono
-    # python (=PythonExe dell'installer) e gptbin_path (=SnapGpt). Le altre 22
-    # sono i default UI del .mlapp - l'utente le modifica per ogni dataset.
-    # NB: il LoadButton di PHASE_Preprocessing.mlapp legge solo le var presenti,
-    # quindi se l'utente cambia a CSK ricarica le 20 var CSK dal save successivo.
-    if ($PhaseRoot -and $PythonExe -and $SnapGpt) {
-        $phaseM = $PhaseRoot.Replace('\','/')
-        $prepMatFile = "$phaseM/PHASE_Preprocessing/input_preprocessing.mat"
-        $pyM = $PythonExe.Replace('\','/')
-        $gptM = $SnapGpt.Replace('\','/')
-        $mLines += @(
-            "    constellation = 'SEN';"
-            "    python = '$pyM';"
-            "    gptbin_path = '$gptM';"
-            "    images_download = 1;"
-            "    master_date = '20200722';"
-            "    auto_master = 1;"
-            "    master_processing = 0;"
-            "    polarisation = 'VV';"
-            "    lon_min = -180.000;"
-            "    lat_min = -90.000;"
-            "    lon_max = 180.000;"
-            "    lat_max = 90.000;"
-            "    slaves_removal = 1;"
-            "    dem_name = 'SRTM 1Sec HGT';"
-            "    dem_file = '';"
-            "    dem_name_coreg = 'SRTM 1Sec HGT';"
-            "    dem_file_coreg = '';"
-            "    dem_resampling = 'NEAREST_NEIGHBOUR';"
-            "    first_step = 1;"
-            "    coherence_tc = 0;"
-            "    epsg_code = 32633;"
-            "    cpu = 8;"
-            "    cache = '26G';"
-            "    save('$prepMatFile', 'constellation', 'python', 'images_download', 'master_date', 'auto_master', 'master_processing', 'polarisation', 'lon_min', 'lat_min', 'lon_max', 'lat_max', 'slaves_removal', 'dem_name', 'dem_file', 'dem_name_coreg', 'dem_file_coreg', 'dem_resampling', 'first_step', 'coherence_tc', 'epsg_code', 'gptbin_path', 'cpu', 'cache', '-mat');"
-        )
-    }
-
     # Verify the TRAIN entry points actually resolve in-session (catches an
     # incomplete/broken TRAIN clone even when the path itself was saved).
     if ($TrainRoot) {
@@ -1000,7 +864,7 @@ function Invoke-MatlabSavePath {
     $tmpScript = Join-Path $env:TEMP "phase_savepath_$(Get-Random).m"
     Set-Content -Path $tmpScript -Value ($mLines -join "`r`n") -Encoding ASCII
 
-    & $StatusCallback 'MATLAB savepath + writing input_StaMPS.mat (may take 30-60s)...'
+    & $StatusCallback 'MATLAB savepath (may take 30-60s)...'
 
     # Uso System.Diagnostics.Process direttamente. Start-Process con
     # -NoNewWindow + -Wait + -RedirectStandardOutput non funziona affidabile
@@ -1046,165 +910,6 @@ function Invoke-MatlabSavePath {
         Output  = $combined.Trim()
         ExitCode = $exitCode
     }
-}
-
-# Modifica un .mlapp clonato per aggiungere auto-load nello startupFcn.
-# Quando l'utente apre il .mlapp con doppio click, se input_*.mat esiste
-# l'app chiama in automatico il callback del LoadButton e tutti i campi
-# si popolano (compresi installation_folder e project_path) senza che
-# l'utente debba andare al tab Save/Load e cliccare Load.
-#
-# I .mlapp sono archivi zip con struttura OPC: i path interni usano '/'
-# come separator (non '\') e l'ordine delle entry e' significativo. Quindi
-# qui re-zippiamo manualmente preservando ordine + separator originale.
-function Invoke-MlappAutoLoadPatch {
-    param(
-        [Parameter(Mandatory)] [string]$MlappPath,
-        [string]$MatFileRelative,
-        # Lista di anchor candidate: si usa la prima trovata nel document.xml.
-        # Piu' varianti = robusto al drift dello startupFcn tra fork/versioni
-        # diverse dei .mlapp (e' gia' successo: fullfile(pwd,...) vs './...').
-        [string[]]$Anchor = @('cd(currentFolder);'),
-        [string]$InjectBlock,
-        [Parameter(Mandatory)] [scriptblock]$StatusCallback
-    )
-    if (-not (Test-Path -LiteralPath $MlappPath)) {
-        & $StatusCallback "Mlapp not found: $MlappPath (skipping)"
-        return $false
-    }
-
-    Add-Type -AssemblyName System.IO.Compression -ErrorAction SilentlyContinue
-    Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
-
-    $extractTmp = Join-Path $env:TEMP "phase_mlapp_patch_$(Get-Random)"
-    New-Item -ItemType Directory -Path $extractTmp -Force | Out-Null
-
-    try {
-        # Salva ordine originale delle entry (cruciale per OPC/MATLAB)
-        $orderedEntries = @()
-        $zipRead = [System.IO.Compression.ZipFile]::OpenRead($MlappPath)
-        $orderedEntries = $zipRead.Entries | ForEach-Object { $_.FullName }
-        $zipRead.Dispose()
-
-        # Estrai tutto in tmp
-        [System.IO.Compression.ZipFile]::ExtractToDirectory($MlappPath, $extractTmp)
-
-        # Modifica matlab/document.xml
-        $docXml = Join-Path $extractTmp 'matlab\document.xml'
-        $content = [System.IO.File]::ReadAllText($docXml, [System.Text.Encoding]::UTF8)
-
-        # Verifica che la patch non sia gia' stata applicata (idempotenza)
-        if ($content.Contains('AUTO-LOAD (PHASE installer)')) {
-            & $StatusCallback "$([System.IO.Path]::GetFileName($MlappPath)): patch already applied, skipping"
-            return $true
-        }
-
-        # Anchor: prima candidata che compare nel document.xml (IndexOf =
-        # prima occorrenza). Se nessuna combacia NON e' fatale: la patch e'
-        # solo una comodita', si salta e si prosegue con gli altri .mlapp.
-        $matchedAnchor = $null
-        $idx = -1
-        foreach ($candidate in $Anchor) {
-            $idx = $content.IndexOf($candidate)
-            if ($idx -ge 0) { $matchedAnchor = $candidate; break }
-        }
-        if ($idx -lt 0) {
-            & $StatusCallback "WARNING: nessuna anchor trovata in $([System.IO.Path]::GetFileName($MlappPath)) (provate: $($Anchor -join ' | ')). Patch auto-load saltata, app comunque utilizzabile."
-            return $false
-        }
-        $insertPoint = $idx + $matchedAnchor.Length
-
-        # InjectBlock: o quello passato dal chiamante, o il default auto-load
-        # standard che chiama LoadButton se il .mat esiste.
-        if ($InjectBlock) {
-            $blockToInsert = $InjectBlock
-        } else {
-            $blockToInsert = @"
-
-
-            % AUTO-LOAD (PHASE installer): applica i default precompilati se il
-            % .mat di default esiste. L'utente non deve cliccare manualmente Load.
-            try
-                if exist('$MatFileRelative', 'file') == 2 && isprop(app, 'LoadButton')
-                    feval(app.LoadButton.ButtonPushedFcn, app.LoadButton, struct());
-                end
-            catch
-                % non blocca lo startup se il load fallisce
-            end
-"@
-        }
-
-        $patched = $content.Substring(0, $insertPoint) + $blockToInsert + $content.Substring($insertPoint)
-        # CRITICAL: scrivere UTF-8 SENZA BOM. App Designer di MATLAB rifiuta
-        # i .mlapp con BOM nel document.xml (la classe viene parsata ma TUTTE
-        # le callback risultano "non definite" - bug ostico da diagnosticare).
-        # System.Text.Encoding.UTF8 default include BOM; usiamo new($false).
-        $utf8NoBom = New-Object System.Text.UTF8Encoding $false
-        [System.IO.File]::WriteAllText($docXml, $patched, $utf8NoBom)
-
-        # Re-zippa preservando ordine + separator '/'
-        Remove-Item -LiteralPath $MlappPath -Force
-        $zip = [System.IO.Compression.ZipFile]::Open($MlappPath, 'Create')
-        try {
-            foreach ($name in $orderedEntries) {
-                $fsPath = Join-Path $extractTmp ($name -replace '/', '\')
-                if (-not (Test-Path -LiteralPath $fsPath)) {
-                    & $StatusCallback "Warning: entry '$name' missing during repack"
-                    continue
-                }
-                $entry = $zip.CreateEntry($name, [System.IO.Compression.CompressionLevel]::Optimal)
-                $stream = $entry.Open()
-                $bytes = [System.IO.File]::ReadAllBytes($fsPath)
-                $stream.Write($bytes, 0, $bytes.Length)
-                $stream.Close()
-            }
-        } finally {
-            $zip.Dispose()
-        }
-
-        & $StatusCallback "$([System.IO.Path]::GetFileName($MlappPath)): auto-load aggiunto (anchor='$MatFileRelative')"
-        return $true
-
-    } finally {
-        Remove-Item -Recurse -Force $extractTmp -ErrorAction SilentlyContinue
-    }
-}
-
-# Genera un project.conf template con GPTBIN_PATH e GRAPHSFOLDER preconfigurati.
-function Write-ProjectConfTemplate {
-    param(
-        [Parameter(Mandatory)] [string]$InstallDir,
-        [Parameter(Mandatory)] [string]$SnapGpt
-    )
-    $template = @"
-######### CONFIGURATION FILE per snap2stamps + PHASE - generato dall'installer ##########
-# Aggiorna PROJECTFOLDER e MASTER per ogni nuovo dataset.
-
-PROJECTFOLDER = $($InstallDir.Replace('\','/'))/PHASE_Preprocessing
-GRAPHSFOLDER  = $($InstallDir.Replace('\','/'))/python/snap2stamps/graphs
-GPTBIN_PATH   = $($SnapGpt.Replace('\','/'))
-
-CACHE = 8G
-CPU = 4
-
-# Master: path al .dim splittato del master (compilato a runtime dall'app)
-MASTER =
-
-# AOI bounding box (richiesto dal pre-cache SRTM 3Sec)
-LONMIN = 0.0
-LATMIN = 0.0
-LONMAX = 0.0
-LATMAX = 0.0
-
-SWATHS = IW1,IW2,IW3
-POLARISATION = VV
-
-DEMNAME = Copernicus 30m Global DEM
-DEMFILE =
-DEMRESAMPLING = BICUBIC_INTERPOLATION
-"@
-    $confPath = Join-Path $InstallDir 'project.conf.template'
-    Set-Content -Path $confPath -Value $template -Encoding UTF8
 }
 
 # Scarica i 9 .exe di StaMPS dalla release "windows-port-bins-v1" di
@@ -1936,8 +1641,7 @@ function Set-PhaseLogo {
     }
     $candidates = @(
         (Join-Path $Script:ScriptDir 'PHASE_logo.png'),
-        (Join-Path $Script:ScriptDir '..\ui\images\PHASE_logo.png'),
-        'F:\phase\PHASE_logo.png'
+        (Join-Path $Script:ScriptDir '..\ui\images\PHASE_logo.png')
     )
     foreach ($p in $candidates) {
         if ($p -and (Test-Path $p)) {
@@ -2248,7 +1952,7 @@ $Script:PipelineTasks = @(
     @{ Key = 'stamps-bin';  Label = 'Download native StaMPS binaries (precompiled)' }
     @{ Key = 'gmt';         Label = 'Install GMT (portable)' }
     @{ Key = 'env';         Label = 'Configure environment variables' }
-    @{ Key = 'matlab';      Label = 'MATLAB savepath + precompile .mat files' }
+    @{ Key = 'matlab';      Label = 'MATLAB savepath' }
     @{ Key = 'runtime';     Label = 'Prepare clean standalone runtime' }
 )
 
@@ -2969,7 +2673,7 @@ function Invoke-FullSetup {
     # folder stays clean and only shows the .lnk shortcuts + README. The PHASE
     # repo is cloned directly into engine\ (no extra nesting), with StaMPS and
     # TRAIN as engine\StaMPS / engine\TRAIN. All downstream paths derive from
-    # $phaseDir, so savepath / input_StaMPS.mat / project.conf follow along.
+    # $phaseDir, so the saved MATLAB path follows along.
     $engineDir = Join-Path $appDir 'engine'
     $phaseDir = $engineDir                       # PHASE repo == engine\
     $stampsDir = Join-Path $phaseDir 'StaMPS'    # engine\StaMPS
@@ -3044,16 +2748,13 @@ function Invoke-FullSetup {
     Add-SetupLog "[OK] PHASE_GPTBIN set (user env var)"
     Set-PhasePythonConfig -PythonExe $Script:State.PythonExe
     Add-SetupLog "[OK] %APPDATA%\PHASE\python.txt written"
-    Write-ProjectConfTemplate -InstallDir $phaseDir -SnapGpt $Script:State.SnapGpt
-    Add-SetupLog "[OK] project.conf.template written at $phaseDir"
     Update-Task -Key 'env' -Status 'done'
 
-    # Task 8: MATLAB savepath + .mat files
-    Set-SetupProgress 90 'matlab savepath + .mat files'
+    # Task 8: MATLAB savepath
+    Set-SetupProgress 90 'matlab savepath'
     Update-Task -Key 'matlab' -Status 'running' -Detail 'launching matlab -batch (30-60s startup)...'
     $savepathResult = Invoke-MatlabSavePath -MatlabExe $Script:State.MatlabExe `
         -StampsRoot $stampsDir -TrainRoot $trainDir `
-        -PythonExe $Script:State.PythonExe -SnapGpt $Script:State.SnapGpt `
         -StatusCallback { param($m) Add-SetupLog $m; Set-TaskDetail -Key 'matlab' -Detail $m }
     if ($savepathResult.Success) {
         switch ($savepathResult.Persist) {
@@ -3076,8 +2777,6 @@ function Invoke-FullSetup {
                 Add-SetupLog "[OK] MATLAB path saved permanently (pathdef.m) - StaMPS + TRAIN"
             }
         }
-        Add-SetupLog "[OK] input_StaMPS.mat pre-populated (installation_folder + project_path)"
-        Add-SetupLog "[OK] input_preprocessing.mat pre-populated (python + gptbin_path)"
         if ($savepathResult.TrainIncomplete) {
             Add-SetupLog "[!] TRAIN entry points (aps_linear / aps_weather_model / setparm_aps) do not resolve after addpath - the TRAIN clone may be incomplete; a_gacos / a_linear will stay disabled until fixed."
         }
@@ -3096,150 +2795,6 @@ function Invoke-FullSetup {
         if ($trainDir) {
             Add-SetupLog "    addpath(genpath('$($trainDir.Replace('\','/'))/matlab')); savepath"
         }
-    }
-
-    # Legacy App Designer patching is retained below only as provenance and is
-    # deliberately unreachable in the standalone installer.
-    if ($false) {
-    Get-Process matlab -ErrorAction SilentlyContinue | ForEach-Object {
-        try { $_ | Stop-Process -Force; Add-SetupLog "MATLAB closed (PID $($_.Id)) to avoid stale class cache" } catch {}
-    }
-    Start-Sleep -Seconds 2
-    Get-Process matlab -ErrorAction SilentlyContinue | ForEach-Object {
-        try { $_ | Stop-Process -Force; Add-SetupLog "MATLAB chiuso (PID $($_.Id)) per evitare cache stale" } catch {}
-    }
-    Start-Sleep -Seconds 2
-    # Le patch .mlapp sono SOLO comodita' (auto-load dei default all'apertura
-    # dell'app). A questo punto tutta l'installazione vera (repo, binari, env
-    # var, savepath, .mat) e' gia' completata. Un fallimento qui - p.es. un
-    # anchor che non combacia perche' upstream ha cambiato lo startupFcn - NON
-    # deve abortire l'intera installazione: degradiamo a warning e proseguiamo.
-    try {
-    $stampsMlapp = Join-Path $phaseDir 'legacy\PHASE_Preprocessing\PHASE_StaMPS.mlapp'
-    [void](Invoke-MlappAutoLoadPatch -MlappPath $stampsMlapp `
-        -MatFileRelative './input_StaMPS.mat' `
-        -StatusCallback { param($m) Add-SetupLog $m })
-
-    # PHASE_Preprocessing.mlapp: fixa 2 problemi all'avvio dell'app:
-    #   1. Entrambi i pannelli (Sentinel1 + CosmoSkyMed) sono invisibili by
-    #      default - l'utente deve muovere lo switch per vedere qualcosa.
-    #      Fix: attiviamo Sentinel1 (default sensato).
-    #   2. Solo i 2 path di INSTALLAZIONE (Python + GPT) vanno precompilati;
-    #      gli altri 21 campi sono dataset-specifici. Anziche' chiamare il
-    #      LoadButton (che fallisce silenziosamente su un campo intermedio),
-    #      settiamo direttamente python_SEN/gptbin_path_SEN dal .mat se esiste.
-    $prepInject = @"
-
-
-            % AUTO-CONFIG (PHASE installer): default pannello SEN + path Python/GPT
-            try
-                % 1. Default Sentinel1 panel visibile
-                if isprop(app, 'ConstellationSwitch') && isvalid(app.ConstellationSwitch)
-                    app.ConstellationSwitch.Value = 'Sentinel1';
-                end
-                if isprop(app, 'Sentinel1Panel') && isvalid(app.Sentinel1Panel)
-                    app.Sentinel1Panel.Visible = 'on';
-                end
-                if isprop(app, 'CosmoSkyMedPanel') && isvalid(app.CosmoSkyMedPanel)
-                    app.CosmoSkyMedPanel.Visible = 'off';
-                end
-                app.constellation = 'SEN';
-                drawnow;
-
-                % 2. Set diretto dei 2 path da input_preprocessing.mat (Python+GPT)
-                if exist('./PHASE_Preprocessing/input_preprocessing.mat', 'file') == 2
-                    cfg = load('./PHASE_Preprocessing/input_preprocessing.mat');
-                    if isfield(cfg, 'python')
-                        % SEN side
-                        if isprop(app, 'CustomPythonEnvironmentEditField') && isvalid(app.CustomPythonEnvironmentEditField)
-                            app.CustomPythonEnvironmentEditField.Value = cfg.python;
-                            app.CustomPythonEnvironmentEditField.Visible = 'on';
-                        end
-                        if isprop(app, 'PythonEnvironmentDropDown') && isvalid(app.PythonEnvironmentDropDown)
-                            app.PythonEnvironmentDropDown.Value = 'Other';
-                        end
-                        if isprop(app, 'PythonEnvironmentLabel') && isvalid(app.PythonEnvironmentLabel)
-                            app.PythonEnvironmentLabel.Visible = 'on';
-                        end
-                        app.python_SEN = cfg.python;
-                        % CSK side (stesso python_exe)
-                        if isprop(app, 'CustomPythonEnvironmentEditField_2') && isvalid(app.CustomPythonEnvironmentEditField_2)
-                            app.CustomPythonEnvironmentEditField_2.Value = cfg.python;
-                            app.CustomPythonEnvironmentEditField_2.Visible = 'on';
-                        end
-                        if isprop(app, 'PythonEnvironmentDropDown_2') && isvalid(app.PythonEnvironmentDropDown_2)
-                            app.PythonEnvironmentDropDown_2.Value = 'Other';
-                        end
-                        app.python_CSK = cfg.python;
-                    end
-                    if isfield(cfg, 'gptbin_path')
-                        if isprop(app, 'PathEditField') && isvalid(app.PathEditField)
-                            app.PathEditField.Value = cfg.gptbin_path;
-                        end
-                        app.gptbin_path_SEN = cfg.gptbin_path;
-                        if isprop(app, 'PathEditField_2') && isvalid(app.PathEditField_2)
-                            app.PathEditField_2.Value = cfg.gptbin_path;
-                        end
-                        app.gptbin_path_CSK = cfg.gptbin_path;
-                    end
-                end
-            catch
-                % non blocca lo startup se qualcosa fallisce
-            end
-"@
-    $prepMlapp = Join-Path $phaseDir 'legacy\PHASE_Preprocessing.mlapp'
-    # Anchor specifico: l'ultima delle 4 righe di "Initially hide" (linea 479
-    # del document.xml originale). Inserire qui assicura che la nostra
-    # visibility='on' sui field Python non venga sovrascritta dalle 'off'
-    # subito sotto la riga di anchor di default.
-    [void](Invoke-MlappAutoLoadPatch -MlappPath $prepMlapp `
-        -Anchor "app.CustomPythonEnvironmentEditField_2.Visible = 'off';" `
-        -InjectBlock $prepInject `
-        -StatusCallback { param($m) Add-SetupLog $m })
-
-    # PHASE_model.mlapp ha gia' un auto-load nel suo startupFcn (legge config
-    # da input_model.mat se esiste). Ma noi NON generiamo input_model.mat
-    # perche' il config struct ha 60+ campi. Quindi patchiamo lo startupFcn
-    # per settare SOLO app.pythonPath al python configurato, lasciando intatto
-    # il resto del flusso (compreso il load esistente se il .mat sara' creato
-    # poi dall'utente con Save).
-    $pyForModel = $Script:State.PythonExe.Replace('\','/')
-    $modelInject = @"
-
-
-            % AUTO-CONFIG (PHASE installer): default pythonPath se input_model.mat
-            % non esiste ancora. Sovrascritto dal config.pythonPath del load
-            % successivo (linea ~341 dello startupFcn).
-            try
-                appDir_phaseinstaller = fileparts(mfilename('fullpath'));
-                if exist(fullfile(appDir_phaseinstaller, 'input_model.mat'), 'file') ~= 2
-                    app.pythonPath = '$pyForModel';
-                    if isprop(app, 'pythoninstallationpathEditField') && isvalid(app.pythoninstallationpathEditField)
-                        app.pythoninstallationpathEditField.Value = '$pyForModel';
-                    end
-                end
-            catch
-            end
-"@
-    $modelMlapp = Join-Path $phaseDir 'legacy\PHASE_model.mlapp'
-    # Anchor: prima riga dello startupFcn (IndexOf prende la prima delle 2
-    # occorrenze, che e' quella in startupFcn - non quella nel callback Run).
-    # NB: deve combaciare LETTERALMENTE col codice MATLAB embedded nel
-    # document.xml. Le revisioni dei .mlapp in giro usano due forme diverse
-    # della addpath, quindi le proviamo entrambe.
-    [void](Invoke-MlappAutoLoadPatch -MlappPath $modelMlapp `
-        -Anchor @("addpath(fullfile(pwd, 'MatlabFunctions'));", "addpath('./MatlabFunctions/');") `
-        -InjectBlock $modelInject `
-        -StatusCallback { param($m) Add-SetupLog $m })
-
-        Update-Task -Key 'runtime' -Status 'done'
-    } catch {
-        # Patch non riuscita (tipicamente anchor non trovato per drift upstream
-        # dei .mlapp). L'installazione resta valida: gli app si aprono comunque,
-        # l'utente caricara' i default manualmente dal tab Save/Load.
-        Add-SetupLog "WARNING: patch .mlapp non applicata ($($_.Exception.Message)) - installazione comunque valida, caricare i default manualmente."
-        Update-Task -Key 'runtime' -Status 'skip' -Detail 'legacy patch skipped'
-    }
     }
 
     # Task 9: remove legacy/development material from the installed clone.

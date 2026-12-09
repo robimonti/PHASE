@@ -292,8 +292,7 @@ install-phase.ps1
 │   ├─ Invoke-MatlabSavePath matlab.exe -batch addpath+savepath
 │   ├─ Invoke-StampsBinariesDownload scarica i 9 eseguibili Windows obbligatori
 │   ├─ Set-MatlabEnvVar     setx MATLAB_EXE user scope
-│   ├─ Set-PhasePythonConfig %APPDATA%\PHASE\python.txt
-│   └─ Write-ProjectConfTemplate project.conf.template con GPTBIN_PATH
+│   └─ Set-PhasePythonConfig %APPDATA%\PHASE\python.txt
 ├─ WPF XAML                 7 pagine: Welcome, MATLAB, SNAP, Python, Dest, Setup, Finish
 ├─ Event handlers           Wire up dei click + validazione campi
 └─ Invoke-FullSetup         Orchestratore (chiamato da Page 6 "Avvia installazione")
@@ -319,7 +318,7 @@ install-phase.ps1
 6. **Installazione** — clona il branch `main` di PHASE + StaMPS + TRAIN, scarica e verifica i nove
    eseguibili StaMPS Windows (incluso `snaphu.exe`; un fallimento interrompe
    l'installazione), scrive `MATLAB_EXE` env var, scrive
-   `%APPDATA%\PHASE\python.txt`, scrive `project.conf.template`, lancia
+   `%APPDATA%\PHASE\python.txt`, lancia
    `matlab.exe -batch` per addpath+savepath, rimuove dal runtime `legacy` e i
    file di sviluppo. Log live in console scrollabile.
 7. **Fine** — riepilogo + bottoni "Apri cartella PHASE" e "Apri log".
@@ -337,7 +336,6 @@ Dopo che l'installer ha finito, l'utente trova:
 | `MATLAB_EXE` env var (user scope) | `setx` registry | Path a `matlab.exe` |
 | Python override per StaMPS | `%APPDATA%\PHASE\python.txt` | Path a `python.exe` (letto da `mt_prep_snap.bat:27`) |
 | MATLAB path permanente (`pathdef.m`) | `matlab.exe -batch savepath` | `StaMPS\matlab` + `matlab_compat` + `TRAIN\matlab` |
-| Template config dataset | `<dest>\PHASE\engine\project.conf.template` | `GPTBIN_PATH` precompilato + AOI placeholder |
 
 L'utente avvia PHASE dal collegamento dell'hub. Il collegamento apre MATLAB,
 aggiunge il motore al path ed esegue immediatamente la funzione standalone;
