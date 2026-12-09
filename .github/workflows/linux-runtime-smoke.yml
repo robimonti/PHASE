@@ -1,9 +1,6 @@
 name: Linux StaMPS runtime smoke test
 
 on:
-  push:
-    branches:
-      - codex/phase-stamps-beta
   pull_request:
     branches:
       - main

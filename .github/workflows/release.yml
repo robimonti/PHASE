@@ -9,6 +9,8 @@ permissions:
   contents: write
 
 jobs:
+  # The full test suite lives in the private PHASE-dev repository and is run
+  # before tagging (see its CLAUDE.md). Here only the public layout is checked.
   tests:
     runs-on: ubuntu-latest
     steps:
@@ -16,8 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install pytest openpyxl Pillow certifi rasterio
-      - run: python -m pytest -q
+      - run: python .github/scripts/check_layout.py
       - run: sh -n installer/PHASE-Linux-Installer.sh
 
   windows-installer:
@@ -42,16 +43,7 @@ jobs:
 
       - name: Verify Windows Triangle functional runtime
         shell: powershell
-        run: powershell -ExecutionPolicy Bypass -File .\tests\windows_triangle_smoke.ps1
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.14"
-      - name: Verify Python workflows on Windows 3.14
-        shell: powershell
-        run: |
-          python -m pip install pytest openpyxl Pillow certifi rasterio
-          python -m pytest -q tests/test_phase_report_images.py tests/test_phase_update_tls.py tests/test_phase_preprocessing_csk.py tests/test_phase_csk_weather.py tests/test_phase_csk_dem.py tests/test_phase_csk_geometry.py tests/test_phase_psi_quality.py tests/test_phase_python_dependencies.py
+        run: powershell -ExecutionPolicy Bypass -File .\.github\scripts\windows_triangle_smoke.ps1
 
       - name: Compile installer tied to this tag
         shell: powershell

@@ -93,7 +93,7 @@ e [CMU](https://www.cs.cmu.edu/~quake/triangle.html), e dal
 Non usare il pacchetto Homebrew `triangle`: è un programma omonimo diverso.
 I componenti nel DMG pubblico devono essere accompagnati dai relativi sorgenti
 e avvisi di licenza, come descritto in
-[PHASE_7_THIRD_PARTY.md](../Documenti/PHASE_7_THIRD_PARTY.md). Per una
+[THIRD_PARTY.md](../THIRD_PARTY.md). Per una
 **preview locale** che includa il runtime già preparato:
 
 ```bash

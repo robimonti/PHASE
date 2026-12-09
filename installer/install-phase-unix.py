@@ -37,42 +37,51 @@ MACOS_PSI_TOOLS = (
 )
 REQUIRED_FILES = (
     "PHASE_Hub.m",
-    "PHASE_Hub_UI.html",
-    "PHASE_Stamps_Dataset_UI.html",
-    "PHASE_logo.png",
-    "PHASE_mod1a.png",
-    "PHASE_mod1b.png",
-    "PHASE_mod2.png",
-    "+phase_hub/App.m",
-    "+phase_project/open.m",
-    "+phase_project/displayVersion.m",
-    "+phase_project/workflowStatus.m",
     "phase_update.py",
-    "PHASE_Preprocessing.m",
-    "PHASE_Preprocessing/+phase_preprocessing/App.m",
-    "PHASE_Preprocessing/+phase_preprocessing/ProcessingEngine.m",
-    "PHASE_Preprocessing/+phase_stamps/App.m",
-    "PHASE_Preprocessing/+phase_stamps/ProcessingContext.m",
-    "PHASE_Preprocessing/+phase_stamps/preprocessingArea.m",
-    "PHASE_Preprocessing/snap2stamps/bin/phase_csk_geometry.py",
-    "PHASE_Preprocessing/snap2stamps/bin/phase_csk_weather.py",
-    "PHASE_Preprocessing/phase_preprocessing_ui/baselines.js",
-    "PHASE_Preprocessing/snap2stamps/java/PhaseCskGeometry.class",
-    "PHASE_Preprocessing/snap2stamps/java/PhaseCskGeometry.java",
-    "PHASE_Preprocessing/snap2stamps/java/PhaseCskGeometry.build.json",
-    "+phase_project/readPsiQuality.m",
-    "PHASE_Preprocessing/snap2stamps/bin/phase_psi_quality.py",
-    "PHASE_Preprocessing/snap2stamps/java/PhaseQualityGeometry.class",
-    "PHASE_Preprocessing/snap2stamps/java/PhaseQualityGeometry.java",
-    "PHASE_Preprocessing/snap2stamps/java/PhaseQualityGeometry.build.json",
-    "phase_shared_ui/map.js",
-    "phase_shared_ui/quality.js",
-    "+phase_model/App.m",
-    "+phase_model/ProcessingEngine.m",
+    "ui/hub/index.html",
+    "ui/hub/stamps_dataset.html",
+    "ui/images/PHASE_logo.png",
+    "ui/images/PHASE_mod1a.png",
+    "ui/images/PHASE_mod1b.png",
+    "ui/images/PHASE_mod2.png",
+    "ui/images/Logo_square.png",
+    "ui/shared/map.js",
+    "ui/shared/quality.js",
+    "ui/preprocessing/index.html",
+    "ui/preprocessing/baselines.js",
+    "ui/stamps/index.html",
+    "ui/model/index.html",
+    "matlab/+phase_hub/App.m",
+    "matlab/+phase_project/open.m",
+    "matlab/+phase_project/displayVersion.m",
+    "matlab/+phase_project/workflowStatus.m",
+    "matlab/+phase_project/readPsiQuality.m",
+    "matlab/PHASE_Preprocessing.m",
+    "matlab/+phase_preprocessing/App.m",
+    "matlab/+phase_preprocessing/ProcessingEngine.m",
+    "matlab/+phase_stamps/App.m",
+    "matlab/+phase_stamps/ProcessingContext.m",
+    "matlab/+phase_stamps/preprocessingArea.m",
+    "matlab/+phase_model/App.m",
+    "matlab/+phase_model/ProcessingEngine.m",
+    "matlab/science/runGeoSplinter.m",
+    "python/snap2stamps/bin/phase_csk_geometry.py",
+    "python/snap2stamps/bin/phase_csk_weather.py",
+    "python/snap2stamps/bin/phase_psi_quality.py",
+    "python/snap2stamps/bin/phase_python_dependencies.py",
+    "python/snap2stamps/java/PhaseCskGeometry.class",
+    "python/snap2stamps/java/PhaseCskGeometry.java",
+    "python/snap2stamps/java/PhaseCskGeometry.build.json",
+    "python/snap2stamps/java/PhaseQualityGeometry.class",
+    "python/snap2stamps/java/PhaseQualityGeometry.java",
+    "python/snap2stamps/java/PhaseQualityGeometry.build.json",
+    "python/scripts/reportDependencies.py",
+    "python/downloadasf/controller.py",
+    "data/NaturalEarth/ne_50m_admin_0_countries.shp",
 )
 ROOT_IGNORED = {
     ".git", ".github", ".gitignore", ".pytest_cache", ".codex", ".agents", "legacy",
-    "tests", "installer", "pytest.ini", "prepare-windows-runtime.ps1"
+    "installer",
 }
 
 
@@ -241,12 +250,6 @@ def ignored(directory: str, names: list[str]) -> set[str]:
                or name.endswith((".pyc", ".docx", ".zip"))}
     if current == SOURCE_FOR_COPY:
         blocked.update(ROOT_IGNORED.intersection(names))
-    if current == SOURCE_FOR_COPY / "examples":
-        blocked.update({"selected_random_points_DSC_VV.xlsx"}.intersection(names))
-    if current.name == "tools":
-        blocked.update(name for name in names if name not in {
-            "srtm_precache.py", "snap_dim_version_check.py", "diagnose_stamps_grid.m"
-        })
     return blocked
 
 
@@ -264,7 +267,6 @@ def write_launcher(path: Path, prefix: Path, matlab: Path, gpt: Path, python: Pa
     train_matlab = str(train / "matlab").replace("'", "''")
     expression = (
         f"addpath('{matlab_root}'); "
-        f"addpath(fullfile('{matlab_root}','PHASE_Preprocessing')); "
         f"if isfolder('{stamps_matlab}'), addpath('{stamps_matlab}'); end; "
         f"if isfolder('{train_matlab}'), addpath('{train_root}'); "
         f"addpath(genpath('{train_matlab}')); end; "
@@ -379,7 +381,7 @@ def create_linux_desktop(stage: Path, prefix: Path) -> None:
     executable = str(prefix / "launch-phase.sh").replace('\\', '\\\\').replace('"', '\\"')
     (stage / "PHASE.desktop").write_text(
         "[Desktop Entry]\nType=Application\nName=PHASE\n"
-        f'Exec="{executable}"\nIcon={prefix / "engine" / "Logo_square.png"}\n'
+        f'Exec="{executable}"\nIcon={prefix / "engine" / "ui" / "images" / "Logo_square.png"}\n'
         "Terminal=false\nCategories=Science;Education;\n",
         encoding="utf-8",
     )
@@ -491,9 +493,9 @@ def install(args: argparse.Namespace) -> dict[str, str]:
                 "--no-input", *PYTHON_PACKAGES
             ], check=True)
             subprocess.run([str(staged_python),
-                str(stage / "engine" / "pythonScripts" / "reportDependencies.py")], check=True)
+                str(stage / "engine" / "python" / "scripts" / "reportDependencies.py")], check=True)
             subprocess.run([str(staged_python), str(stage / "engine" /
-                "PHASE_Preprocessing/snap2stamps/bin/phase_python_dependencies.py")], check=True)
+                "python/snap2stamps/bin/phase_python_dependencies.py")], check=True)
             installed_python = prefix / "venv" / "bin" / "python"
         write_launcher(stage / "launch-phase.sh", prefix, matlab, gpt, installed_python)
         if system == "macos":

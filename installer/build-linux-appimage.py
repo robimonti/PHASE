@@ -48,7 +48,7 @@ def main() -> None:
             "Exec=phase-installer\nIcon=phase-installer\nTerminal=false\n"
             "Categories=Science;Education;\n", encoding="utf-8"
         )
-        shutil.copy2(root / "Logo_square.png", appdir / "phase-installer.png")
+        shutil.copy2(root / "ui" / "images" / "Logo_square.png", appdir / "phase-installer.png")
         (appdir / ".DirIcon").symlink_to("phase-installer.png")
         bin_dir = appdir / "usr" / "bin"
         bin_dir.mkdir(parents=True)

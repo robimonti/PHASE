@@ -6,14 +6,23 @@ Code reorganization; processing and results are unchanged. Requires an
 installation updated to v7.2.9 or later (older updaters reject the new
 folder layout).
 
+- New repository layout: `matlab/` (all MATLAB code), `ui/` (interfaces and
+  logos), `python/` (snap2stamps, scripts, ASF downloader, helpers), `bin/`
+  (geoSplinter), `data/` (Natural Earth). Only `PHASE_Hub.m`,
+  `phase_update.py` and the documents stay at the root. `PHASE_Hub` adds
+  `matlab/` to the MATLAB path; `phase_project.installationRoot` resolves the
+  installation from there.
 - Drop the `_beta` suffix: packages `phase_model`, `phase_preprocessing`
-  and `phase_stamps`; interface folders `phase_model_ui`,
-  `phase_preprocessing_ui` and `phase_stamps_ui`. `PHASE_Model`,
-  `PHASE_Preprocessing` and `PHASE_StaMPS` hold the launcher code; the
-  `*_beta` launchers are removed.
-- `MatlabFunctions/` is renamed `science/`.
-- `map.js` and `quality.js` exist once, in `phase_shared_ui/`;
-  `phase_project.uiRuntime` copies them beside each staged page.
+  and `phase_stamps`. `PHASE_Model`, `PHASE_Preprocessing` and
+  `PHASE_StaMPS` hold the launcher code; the `*_beta` launchers are removed.
+  `phase_stamps.App` takes the installation folder instead of a launcher
+  folder.
+- `MatlabFunctions/` is renamed `matlab/science/`.
+- Interfaces are staged by `phase_project.uiRuntime` (hub included): shared
+  scripts from `ui/shared`, logos from `ui/images` into `assets/`.
+- Tests, design notes, the LaTeX manual source, examples and research
+  scripts move to the private development repository; the public CI checks
+  the layout (`.github/scripts/check_layout.py`).
 - README: code layout table.
 
 ## v7.2.9 — 2026-12-08

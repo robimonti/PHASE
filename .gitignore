@@ -1,57 +1,29 @@
-# Nested third-party clones (not part of PHASE source)
+# Runtime dependencies installed next to the engine (not PHASE source)
 StaMPS/
 TRAIN/
 
-# Audit reports (regenerable from script + TRAIN commit)
-reports/
-
-# macOS system files
+# Operating-system and editor files
 .DS_Store
 **/.DS_Store
 ._*
-**/.DS_Store?
-
-# MATLAB specific
 *.asv
-
-# Python bytecode caches
 __pycache__/
+*.pyc
+.pytest_cache/
 
-# PHASE_model generated state (per-user, not shared)
+# Per-user state written by the applications
 input_model.mat
+project.conf.template
+phase-release.json
+*.log
+parms_aps.mat
+gmt_version
 
-# PHASE per-user config files (path assoluti locali: Python, SNAP, AOI)
-PHASE_Preprocessing/input_preprocessing.mat
-PHASE_Preprocessing/input_StaMPS.mat
-
-# Processing artifacts (Module 1 preprocessing output)
-PHASE_Preprocessing/master/
-PHASE_Preprocessing/slaves/
-PHASE_Preprocessing/split/
-PHASE_Preprocessing/coreg/
-PHASE_Preprocessing/ifg/
-PHASE_Preprocessing/intensity/
-PHASE_Preprocessing/coherence/
-PHASE_Preprocessing/lia/
-PHASE_Preprocessing/graphs/
-PHASE_Preprocessing/logs/
-PHASE_Preprocessing/INSAR_*/
-
-# snap2stamps per-run generated configs/batch scripts
-PHASE_Preprocessing/snap2stamps/bin/project.conf
-PHASE_Preprocessing/snap2stamps/bin/project_master.conf
-PHASE_Preprocessing/snap2stamps/bin/snap2stamps_*.bat
-
-# Module 2 run output folders
+# Data written by the legacy (no-project) mode into the installation folder
+PHASE_Preprocessing/
 output_*/
 
-# ASF downloader runtime state (requests, results, login status)
-downloadasf/*.json
-
-# Log files
-*.log
-
-# geoSplinter stray temp output (generated when CWD != sandbox)
+# geoSplinter stray temporary output
 .grd.txt
 .hdr.txt
 .mat.txt
@@ -59,29 +31,20 @@ downloadasf/*.json
 .par.txt
 .std.txt
 
-# TRAIN runtime artifacts (generated in cwd by setparm_aps / get_gmt_version)
-parms_aps.mat
-gmt_version
-
-# Test datasets and downloaded archives (large, regenerable, per-user)
-test_dataset/
-test_snap13/
-installers/
+# Build outputs and archives
+installer/*.exe
 *.tar.gz
 *.tgz
-transfer_*.zip
-Phase.zip
+*.zip
 *.7z
 
-# Internal/working material - keep local, never commit to the repo
-OLD/
-legacy/
+# Development material lives in the private PHASE-dev repository
+tests/
+examples/
+Documenti/
 docs/
+legacy/
+OLD/
+reports/
+pytest.ini
 .claude/
-Roberto*/
-/_*/
-email_*.txt
-tests/test_roberto_v4_fix.py
-
-# Private real-project test input; never distribute in source releases.
-/examples/selected_random_points_DSC_VV.xlsx

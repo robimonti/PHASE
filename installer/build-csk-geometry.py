@@ -7,7 +7,7 @@ import shutil
 import subprocess
 
 root=Path(__file__).resolve().parents[1]
-folder=root/'PHASE_Preprocessing/snap2stamps/java'
+folder=root/'python/snap2stamps/java'
 compiler=shutil.which('javac')
 if not compiler:
     raise RuntimeError('A JDK is required to rebuild the geometry helper; end users use the bundled SNAP JRE.')

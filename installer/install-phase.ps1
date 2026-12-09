@@ -1181,7 +1181,7 @@ function Write-ProjectConfTemplate {
 # Aggiorna PROJECTFOLDER e MASTER per ogni nuovo dataset.
 
 PROJECTFOLDER = $($InstallDir.Replace('\','/'))/PHASE_Preprocessing
-GRAPHSFOLDER  = $($InstallDir.Replace('\','/'))/PHASE_Preprocessing/snap2stamps/graphs
+GRAPHSFOLDER  = $($InstallDir.Replace('\','/'))/python/snap2stamps/graphs
 GPTBIN_PATH   = $($SnapGpt.Replace('\','/'))
 
 CACHE = 8G
@@ -1936,7 +1936,7 @@ function Set-PhaseLogo {
     }
     $candidates = @(
         (Join-Path $Script:ScriptDir 'PHASE_logo.png'),
-        (Join-Path $Script:ScriptDir '..\PHASE_logo.png'),
+        (Join-Path $Script:ScriptDir '..\ui\images\PHASE_logo.png'),
         'F:\phase\PHASE_logo.png'
     )
     foreach ($p in $candidates) {
@@ -2833,20 +2833,6 @@ function Remove-PhaseLegacyRuntimeFiles {
         }
     }
 
-    # Most files under tools are migration/developer utilities. Keep the one
-    # runtime helpers imported by SEN_stamps_export.py; removing them would
-    # silently disable the SRTM pre-cache and SNAP-version compatibility guards.
-    $toolsDir = Join-Path $PhaseDir 'tools'
-    if (Test-Path -LiteralPath $toolsDir) {
-        $runtimeTools = @('srtm_precache.py', 'snap_dim_version_check.py')
-        Get-ChildItem -LiteralPath $toolsDir -Force |
-            Where-Object { $_.Name -notin $runtimeTools } |
-            ForEach-Object {
-                Remove-Item -LiteralPath $_.FullName -Recurse -Force
-            }
-        & $StatusCallback '[OK] Retained SNAP runtime helpers in tools.'
-    }
-
     Get-ChildItem -LiteralPath $PhaseDir -Recurse -Force -ErrorAction SilentlyContinue |
         Where-Object {
             $_.Name -eq '.DS_Store' -or
@@ -2866,54 +2852,57 @@ function Assert-PhaseStandaloneRuntime {
 
     $required = @(
         'PHASE_Hub.m',
-        'PHASE_Hub_UI.html',
-        'PHASE_Stamps_Dataset_UI.html',
-        'PHASE_logo.png',
-        'PHASE_mod1a.png',
-        'PHASE_mod1b.png',
-        'PHASE_mod2.png',
         'phase_update.py',
-        '+phase_hub\App.m',
-        '+phase_project\open.m',
-        '+phase_project\displayVersion.m',
-        '+phase_project\create.m',
-        '+phase_project\workflowStatus.m',
-        'PHASE_Preprocessing.m',
-        'PHASE_Model.m',
-        'PHASE_Preprocessing\PHASE_StaMPS.m',
-        'PHASE_Preprocessing\+phase_preprocessing\App.m',
-        'PHASE_Preprocessing\+phase_preprocessing\ProcessingEngine.m',
-        'PHASE_Preprocessing\+phase_stamps\App.m',
-        'PHASE_Preprocessing\+phase_stamps\ProcessingContext.m',
-        'PHASE_Preprocessing\+phase_stamps\runProcessing.m',
-        'PHASE_Preprocessing\+phase_stamps\preprocessingArea.m',
-        'PHASE_Preprocessing\snap2stamps\bin\phase_csk_geometry.py',
-        'PHASE_Preprocessing\snap2stamps\java\PhaseCskGeometry.class',
-        'PHASE_Preprocessing\snap2stamps\java\PhaseCskGeometry.java',
-        'PHASE_Preprocessing\snap2stamps\java\PhaseCskGeometry.build.json',
-        '+phase_project\readPsiQuality.m',
-        'PHASE_Preprocessing\snap2stamps\bin\phase_psi_quality.py',
-        'PHASE_Preprocessing\snap2stamps\java\PhaseQualityGeometry.class',
-        'PHASE_Preprocessing\snap2stamps\java\PhaseQualityGeometry.java',
-        'PHASE_Preprocessing\snap2stamps\java\PhaseQualityGeometry.build.json',
-        'phase_shared_ui\map.js',
-        'phase_shared_ui\quality.js',
-        '+phase_model\App.m',
-        '+phase_model\ProcessingEngine.m',
-        '+phase_model\exportFigure.m',
-        '+phase_model\throwIfStopped.m',
-        '+phase_model\mapBase.m',
-        '+phase_model\geoSplinterSelfTest.m',
-        '+phase_model\readAoiShapefile.m',
-        'science\runGeoSplinter.m',
-        'science\interp1Unique.m',
-        'geoSplinter\windows\geoSplinter_analysis.exe',
-        'geoSplinter\windows\geoSplinter_synthesis.exe',
-        'PHASE_Preprocessing\phase_preprocessing_ui\index.html',
-        'PHASE_Preprocessing\phase_stamps_ui\index.html',
-        'phase_model_ui\index.html',
-        'tools\srtm_precache.py',
-        'tools\snap_dim_version_check.py'
+        'ui\hub\index.html',
+        'ui\hub\stamps_dataset.html',
+        'ui\images\PHASE_logo.png',
+        'ui\images\PHASE_mod1a.png',
+        'ui\images\PHASE_mod1b.png',
+        'ui\images\PHASE_mod2.png',
+        'ui\shared\map.js',
+        'ui\shared\quality.js',
+        'ui\preprocessing\index.html',
+        'ui\stamps\index.html',
+        'ui\model\index.html',
+        'matlab\+phase_hub\App.m',
+        'matlab\+phase_project\open.m',
+        'matlab\+phase_project\displayVersion.m',
+        'matlab\+phase_project\create.m',
+        'matlab\+phase_project\workflowStatus.m',
+        'matlab\+phase_project\readPsiQuality.m',
+        'matlab\PHASE_Preprocessing.m',
+        'matlab\PHASE_Model.m',
+        'matlab\PHASE_StaMPS.m',
+        'matlab\+phase_preprocessing\App.m',
+        'matlab\+phase_preprocessing\ProcessingEngine.m',
+        'matlab\+phase_stamps\App.m',
+        'matlab\+phase_stamps\ProcessingContext.m',
+        'matlab\+phase_stamps\runProcessing.m',
+        'matlab\+phase_stamps\preprocessingArea.m',
+        'matlab\+phase_model\App.m',
+        'matlab\+phase_model\ProcessingEngine.m',
+        'matlab\+phase_model\exportFigure.m',
+        'matlab\+phase_model\throwIfStopped.m',
+        'matlab\+phase_model\mapBase.m',
+        'matlab\+phase_model\geoSplinterSelfTest.m',
+        'matlab\+phase_model\readAoiShapefile.m',
+        'matlab\science\runGeoSplinter.m',
+        'matlab\science\interp1Unique.m',
+        'python\snap2stamps\bin\phase_csk_geometry.py',
+        'python\snap2stamps\bin\phase_psi_quality.py',
+        'python\snap2stamps\bin\phase_python_dependencies.py',
+        'python\snap2stamps\java\PhaseCskGeometry.class',
+        'python\snap2stamps\java\PhaseCskGeometry.java',
+        'python\snap2stamps\java\PhaseCskGeometry.build.json',
+        'python\snap2stamps\java\PhaseQualityGeometry.class',
+        'python\snap2stamps\java\PhaseQualityGeometry.java',
+        'python\snap2stamps\java\PhaseQualityGeometry.build.json',
+        'python\scripts\reportDependencies.py',
+        'python\tools\srtm_precache.py',
+        'python\tools\snap_dim_version_check.py',
+        'bin\geoSplinter\windows\geoSplinter_analysis.exe',
+        'bin\geoSplinter\windows\geoSplinter_synthesis.exe',
+        'data\NaturalEarth\ne_50m_admin_0_countries.shp'
     )
     $missing = @()
     foreach ($relative in $required) {
@@ -2991,10 +2980,10 @@ function Invoke-FullSetup {
     Update-Task -Key 'clone-phase' -Status 'running' -Detail $Script:PhaseRepo
     Invoke-GitClone -GitExe $git -Repo $Script:PhaseRepo -Branch $Script:PhaseBranch `
         -Destination $phaseDir -StatusCallback { param($m) Add-SetupLog $m; Set-TaskDetail -Key 'clone-phase' -Detail $m }
-    $reportProbe = Join-Path $phaseDir 'pythonScripts\reportDependencies.py'
+    $reportProbe = Join-Path $phaseDir 'python\scripts\reportDependencies.py'
     $probe = Start-Process -FilePath $Script:State.PythonExe -ArgumentList ('"' + $reportProbe + '"'), '--ensure' -Wait -PassThru -NoNewWindow
     if ($probe.ExitCode -ne 0) { throw 'Python cannot embed Excel report images. Check the selected interpreter and dependency installation.' }
-    $qualityProbe = Join-Path $phaseDir 'PHASE_Preprocessing\snap2stamps\bin\phase_python_dependencies.py'
+    $qualityProbe = Join-Path $phaseDir 'python\snap2stamps\bin\phase_python_dependencies.py'
     $probe = Start-Process -FilePath $Script:State.PythonExe -ArgumentList ('"' + $qualityProbe + '"'), '--ensure' -Wait -PassThru -NoNewWindow
     if ($probe.ExitCode -ne 0) { throw 'Python cannot write GeoTIFF quality maps. Check the selected interpreter and dependency installation.' }
     Update-Task -Key 'clone-phase' -Status 'done'
@@ -3063,7 +3052,7 @@ function Invoke-FullSetup {
     Set-SetupProgress 90 'matlab savepath + .mat files'
     Update-Task -Key 'matlab' -Status 'running' -Detail 'launching matlab -batch (30-60s startup)...'
     $savepathResult = Invoke-MatlabSavePath -MatlabExe $Script:State.MatlabExe `
-        -StampsRoot $stampsDir -TrainRoot $trainDir -PhaseRoot $phaseDir `
+        -StampsRoot $stampsDir -TrainRoot $trainDir `
         -PythonExe $Script:State.PythonExe -SnapGpt $Script:State.SnapGpt `
         -StatusCallback { param($m) Add-SetupLog $m; Set-TaskDetail -Key 'matlab' -Detail $m }
     if ($savepathResult.Success) {

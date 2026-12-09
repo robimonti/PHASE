@@ -3,10 +3,9 @@
 Code reorganization. Processing, results and project folders are unchanged.
 
 - **Update to v7.2.9 first.** The in-app updater of v7.2.8 and earlier cannot apply this release (it reports an incomplete update). Installations on v7.2.9 update normally; older ones can update to v7.2.9 only while it is the latest release, otherwise reinstall PHASE with the installer below.
-- The application packages lose the `beta` suffix: `phase_preprocessing`, `phase_stamps` and `phase_model`, with interface folders `phase_preprocessing_ui`, `phase_stamps_ui` and `phase_model_ui`. `PHASE_Preprocessing`, `PHASE_StaMPS` and `PHASE_Model` open the single modules; the `*_beta` launchers are removed. Scripts that called `phase_*_beta` functions directly must use the new names.
-- `MatlabFunctions/` is renamed `science/`.
-- The map scripts used by all modules (`map.js`, `quality.js`) exist once, in `phase_shared_ui/`.
-- The README describes the code layout.
+- Clearer folders: all MATLAB code is in `matlab/`, the interfaces in `ui/`, the Python steps in `python/`, geoSplinter in `bin/` and map data in `data/`. Development material (tests, notes, examples) is no longer distributed. The README describes the layout.
+- The application packages lose the `beta` suffix: `phase_preprocessing`, `phase_stamps` and `phase_model`. `PHASE_Preprocessing`, `PHASE_StaMPS` and `PHASE_Model` (in `matlab/`) open the single modules; the `*_beta` launchers are removed. Scripts that called `phase_*_beta` functions directly must use the new names.
+- If you run PHASE from a manual checkout instead of the installer shortcut, start it with `PHASE_Hub` from the PHASE folder: it adds `matlab/` to the MATLAB path.
 
 Update PHASE from the hub (**Check for updates**), close MATLAB and relaunch from the application shortcut. Confirm **v7.3.0**.
 

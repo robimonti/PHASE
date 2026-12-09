@@ -70,8 +70,7 @@ Project files stay separate from the installed PHASE engine. Older PHASE 7
 projects keep their original folder names; PHASE does not rename paths that
 existing processing state may reference. The former `IMPORTED_RESULTS` folder
 only held a catalog of results imported from legacy workspaces; new projects
-store that catalog in `04_LOGS` only when an import is performed. Details are
-in the [project architecture](Documenti/PHASE_7_Architettura_Progetti.md).
+store that catalog in `04_LOGS` only when an import is performed.
 
 ## Updates
 
@@ -90,12 +89,10 @@ end-to-end software run establishes operational compatibility, not scientific
 accuracy for every dataset; users should inspect warnings and validate
 deformation estimates against independent observations where possible.
 
-- [PHASE user manual](PHASE_Manual.pdf) ([editable LaTeX source](Documenti/PHASE_Manual_LaTeX/main.tex))
-- [Release notes](RELEASE_NOTES.md)
-- [Installer and release preparation](installer/README.md)
-- [Scientific export corrections](Documenti/PSI_EXPORT_CORRECTIONS.md)
-- [Third-party components and source code](Documenti/PHASE_7_THIRD_PARTY.md)
-- [Archived detailed PHASE 6 guide](Documenti/PHASE6_GUIDE.md)
+- [PHASE user manual](PHASE_Manual.pdf)
+- [Release notes](RELEASE_NOTES.md) and [changelog](CHANGELOG.md)
+- [Installers](installer/README.md)
+- [Third-party components and source code](THIRD_PARTY.md)
 
 The standalone PHASE 6 applications are no longer part of the repository;
 they remain available in the git history and in the PHASE 6 releases.
@@ -105,19 +102,22 @@ they remain available in the git history and in the PHASE 6 releases.
 | Path | Contents |
 | --- | --- |
 | `PHASE_Hub.m` | Entry point: the hub window that hosts every module |
-| `PHASE_Preprocessing.m`, `PHASE_Preprocessing/PHASE_StaMPS.m`, `PHASE_Model.m` | Open one module on its own (diagnosis) |
-| `+phase_hub`, `+phase_project` | Hub window; project folders, versions, runtime paths, UI staging |
-| `PHASE_Preprocessing/+phase_preprocessing` | Module 1a: SAR download and SNAP preprocessing |
-| `PHASE_Preprocessing/+phase_stamps` | Module 1b: StaMPS PSI processing and export |
-| `+phase_model` | Module 2: Displacement Modeling application and engine |
-| `+phase_model_science`, `+phase_model_custom` | Model options and residual fields; user-defined models |
-| `science/` | Spatio-temporal model engines (`STmodel_*`), covariance estimation, geoSplinter wrappers |
-| `phase_shared_ui/`, `*_ui/` | HTML/JavaScript interfaces; `phase_shared_ui` holds the map scripts used by all modules |
-| `PHASE_Preprocessing/snap2stamps/` | SNAP graphs and Python processing steps |
-| `pythonScripts/`, `downloadasf/` | Excel report, map tiles, ASF search and downloads |
-| `geoSplinter/` | geoSplinter executables per platform |
-| `Extra/NaturalEarth/` | Country borders for the Model maps |
-| `installer/`, `phase_update.py` | Installers, release packaging and the in-app updater |
-| `tests/`, `tools/` | Automated tests; diagnostics and paper benchmarks |
+| `phase_update.py` | In-app updater (called by the launchers before MATLAB starts) |
+| `matlab/` | All MATLAB code; `PHASE_Preprocessing.m`, `PHASE_StaMPS.m` and `PHASE_Model.m` open one module on its own |
+| `matlab/+phase_hub`, `matlab/+phase_project` | Hub window; project folders, versions, runtime paths, UI staging |
+| `matlab/+phase_preprocessing` | Module 1a: SAR download and SNAP preprocessing |
+| `matlab/+phase_stamps` | Module 1b: StaMPS PSI processing and export |
+| `matlab/+phase_model`, `+phase_model_science`, `+phase_model_custom` | Module 2: Displacement Modeling, residual fields, user-defined models |
+| `matlab/science/` | Spatio-temporal model engines (`STmodel_*`), covariance estimation, geoSplinter wrappers |
+| `matlab/tools/` | StaMPS diagnostics and export repair, callable from the MATLAB prompt |
+| `ui/` | HTML/JavaScript interfaces: `hub/`, `preprocessing/`, `stamps/`, `model/`, shared map scripts in `shared/`, logos in `images/` |
+| `python/snap2stamps/` | SNAP graphs, Python processing steps and their Java helpers |
+| `python/scripts/`, `python/downloadasf/` | Excel report, map tiles, ASF search and downloads |
+| `python/tools/` | SRTM pre-cache and SNAP version checks used by the export step |
+| `bin/geoSplinter/` | geoSplinter executables per platform |
+| `data/NaturalEarth/` | Country borders for the Model maps |
+| `installer/` | Installers for Windows, macOS and Linux, and release packaging |
 
-Coding conventions are in [Documenti/CODE_STYLE.md](Documenti/CODE_STYLE.md).
+The MATLAB packages (`+` folders) are found through the `matlab/` folder,
+which `PHASE_Hub` adds to the MATLAB path. Every module keeps its data in the
+project folder; the installation is read-only at run time.

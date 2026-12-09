@@ -254,8 +254,11 @@ def prepare(prefix: Path, installed: dict) -> dict:
         # offline. The screening entry point retries in its actual processing
         # interpreter, including when this update is applied by an older updater.
         dependency_warning = ""
-        probe = engine / "PHASE_Preprocessing/snap2stamps/bin/phase_python_dependencies.py"
-        if probe.is_file():
+        probe = next((candidate for candidate in (
+            engine / "python/snap2stamps/bin/phase_python_dependencies.py",
+            engine / "PHASE_Preprocessing/snap2stamps/bin/phase_python_dependencies.py",
+        ) if candidate.is_file()), None)
+        if probe is not None:
             try:
                 result = subprocess.run([sys.executable, str(probe), "--ensure"],
                                         capture_output=True, text=True, timeout=300)

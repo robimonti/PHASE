@@ -121,7 +121,7 @@ def main() -> None:
         shutil.copy2(installer_dir / "install-phase-unix.py", contents)
         shutil.copy2(installer_dir / "find-python-macos.sh", contents)
         shutil.copy2(installer_dir / "PHASE.icns", contents)
-        shutil.copy2(root / "PHASE_logo.png", contents)
+        shutil.copy2(root / "ui" / "images" / "PHASE_logo.png", contents)
         plist_path = bundle / "Info.plist"
         plist = {
             "CFBundleName": "PHASE Installer",
@@ -149,7 +149,7 @@ def main() -> None:
             sources.mkdir()
             shutil.copy2(gawk_source, sources / gawk_source.name)
             shutil.copy2(snaphu_source, sources / snaphu_source.name)
-            shutil.copy2(root / "Documenti" / "PHASE_7_THIRD_PARTY.md",
+            shutil.copy2(root / "THIRD_PARTY.md",
                          sources / "README.md")
         signing = ["codesign", "--force", "--deep", "--sign",
                    args.sign_identity or "-"]
