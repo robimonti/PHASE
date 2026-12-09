@@ -19,6 +19,7 @@ tests = {
     'phase_stamps.selfTest'
     'phase_stamps.projectSelfTest'
     'phase_stamps.psiAreaSelfTest'
+    'phase_stamps.seriesExportSelfTest'
     'phase_model.selfTest'
     'phase_model.geoSplinterSelfTest'
     'phase_model.scientificSelfTest'
