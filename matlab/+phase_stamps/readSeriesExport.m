@@ -1,11 +1,16 @@
 function series = readSeriesExport(pathValue)
 %READSERIESEXPORT Read a PSI displacement export (CSV or XLSX).
 %   SERIES = phase_stamps.readSeriesExport(PATH) reads a file written by
-%   phase_stamps.writeSeriesExport. The row whose first cell is "point"
-%   holds the column names point, lon, lat, vel and, from column 5, the
-%   epochs in days; the rows below hold one PS each. The cells are parsed
-%   directly (no header detection), so the result does not depend on the
-%   import heuristics of readmatrix.
+%   phase_stamps.writeSeriesExport. Like PHASE Model, it takes the epochs
+%   in days from row 2, columns 5 onwards, and one PS per row below:
+%     XLSX  row 1: names of the epoch columns; row 2: point, lon, lat, vel,
+%           epochs.
+%     CSV   (written by readtable/writetable from the XLSX) row 1: Var1..4
+%           and the epoch column names; row 2: NaN x 4 (the text header
+%           becomes NaN), epochs.
+%   A row whose first cell is "point" is accepted as the epoch row too, in
+%   case the header ends up on another row. The cells are parsed directly,
+%   so the result does not depend on the import heuristics of readmatrix.
 %
 %   SERIES has the fields path, pointId, lon, lat, velocity (column
 %   vectors), timeDays (row vector, days) and displacement (points x
@@ -26,9 +31,11 @@ switch lower(extension)
         error('PHASE:SeriesExportType','The export must be a .csv or .xlsx file: %s',pathValue);
 end
 header = find(cellfun(@(c) (ischar(c) || isstring(c)) && strcmpi(strtrim(char(c)),'point'), cells(:,1)),1);
-if isempty(header) || size(cells,2) < 5
+if isempty(header), header = 2; end
+if size(cells,1) <= header || size(cells,2) < 5 || any(isfinite(toNumbers(cells(header,1:4))))
     error('PHASE:SeriesExportLayout', ...
-        'No "point" header row in %s. First lines:\n%s',pathValue,preview(cells));
+        'Row %d of %s is not the epoch row of a PHASE export. First lines:\n%s', ...
+        header,pathValue,preview(cells));
 end
 timeDays = toNumbers(cells(header,5:end));
 last = find(isfinite(timeDays),1,'last');
