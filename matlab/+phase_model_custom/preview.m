@@ -8,12 +8,17 @@ function preview(config)
 definition=phase_model_custom.parseDefinition(config);
 duration=365; reference=0;
 if isfile(config.filepathIN)
-    input=readmatrix(config.filepathIN);
-    times=input(2,5:end); times=times-times(1);
-    if all(isfinite(times)) && all(diff(times)>0)
-        duration=times(end);
-        master=find(all(abs(input(3:end,5:end))<1e-6,1),1);
-        if ~isempty(master), reference=times(master); end
+    % An unreadable file keeps the one-year default: the preview only
+    % illustrates the expression, the run reports the file error.
+    try
+        series=phase_project.readSeriesExport(config.filepathIN);
+        times=series.timeDays-series.timeDays(1);
+        if all(diff(times)>0)
+            duration=times(end);
+            master=find(all(abs(series.displacement)<1e-6,1),1);
+            if ~isempty(master), reference=times(master); end
+        end
+    catch
     end
 end
 t=linspace(0,duration,150)'; positions=[-100,0,100];

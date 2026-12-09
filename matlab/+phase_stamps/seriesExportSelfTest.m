@@ -1,0 +1,74 @@
+function seriesExportSelfTest()
+%SERIESEXPORTSELFTEST Self-test of the PSI displacement export and its reader.
+%   phase_stamps.seriesExportSelfTest() writes a synthetic export with
+%   phase_stamps.writeSeriesExport, as PHASE StaMPS does, and checks that
+%   phase_project.readSeriesExport - used by PHASE Model - reads the XLSX
+%   and the CSV unchanged. It also reads the same series saved with ";"
+%   and decimal commas (Excel, European locale) and checks that a file
+%   without the PHASE layout is refused.
+rng(5);
+n = 40;
+timeDays = 0:12:600;
+lon = 12 + 0.01*rand(n,1); lat = 45 + 0.01*rand(n,1);
+velocity = 4*randn(n,1);
+displacement = velocity*(timeDays/365.25) + randn(n,numel(timeDays));
+displacement(:,1) = 0;
+series = struct('lon',lon,'lat',lat,'velocity',velocity,'timeDays',timeDays, ...
+    'displacement',displacement,'pointId',(101:100+n)');
+
+workDir = tempname; mkdir(workDir);
+cleanup = onCleanup(@()rmdir(workDir,'s')); %#ok<NASGU>
+paths = phase_stamps.writeSeriesExport(workDir,'synthetic',series);
+semicolon = fullfile(workDir,'semicolon.csv');
+writeSemicolonCsv(semicolon,series);
+
+for source = {paths.xlsx, paths.csv, semicolon}
+    loaded = phase_project.readSeriesExport(source{1});
+    assert(isequal(loaded.pointId,series.pointId),'Point numbers changed in %s.',source{1});
+    assert(max(abs([loaded.lon - lon; loaded.lat - lat])) < 1e-9,'Coordinates changed in %s.',source{1});
+    assert(max(abs(loaded.velocity - velocity)) < 1e-9,'Velocities changed in %s.',source{1});
+    assert(isequal(size(loaded.timeDays),size(timeDays)) && max(abs(loaded.timeDays - timeDays)) < 1e-9, ...
+        'Epochs changed in %s.',source{1});
+    assert(isequal(size(loaded.displacement),size(displacement)) && ...
+        max(abs(loaded.displacement(:) - displacement(:))) < 1e-9, ...
+        'Displacements changed in %s.',source{1});
+end
+
+% A later, shorter export with the same name must not keep stale cells.
+shorter = series; shorter.lon = lon(1:5); shorter.lat = lat(1:5);
+shorter.velocity = velocity(1:5); shorter.pointId = series.pointId(1:5);
+shorter.displacement = displacement(1:5,:);
+paths = phase_stamps.writeSeriesExport(workDir,'synthetic',shorter);
+assert(numel(phase_project.readSeriesExport(paths.xlsx).pointId) == 5,'Stale rows left in the XLSX.');
+assert(numel(phase_project.readSeriesExport(paths.csv).pointId) == 5,'Stale rows left in the CSV.');
+
+% A table without the epoch row is refused with a clear error.
+plain = fullfile(workDir,'plain.csv');
+writematrix([(1:3)' rand(3,6)],plain);
+refused = false;
+try
+    phase_project.readSeriesExport(plain);
+catch ME
+    refused = strcmp(ME.identifier,'PHASE:SeriesExportLayout');
+end
+assert(refused,'A file without the epoch row must be refused.');
+end
+
+function writeSemicolonCsv(pathValue,series)
+% The layout of the PHASE CSV, with ";" and decimal commas.
+handle = fopen(pathValue,'w');
+closer = onCleanup(@()fclose(handle));
+epochs = numel(series.timeDays);
+fprintf(handle,'%s\n',strjoin([{'point','lon','lat','vel'}, ...
+    compose('t%d',1:epochs)],';'));
+fprintf(handle,'%s\n',strjoin([{'','','',''},number(series.timeDays)],';'));
+for k = 1:numel(series.lon)
+    fprintf(handle,'%s\n',strjoin(number([series.pointId(k) series.lon(k) ...
+        series.lat(k) series.velocity(k) series.displacement(k,:)]),';'));
+end
+end
+
+function text = number(values)
+% Values with 15 significant digits and a decimal comma.
+text = strrep(compose('%.15g',values),'.',',');
+end

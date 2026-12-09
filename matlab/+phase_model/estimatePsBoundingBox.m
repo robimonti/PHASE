@@ -1,8 +1,8 @@
 function bounds = estimatePsBoundingBox(filepath)
 %ESTIMATEPSBOUNDINGBOX Geographic extent of the PS in a time-series file.
 %   BOUNDS = phase_model.estimatePsBoundingBox(FILEPATH) reads the
-%   PHASE XLSX or CSV time series FILEPATH (longitude and latitude in
-%   columns 2 and 3, data from row 3) and returns
+%   PHASE XLSX or CSV time series FILEPATH with
+%   phase_project.readSeriesExport and returns
 %   BOUNDS = [lonMin lonMax latMin latMax], padded by 0.5% of each range.
 %   Invalid coordinates are ignored.
 
@@ -17,17 +17,8 @@ if ~any(strcmpi(extension,{'.xlsx','.csv'}))
         'The displacement time series must be an XLSX or CSV file.');
 end
 
-if strcmpi(extension,'.csv')
-    values = readmatrix(filepath,'DecimalSeparator',',');
-else
-    values = readmatrix(filepath);
-end
-if size(values,1) < 3 || size(values,2) < 3
-    error('PHASE_Model:invalidInputLayout', ...
-        'The time-series file does not contain PHASE longitude/latitude columns.');
-end
-
-coordinates = values(3:end,2:3);
+series = phase_project.readSeriesExport(filepath);
+coordinates = [series.lon, series.lat];
 valid = all(isfinite(coordinates),2) & ...
     coordinates(:,1) >= -180 & coordinates(:,1) <= 180 & ...
     coordinates(:,2) >= -90 & coordinates(:,2) <= 90;

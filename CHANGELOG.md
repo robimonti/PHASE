@@ -39,6 +39,14 @@
   the installation; `phase_project.create`, `phase_project.chooseProject`
   and `PHASE_StaMPS` refuse a folder inside it
   (`phase_project.isInsideInstallation`).
+- Fix: PHASE Model could not read the CSV export of PHASE StaMPS (only the
+  XLSX worked): it parsed the comma-delimited file with a comma decimal
+  separator and the automatic header detection of `readmatrix`. Model now
+  reads both formats with `phase_project.readSeriesExport` (epoch row and
+  PS rows located from the data; CSV with "," or with ";" and decimal
+  commas). The export is written by `phase_stamps.writeSeriesExport`
+  (unchanged layout); `phase_stamps.seriesExportSelfTest` checks the round
+  trip.
 - Model science code locates geoSplinter from the installation root
   (`phase_model.projectRoot`) instead of the current folder.
 - Windows installer: remove the unused PHASE 6 code (App Designer patch,

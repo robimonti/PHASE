@@ -19,6 +19,7 @@ tests = {
     'phase_stamps.selfTest'
     'phase_stamps.projectSelfTest'
     'phase_stamps.psiAreaSelfTest'
+    'phase_stamps.seriesExportSelfTest'
     'phase_stamps.rereferenceSelfTest'
     'phase_stamps.unwrapJumpsSelfTest'
     'phase_model.selfTest'

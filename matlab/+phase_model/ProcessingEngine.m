@@ -367,30 +367,17 @@ classdef ProcessingEngine < dynamicprops
                 %% --- 2. File import ---
                 % Import the PS displacement time series
 
-                % - 2.1a) .xlsx format
-                if contains(filepathIN, '.xlsx', 'IgnoreCase', true)
-                    fileIN = readmatrix(filepathIN);
-                    dataIN = fileIN(3:end, :);
-                    displIN = dataIN(:, 5:end);
-                    t_relIN = fileIN(2, 5:end);
-                    t_dateIN = t_relIN + t0IN;
-                    PSidIN = dataIN(:,1);
-                    lonlatIN = dataIN(:,2:3);
-
-                % - 2.1b) .csv format
-                elseif contains(filepathIN, '.csv', 'IgnoreCase', true)
-                    fileIN = readmatrix(filepathIN, 'DecimalSeparator', ',');
-                    dataIN = fileIN(3:end, :);
-                    displIN = dataIN(:, 5:end);
-                    t_relIN = fileIN(2, 5:end);
-                    t_dateIN = t_relIN + t0IN;
-                    PSidIN = dataIN(:,1);
-                    lonlatIN = dataIN(:,2:3);
-
-                else
-                % - 2.1c) Invalid file type
-                    error('The file must be either a .xlsx or .csv file.');
-                end
+                % - 2.1) XLSX or CSV export of PHASE StaMPS (or the same
+                % layout): epochs in days, then one row per PS with point,
+                % lon, lat, velocity and displacements
+                seriesIN = phase_project.readSeriesExport(filepathIN);
+                dataIN = [seriesIN.pointId, seriesIN.lon, seriesIN.lat, ...
+                    seriesIN.velocity, seriesIN.displacement];
+                displIN = seriesIN.displacement;
+                t_relIN = seriesIN.timeDays;
+                t_dateIN = t_relIN + t0IN;
+                PSidIN = seriesIN.pointId;
+                lonlatIN = [seriesIN.lon, seriesIN.lat];
 
 
                 % - 2.2) Import the shapefile of the AOI
