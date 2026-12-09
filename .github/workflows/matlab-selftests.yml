@@ -34,6 +34,7 @@ jobs:
             Mapping_Toolbox
             Statistics_and_Machine_Learning_Toolbox
             Optimization_Toolbox
+            Signal_Processing_Toolbox
       - name: Run PHASE self-tests
         uses: matlab-actions/run-command@v2
         env:
