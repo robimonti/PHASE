@@ -2,7 +2,7 @@ function rereferenceSelfTest()
 %REREFERENCESELFTEST Self-test of the re-referencing of PSI exports.
 %   phase_stamps.rereferenceSelfTest() builds a synthetic export with a
 %   stable area A (current reference), an area B moving at 3 mm/year and a
-%   dispersed area C, then checks the export round trip, the arithmetic of
+%   dispersed area C, then checks the arithmetic of
 %   phase_stamps.rereference, the suggested areas, the new export files
 %   (original untouched) and the reference read back by PHASE Model.
 rng(7);
@@ -22,38 +22,8 @@ series = struct('lon',lon,'lat',lat,'velocity',velocity,'timeDays',timeDays,'dis
 workDir = tempname; exportFolder = fullfile(workDir,'EXPORT'); mkdir(exportFolder);
 cleanup = onCleanup(@()rmdir(workDir,'s')); %#ok<NASGU>
 
-% Export round trip, CSV and XLSX, with the parsing of PHASE Model.
+% The export round trip is checked by phase_stamps.seriesExportSelfTest.
 paths = phase_stamps.writeSeriesExport(exportFolder,'synthetic',series);
-for source = {paths.csv, paths.xlsx}
-    loaded = phase_stamps.readSeriesExport(source{1});
-    assert(isequal(loaded.pointId,(1:3*n)'),'Point numbers changed in %s.',source{1});
-    assert(max(abs(loaded.lon - lon)) < 1e-9 && max(abs(loaded.lat - lat)) < 1e-9, ...
-        'Coordinates changed in %s.',source{1});
-    assert(max(abs(loaded.velocity - velocity)) < 1e-9,'Velocities changed in %s.',source{1});
-    assert(max(abs(loaded.timeDays - timeDays)) < 1e-9,'Epochs changed in %s.',source{1});
-    assert(max(abs(loaded.displacement(:) - displacement(:))) < 1e-9, ...
-        'Displacements changed in %s.',source{1});
-end
-% PHASE Model (ProcessingEngine, step 2.1) reads the export with readmatrix,
-% takes the epochs from row 2 and the PS from rows 3+: check both formats.
-modelRead = {readmatrix(paths.xlsx), readmatrix(paths.csv,'DecimalSeparator',',')};
-formats = {'XLSX','CSV'};
-modelReport = '';
-for k = 1:2
-    values = modelRead{k};
-    ok = size(values,1) == 3*n + 2 && size(values,2) == 4 + numel(timeDays) && ...
-        max(abs(values(2,5:end) - timeDays)) < 1e-9 && ...
-        max(abs(values(3:end,5:end) - displacement),[],'all') < 1e-9;
-    if ~ok
-        rows = min(3,size(values,1)); columns = min(6,size(values,2));
-        modelReport = sprintf(['%s\n%s read by Model: size %s, expected %s; first cells %s; ' ...
-            'expected epochs %s and first PS %s'],modelReport,formats{k}, ...
-            mat2str(size(values)),mat2str([3*n+2, 4+numel(timeDays)]), ...
-            mat2str(values(1:rows,1:columns),6),mat2str(timeDays(1:3)), ...
-            mat2str([1 lon(1) lat(1) velocity(1) displacement(1,1:2)],6));
-    end
-end
-assert(isempty(modelReport),'PHASE Model would misread the export:%s',modelReport);
 
 % Arithmetic: refer to B, then back to A.
 areaA = struct('type','circle','centerLonLat',centreA,'radiusM',150);
@@ -106,7 +76,7 @@ assert(isfile(first.csv) && isfile(first.xlsx) && isfile(first.json));
 assert(isempty(first.published),'Outside a project nothing is published.');
 assert(isequal(readBytes(paths.csv),originalCsv) && isequal(readBytes(paths.xlsx),originalXlsx), ...
     'The original export must not change.');
-written = phase_stamps.readSeriesExport(first.csv);
+written = phase_project.readSeriesExport(first.csv);
 assert(max(abs(written.velocity - toB.velocity)) < 1e-9);
 metadata = jsondecode(fileread(first.json));
 assert(strcmp(metadata.valueType,'v-do') && metadata.reference.pointCount == n);

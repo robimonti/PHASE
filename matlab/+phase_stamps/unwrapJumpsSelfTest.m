@@ -72,7 +72,7 @@ phase_project.writeJson(fullfile(workDir,'EXPORT','syn_series.json'), ...
 assert(abs(phase_stamps.exportHalfWavelength(workDir,'syn') - h) < 1e-12);
 result = phase_stamps.createUnwrapCorrectedExport(workDir,'syn',[groups(a).id groups(b).id]);
 assert(strcmp(result.name,'syn_unw01') && isfile(result.csv) && isfile(result.json));
-written = phase_stamps.readSeriesExport(result.csv);
+written = phase_project.readSeriesExport(result.csv);
 assert(max(abs(written.displacement(fixed,:) - clean(fixed,:)),[],'all') < 1e-6);
 metadata = jsondecode(fileread(result.json));
 assert(numel(metadata.unwrapCorrection.applied) == 2 && metadata.wavelengthM == 2*h/1000);

@@ -660,7 +660,7 @@ classdef App < handle
                     ~strcmp(obj.SeriesCache.path,pathValue)|| ...
                     obj.SeriesCache.datenum~=listing.datenum
                 obj.SeriesCache=struct('path',pathValue,'datenum',listing.datenum, ...
-                    'series',phase_stamps.readSeriesExport(pathValue));
+                    'series',phase_project.readSeriesExport(pathValue));
             end
             series=obj.SeriesCache.series;
         end

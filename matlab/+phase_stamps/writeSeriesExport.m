@@ -11,7 +11,7 @@ function paths = writeSeriesExport(exportFolder, exportName, series)
 %   1..N). Existing files of the same name are replaced. PATHS has the
 %   fields xlsx and csv.
 %
-%   See also phase_stamps.readSeriesExport, phase_stamps.runProcessing.
+%   See also phase_project.readSeriesExport, phase_stamps.runProcessing.
 
 if ~isfolder(exportFolder), mkdir(exportFolder); end
 lon = series.lon(:);

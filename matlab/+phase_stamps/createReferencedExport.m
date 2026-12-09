@@ -20,7 +20,7 @@ function result = createReferencedExport(workDir, exportName, area, options)
 
 if nargin < 4 || isempty(options), options = struct(); end
 exportFolder = fullfile(workDir,'EXPORT');
-series = phase_stamps.readSeriesExport(phase_stamps.seriesExportPath(exportFolder,exportName));
+series = phase_project.readSeriesExport(phase_stamps.seriesExportPath(exportFolder,exportName));
 [referenced, info] = phase_stamps.rereference(series,area,options);
 
 newName = '';

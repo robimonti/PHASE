@@ -3,7 +3,7 @@ function result = detectUnwrapJumps(series, halfWavelengthMm, options)
 %   RESULT = phase_stamps.detectUnwrapJumps(SERIES, HALFWAVELENGTHMM)
 %   looks for displacement jumps of k * HALFWAVELENGTHMM (k = +-1, +-2,
 %   ...), the signature of a phase-unwrapping error of k cycles. SERIES is
-%   a struct from phase_stamps.readSeriesExport; HALFWAVELENGTHMM is half
+%   a struct from phase_project.readSeriesExport; HALFWAVELENGTHMM is half
 %   the radar wavelength in mm (about 27.7 for Sentinel-1, 15.5 for
 %   COSMO-SkyMed).
 %

@@ -23,7 +23,7 @@ if isempty(groupIds)
     error('PHASE:UnwrapGroup','Select at least one group to correct.');
 end
 exportFolder = fullfile(workDir,'EXPORT');
-series = phase_stamps.readSeriesExport(phase_stamps.seriesExportPath(exportFolder,exportName));
+series = phase_project.readSeriesExport(phase_stamps.seriesExportPath(exportFolder,exportName));
 halfWavelength = phase_stamps.exportHalfWavelength(workDir,exportName);
 detectionOptions = rmfieldIfPresent(options,'name');
 detection = phase_stamps.detectUnwrapJumps(series,halfWavelength,detectionOptions);

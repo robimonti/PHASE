@@ -9,7 +9,7 @@ function [referenced, info] = rereference(series, area, options)
 %   The operation is linear, so it can be applied to an existing export
 %   without running StaMPS again.
 %
-%   SERIES is a struct from phase_stamps.readSeriesExport. AREA is a
+%   SERIES is a struct from phase_project.readSeriesExport. AREA is a
 %   struct with type 'circle' (centerLonLat = [lon lat], radiusM) or
 %   'polygon' (lonlat, N x 2).
 %

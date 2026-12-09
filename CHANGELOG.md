@@ -27,9 +27,8 @@
   wavelength (`phase_stamps.seriesMetadata`, `exportHalfWavelength`).
 - PHASE Model shows the reference area of a re-referenced export
   (`phase_model.exportReference`) instead of the StaMPS one.
-- The displacement export is written by `phase_stamps.writeSeriesExport`
-  and read by `phase_stamps.readSeriesExport`; an existing workbook is
-  replaced instead of overwritten cell by cell.
+- The export tools read exports with `phase_project.readSeriesExport`, the
+  reader of PHASE Model since 7.3.1.
 
 ## v7.3.1 — unreleased
 
