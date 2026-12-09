@@ -1,6 +1,6 @@
 # Changelog
 
-## v7.3.1 — unreleased
+## v7.3.1 — 2026-12-09
 
 - Projects must live outside the PHASE installation. `PHASE_Preprocessing`
   and `PHASE_Model` opened without a project ask for one (folder picker;
