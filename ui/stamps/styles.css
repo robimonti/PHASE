@@ -445,3 +445,14 @@ button { color: inherit; }
 .reference-sparkline polyline { fill:none;stroke:var(--phase-blue);stroke-width:1.6; }
 .reference-sparkline line.zero { stroke:var(--line-strong);stroke-dasharray:3 3; }
 #reference-message.warning { color:var(--red); }
+#unwrap-map { height:540px;min-height:360px; }
+.export-source { display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted); }
+.export-source select, .export-source input { padding:6px 8px;border:1px solid var(--line-strong);border-radius:8px;font:inherit;color:var(--text);background:#fff; }
+.export-source input { width:80px; }
+.unwrap-groups { display:grid;gap:8px;font-size:13px;max-height:420px;overflow:auto; }
+.unwrap-group { display:flex;align-items:flex-start;gap:8px; }
+.unwrap-group input { margin-top:4px; }
+.unwrap-group-label { display:block;text-align:left;border:0;background:none;padding:0;font:inherit;color:var(--text);cursor:pointer; }
+.unwrap-group-label i { display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px; }
+.unwrap-group-label span { display:block;color:var(--muted);font-size:12px;margin-top:2px; }
+#unwrap-message.warning { color:var(--red); }

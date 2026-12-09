@@ -12,8 +12,10 @@ classdef App < handle
     %   the full state with sendState. The processing itself is done by
     %   phase_stamps.runProcessing through a ProcessingContext.
     %   Besides the configuration and the run, the app manages the map of
-    %   the PSI area, the radar-grid diagnostic map and the time-series
-    %   picker, shown in a MATLAB panel over the page.
+    %   the PSI area, the radar-grid diagnostic map, the time-series
+    %   picker (a MATLAB panel over the page) and the export tools: a new
+    %   reference area and the unwrapping check, which write derived exports
+    %   next to the run's export.
     %
     %   The configuration is stored as input_StaMPS.mat in the dataset
     %   folder. Values detected from the data are shown as unsaved changes;
@@ -58,9 +60,9 @@ classdef App < handle
         GridMapSource = []      % Cached radar-grid diagnostics
         GridMapBusy = false     % A radar-grid map operation is running
 
-        % --- Re-referencing -------------------------------------------------
-        ReferenceSource = []    % Loaded export (series, path, file date)
-        ReferenceBusy = false   % A re-referencing operation is running
+        % --- Export tools (reference area, unwrapping check) -----------------
+        SeriesCache = []        % Last export read (path, file date, series)
+        ExportToolBusy = false  % An export-tool operation is running
     end
 
     methods
@@ -229,6 +231,10 @@ classdef App < handle
                         obj.referenceOperation('candidates',payload);
                     case 'referencecreate'
                         obj.referenceOperation('create',payload);
+                    case 'unwrapdetect'
+                        obj.unwrapOperation('detect',payload);
+                    case 'unwrapcreate'
+                        obj.unwrapOperation('create',payload);
                     case 'load'
                         obj.loadFromDisk();
                     case 'save'
@@ -523,32 +529,24 @@ classdef App < handle
             if isvalid(obj),obj.GridMapBusy=false;end
         end
 
-        %% Re-referencing
+        %% Export tools: reference area and unwrapping check
         function referenceOperation(obj,action,payload)
             %REFERENCEOPERATION Load, preview, suggest or create a new reference.
-            %   Answers with the ReferenceData event; errors are reported
-            %   in the page, not as dialogs.
-            if obj.IsRunning||obj.ReferenceBusy
-                % The page waits for an answer before enabling its buttons.
-                sendEventToHTMLSource(obj.HTML,'ReferenceData',struct('action',action, ...
-                    'ok',false,'message','Wait for the current operation to finish.'));
-                return
-            end
-            obj.ReferenceBusy=true;
-            cleanup=onCleanup(@()obj.finishReferenceOperation()); %#ok<NASGU>
+            %   ACTION is load, preview, candidates or create; PAYLOAD.source
+            %   names the export to work on. Answers with ReferenceData.
             data=struct('action',action,'ok',true,'message','');
+            if ~obj.beginExportTool('ReferenceData',data),return;end
+            cleanup=onCleanup(@()obj.finishExportTool()); %#ok<NASGU>
             try
-                series=obj.referenceSeries(strcmp(action,'load'));
+                [series,source]=obj.exportSeries(payload,strcmp(action,'load'));
+                data.source=source;
                 switch action
                     case 'load'
-                        data.points=referencePoints(series,40000);
-                        data.pointCount=numel(series.lon);
-                        data.exportName=char(string(obj.SavedConfig.export_name));
-                        data.source=series.path;
+                        data.points=exportPoints(series,40000);
                         data.velocityLimit=max(1,prctile(abs(series.velocity),98));
                         data.current=struct('centerLonLat',obj.SavedConfig.ref_centre_lonlat(:)', ...
                             'radiusM',obj.SavedConfig.ref_radius);
-                        data.message=sprintf('%d PS loaded from %s.',numel(series.lon),series.path);
+                        data.message=sprintf('%d PS loaded from %s.',numel(series.lon),source);
                     case 'preview'
                         [~,info]=phase_stamps.rereference(series,referenceArea(payload), ...
                             referenceOptions(payload));
@@ -562,42 +560,117 @@ classdef App < handle
                             data.message='No area with enough PS for this radius: enlarge the radius.';
                         end
                     case 'create'
-                        result=phase_stamps.createReferencedExport(obj.WorkDir, ...
-                            char(string(obj.SavedConfig.export_name)),referenceArea(payload), ...
-                            referenceOptions(payload));
+                        result=phase_stamps.createReferencedExport(obj.WorkDir,source, ...
+                            referenceArea(payload),referenceOptions(payload));
                         data.preview=referenceSummary(series,result.info);
                         data.created=rmfield(result,'info');
-                        data.message=sprintf('Created %s (original export unchanged).',result.name);
-                        obj.appendLog(['Re-referenced export written: ' result.csv]);
-                        if ~isempty(result.published)
-                            obj.appendLog(['Published to ' result.published]);
-                        end
+                        data.message=sprintf('Created %s (the source export is unchanged).',result.name);
+                        obj.logCreatedExport(result);
                 end
             catch ME
                 data.ok=false;
                 data.message=ME.message;
-                obj.appendLog(['Re-referencing: ' ME.message]);
+                obj.appendLog(['Reference area: ' ME.message]);
             end
+            obj.finishExportTool();
             sendEventToHTMLSource(obj.HTML,'ReferenceData',data);
+            obj.sendState();
         end
 
-        function series=referenceSeries(obj,reload)
-            %REFERENCESERIES Displacement export of the current run (cached).
-            source=phase_stamps.seriesExportPath(fullfile(obj.WorkDir,'EXPORT'), ...
-                char(string(obj.SavedConfig.export_name)));
-            listing=dir(source);
-            if reload||isempty(obj.ReferenceSource)|| ...
-                    ~strcmp(obj.ReferenceSource.path,source)|| ...
-                    obj.ReferenceSource.datenum~=listing.datenum
-                obj.ReferenceSource=struct('path',source,'datenum',listing.datenum, ...
-                    'series',phase_stamps.readSeriesExport(source));
+        function unwrapOperation(obj,action,payload)
+            %UNWRAPOPERATION Detect unwrapping jumps or write a corrected export.
+            %   ACTION is detect or create; PAYLOAD.source names the export,
+            %   PAYLOAD.clusterRadiusM and minClusterPoints tune the
+            %   detection and PAYLOAD.groups lists the groups to correct.
+            %   Answers with UnwrapData.
+            data=struct('action',action,'ok',true,'message','');
+            if ~obj.beginExportTool('UnwrapData',data),return;end
+            cleanup=onCleanup(@()obj.finishExportTool()); %#ok<NASGU>
+            try
+                [series,source]=obj.exportSeries(payload,strcmp(action,'detect'));
+                data.source=source;
+                options=unwrapOptions(payload);
+                switch action
+                    case 'detect'
+                        halfWavelength=phase_stamps.exportHalfWavelength(obj.WorkDir,source);
+                        detection=phase_stamps.detectUnwrapJumps(series,halfWavelength,options);
+                        data.points=exportPoints(series,40000);
+                        data.groups=unwrapGroupsForPage(detection,series);
+                        data.halfWavelengthMm=halfWavelength;
+                        data.timeOrigin=timeOrigin(obj.WorkDir,source);
+                        data.message=sprintf(['%d group(s) found; %d isolated candidate jump(s) ' ...
+                            'and %d PS too noisy to check were left out.'], ...
+                            numel(detection.groups),detection.isolatedCount,detection.noisyCount);
+                    case 'create'
+                        groups=double(payload.groups(:)');
+                        result=phase_stamps.createUnwrapCorrectedExport(obj.WorkDir,source,groups,options);
+                        data.created=rmfield(result,{'detection','applied'});
+                        data.message=sprintf('Created %s with %d correction(s) (the source export is unchanged).', ...
+                            result.name,numel(result.applied));
+                        obj.logCreatedExport(result);
+                end
+            catch ME
+                data.ok=false;
+                data.message=ME.message;
+                obj.appendLog(['Unwrapping check: ' ME.message]);
             end
-            series=obj.ReferenceSource.series;
+            obj.finishExportTool();
+            sendEventToHTMLSource(obj.HTML,'UnwrapData',data);
+            obj.sendState();
         end
 
-        function finishReferenceOperation(obj)
-            %FINISHREFERENCEOPERATION Clear the busy flag of re-referencing.
-            if isvalid(obj),obj.ReferenceBusy=false;end
+        function ok=beginExportTool(obj,eventName,data)
+            %BEGINEXPORTTOOL Mark an export tool busy, or tell the page to wait.
+            ok=~(obj.IsRunning||obj.ExportToolBusy);
+            if ok
+                obj.ExportToolBusy=true;
+            else
+                % The page waits for an answer before enabling its buttons.
+                data.ok=false;
+                data.message='Wait for the current operation to finish.';
+                sendEventToHTMLSource(obj.HTML,eventName,data);
+            end
+        end
+
+        function finishExportTool(obj)
+            %FINISHEXPORTTOOL Clear the busy flag of the export tools.
+            if isvalid(obj),obj.ExportToolBusy=false;end
+        end
+
+        function [series,source]=exportSeries(obj,payload,reload)
+            %EXPORTSERIES Export named by PAYLOAD.source (default: the run's export).
+            %   Only exports listed by phase_stamps.listSeriesExports are
+            %   accepted. The last export read is cached until its file changes.
+            available=phase_stamps.listSeriesExports(obj.WorkDir, ...
+                char(string(obj.SavedConfig.export_name)));
+            if isempty(available)
+                error('PHASE_StaMPS:noSeriesExport', ...
+                    'No displacement export yet: complete an unwrapped PSI run first.');
+            end
+            source=available{1};
+            if isstruct(payload)&&isfield(payload,'source')&&strlength(string(payload.source))>0
+                source=char(string(payload.source));
+                if ~any(strcmp(available,source))
+                    error('PHASE_StaMPS:unknownExport','Unknown export %s.',source);
+                end
+            end
+            pathValue=phase_stamps.seriesExportPath(fullfile(obj.WorkDir,'EXPORT'),source);
+            listing=dir(pathValue);
+            if reload||isempty(obj.SeriesCache)|| ...
+                    ~strcmp(obj.SeriesCache.path,pathValue)|| ...
+                    obj.SeriesCache.datenum~=listing.datenum
+                obj.SeriesCache=struct('path',pathValue,'datenum',listing.datenum, ...
+                    'series',phase_stamps.readSeriesExport(pathValue));
+            end
+            series=obj.SeriesCache.series;
+        end
+
+        function logCreatedExport(obj,result)
+            %LOGCREATEDEXPORT Report a derived export in the run log.
+            obj.appendLog(['Export written: ' result.csv]);
+            if ~isempty(result.published)
+                obj.appendLog(['Published to ' result.published]);
+            end
         end
 
         function cachePsiTiles(obj,payload)
@@ -636,6 +709,14 @@ classdef App < handle
             state.patchCount = nnz([patches.isdir]);
             state.pickerAvailable = ~isempty( ...
                 phase_stamps.tsValueType(obj.WorkDir,obj.Config));
+            % Displacement exports for the export tools: the run's, then
+            % those derived from it (reference area, unwrapping check).
+            try
+                state.seriesExports = phase_stamps.listSeriesExports(obj.WorkDir, ...
+                    char(string(obj.SavedConfig.export_name)));
+            catch
+                state.seriesExports = {}; % No saved configuration yet.
+            end
             obj.HTML.Data = state;
             drawnow limitrate
         end
@@ -738,13 +819,14 @@ classdef App < handle
 end
 
 %% Local helpers
-function points = referencePoints(series,maxPoints)
-%REFERENCEPOINTS [lon lat velocity] rows for the map, evenly thinned.
+function points = exportPoints(series,maxPoints)
+%EXPORTPOINTS [lon lat velocity index] rows for the maps, evenly thinned.
+%   INDEX is the row of the PS in the export, used to colour group members.
 valid=find(isfinite(series.lon)&isfinite(series.lat)&isfinite(series.velocity));
 if numel(valid)>maxPoints
     valid=valid(round(linspace(1,numel(valid),maxPoints)));
 end
-points=[series.lon(valid) series.lat(valid) series.velocity(valid)];
+points=[series.lon(valid) series.lat(valid) series.velocity(valid) valid];
 end
 
 function area = referenceArea(payload)
@@ -766,6 +848,29 @@ summary=struct('pointCount',info.pointCount,'excludedCount',info.excludedCount, 
     'seriesVelocity',info.seriesVelocity,'annualAmplitude',info.annualAmplitude, ...
     'timeDays',series.timeDays(:)','referenceSeries',info.referenceSeries(:)', ...
     'referenceStdOfMean',info.referenceStdOfMean(:)','warnings',{info.warnings});
+end
+
+function options = unwrapOptions(payload)
+%UNWRAPOPTIONS Options of phase_stamps.detectUnwrapJumps from a page payload.
+options=struct('clusterRadiusM',payloadNumber(payload,'clusterRadiusM',200), ...
+    'minClusterPoints',payloadNumber(payload,'minClusterPoints',5));
+end
+
+function groups = unwrapGroupsForPage(detection,series)
+%UNWRAPGROUPSFORPAGE Groups of a detection with the coordinates of their PS.
+groups=detection.groups;
+for k=1:numel(groups)
+    members=groups(k).pointIndices;
+    groups(k).points=[series.lon(members) series.lat(members)];
+end
+if ~isempty(groups),groups=rmfield(groups,'pointIndices');end
+end
+
+function origin = timeOrigin(workDir,exportName)
+%TIMEORIGIN Date of day 0 of an export (yyyy-MM-dd), or '' if unknown.
+metadata=phase_stamps.seriesMetadata(fullfile(workDir,'EXPORT'),exportName);
+origin='';
+if isfield(metadata,'timeOrigin'),origin=char(string(metadata.timeOrigin));end
 end
 
 function value = payloadNumber(payload,name,default)

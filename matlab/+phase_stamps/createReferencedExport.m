@@ -12,47 +12,24 @@ function result = createReferencedExport(workDir, exportName, area, options)
 %   name instead of EXPORTNAME_refNN.
 %
 %   RESULT has the fields name, xlsx, csv, json, published (project folder
-%   or '') and info (from phase_stamps.rereference).
+%   or '') and info (from phase_stamps.rereference). The JSON field
+%   "reference" records the area, the PS used, the subtracted velocity and
+%   the mean reference series with its standard deviation.
 %
-%   See also phase_stamps.rereference, phase_stamps.writeSeriesExport.
+%   See also phase_stamps.rereference, phase_stamps.writeDerivedExport.
 
 if nargin < 4 || isempty(options), options = struct(); end
 exportFolder = fullfile(workDir,'EXPORT');
-source = phase_stamps.seriesExportPath(exportFolder,exportName);
-series = phase_stamps.readSeriesExport(source);
+series = phase_stamps.readSeriesExport(phase_stamps.seriesExportPath(exportFolder,exportName));
 [referenced, info] = phase_stamps.rereference(series,area,options);
 
-if isfield(options,'name') && strlength(string(options.name)) > 0
-    newName = char(string(options.name));
-    if isempty(regexp(newName,'^[A-Za-z0-9_-]+$','once'))
-        error('PHASE:ReferenceExportName','Invalid export name: %s',newName);
-    end
-else
-    k = 1;
-    while isfile(fullfile(exportFolder,sprintf('%s_ref%02d.csv',exportName,k))) || ...
-            isfile(fullfile(exportFolder,sprintf('%s_ref%02d.xlsx',exportName,k)))
-        k = k + 1;
-    end
-    newName = sprintf('%s_ref%02d',exportName,k);
-end
-if strcmp(newName,exportName)
-    error('PHASE:ReferenceExportName','The re-referenced export cannot replace the original export.');
+newName = '';
+if isfield(options,'name'), newName = options.name; end
+if strcmp(char(string(newName)),exportName)
+    error('PHASE:DerivedExportName','The re-referenced export cannot replace the original export.');
 end
 
-paths = phase_stamps.writeSeriesExport(exportFolder,newName,referenced);
-
-metadata = struct();
-sourceMetadata = fullfile(exportFolder,[exportName '_series.json']);
-if isfile(sourceMetadata)
-    try
-        metadata = jsondecode(fileread(sourceMetadata));
-    catch
-        metadata = struct();
-    end
-end
 reference = struct();
-reference.sourceExport = exportName;
-reference.created = char(datetime('now','Format','yyyy-MM-dd''T''HH:mm:ss'));
 reference.area = area;
 reference.pointCount = info.pointCount;
 reference.excludedCount = info.excludedCount;
@@ -67,11 +44,8 @@ reference.note = ['Displacements and velocities minus the mean of the PS in the 
     'referenceStdOfMeanMm assumes independent PS and is a lower bound; ' ...
     'it is common to every point.'];
 reference.warnings = info.warnings;
-metadata.reference = reference;
-jsonPath = fullfile(exportFolder,[newName '_series.json']);
-phase_project.writeJson(jsonPath,metadata);
 
-result = struct('name',newName,'xlsx',paths.xlsx,'csv',paths.csv, ...
-    'json',jsonPath,'published','','info',info);
-result.published = phase_stamps.publishExports(workDir);
+result = phase_stamps.writeDerivedExport(workDir,exportName,referenced, ...
+    'ref','reference',reference,newName);
+result.info = info;
 end

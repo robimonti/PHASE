@@ -34,6 +34,14 @@ for source = {paths.csv, paths.xlsx}
     assert(max(abs(loaded.displacement(:) - displacement(:))) < 1e-9, ...
         'Displacements changed in %s.',source{1});
 end
+% PHASE Model reads the same file with readmatrix: row 2 = epochs, rows 3+ = PS.
+modelValues = readmatrix(paths.csv,'DecimalSeparator',',');
+modelOk = size(modelValues,1) == 3*n + 2 && ...
+    max(abs(modelValues(2,5:end) - timeDays)) < 1e-9 && ...
+    max(abs(modelValues(3:end,5:end) - displacement),[],'all') < 1e-9;
+assert(modelOk,'PHASE Model would misread the CSV export: size %s, row 1 %s, row 2 %s, file starts with:\n%s', ...
+    mat2str(size(modelValues)),mat2str(modelValues(1,1:min(6,end)),4), ...
+    mat2str(modelValues(min(2,end),1:min(6,end)),4),extractBefore(fileread(paths.csv),min(400,end)));
 
 % Arithmetic: refer to B, then back to A.
 areaA = struct('type','circle','centerLonLat',centreA,'radiusM',150);
@@ -91,8 +99,10 @@ assert(max(abs(written.velocity - toB.velocity)) < 1e-9);
 metadata = jsondecode(fileread(first.json));
 assert(strcmp(metadata.valueType,'v-do') && metadata.reference.pointCount == n);
 assert(strcmp(metadata.reference.sourceExport,'synthetic'));
+assert(isequal(phase_stamps.listSeriesExports(workDir,'synthetic'), ...
+    {'synthetic','synthetic_ref01','synthetic_ref02'}),'Derived exports listing.');
 mustFail(@()phase_stamps.createReferencedExport(workDir,'synthetic',areaB, ...
-    struct('name','synthetic')),'PHASE:ReferenceExportName');
+    struct('name','synthetic')),'PHASE:DerivedExportName');
 
 % PHASE Model reads the new area for the new export, the StaMPS one otherwise.
 [centre, radius] = phase_model.exportReference(first.csv);

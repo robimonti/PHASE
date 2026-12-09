@@ -1,59 +1,5 @@
 "use strict";
 
-/** PhaseMap that draws PS velocities and reference circles on a canvas. */
-class PhaseReferenceMap extends PhaseMap {
-  /** OPTIONS.onPick(lon, lat) is called when the map is clicked. */
-  constructor(container, options) {
-    super(container, {...options, maxZoom:23});
-    this.onPick = options.onPick || (() => {});
-    this.canvas = document.createElement("canvas");
-    Object.assign(this.canvas.style, {position:"absolute", inset:"0", zIndex:"2", pointerEvents:"none"});
-    container.appendChild(this.canvas);
-    this.points = []; this.limit = 1; this.circles = []; this.hitPoints = [];
-    container.addEventListener("pointermove", event => this.inspectPoint(event));
-  }
-  /** Fit POINTS without animation. */
-  fitBounds(points) { PhaseQualityMap.prototype.fitBounds.call(this, points); }
-  /** A click that is not the end of a pan picks the reference centre. */
-  mapClick(event) {
-    if (this.suppressClick) { this.suppressClick = false; return; }
-    const geo = this.geoAtEvent(event);
-    this.onPick(geo.lon, geo.lat);
-  }
-  /** Draw the base map, the PS coloured by velocity and the circles. */
-  render() {
-    super.render();
-    if (!this.canvas) return;
-    const w=this.container.clientWidth, h=this.container.clientHeight, d=Math.min(window.devicePixelRatio||1,2);
-    this.canvas.width=w*d; this.canvas.height=h*d; this.canvas.style.width=`${w}px`; this.canvas.style.height=`${h}px`;
-    const ctx=this.canvas.getContext("2d"); ctx.scale(d,d); this.hitPoints=[];
-    for (const row of this.points) {
-      const p=this.screenAtGeo(row[0],row[1]); if(p.x<0||p.x>w||p.y<0||p.y>h) continue;
-      ctx.fillStyle=velocityColour(row[2], this.limit);
-      ctx.beginPath(); ctx.arc(p.x,p.y,2.6,0,Math.PI*2); ctx.fill();
-      this.hitPoints.push({x:p.x,y:p.y,row});
-    }
-    for (const circle of this.circles) {
-      const c=this.screenAtGeo(circle.lon,circle.lat);
-      const metresPerWorld=2*Math.PI*6371000*Math.cos(circle.lat*Math.PI/180);
-      const radius=Math.max(3, circle.radiusM/metresPerWorld*this.worldScale());
-      ctx.lineWidth=circle.width||2; ctx.strokeStyle=circle.colour; ctx.setLineDash(circle.dash||[]);
-      ctx.beginPath(); ctx.arc(c.x,c.y,radius,0,Math.PI*2); ctx.stroke();
-      ctx.setLineDash([]); ctx.fillStyle=circle.colour;
-      ctx.beginPath(); ctx.arc(c.x,c.y,3,0,Math.PI*2); ctx.fill();
-      if (circle.label) { ctx.font="600 12px system-ui, sans-serif"; ctx.fillText(circle.label, c.x+radius+4, c.y-4); }
-    }
-  }
-  /** Show the velocity of the PS under the pointer. */
-  inspectPoint(event) {
-    if (this.pan) return;
-    const r=this.container.getBoundingClientRect(), x=event.clientX-r.left, y=event.clientY-r.top;
-    let best=null, distance=64;
-    for (const p of this.hitPoints) { const dd=(p.x-x)**2+(p.y-y)**2; if(dd<distance){best=p.row;distance=dd;} }
-    if (best) this.updateCoordinate({lon:best[0],lat:best[1]}, `velocity ${Number(best[2]).toFixed(2)} mm/year · click to centre the reference here`);
-  }
-}
-
 /** Diverging colour of VALUE in [-LIMIT, LIMIT]: blue (away), white, red (towards). */
 function velocityColour(value, limit) {
   const t=Math.max(-1, Math.min(1, Number(value)/Math.max(limit, 1e-6)));
@@ -68,11 +14,15 @@ class PhaseReferenceView {
     this.send=sendEvent; this.el=id=>document.getElementById(id);
     this.loaded=false; this.busy=false; this.running=false; this.workDir="";
     this.current=null; this.candidates=[]; this.timer=null;
-    this.map=new PhaseReferenceMap(this.el("reference-map"), {
+    this.limit=1;
+    this.map=new PhasePointMap(this.el("reference-map"), {
       onTilesRequested:requests=>this.send("MapTilesRequested",{requests}),
       onPick:(lon,lat)=>{ this.el("reference-lon").value=lon.toFixed(6); this.el("reference-lat").value=lat.toFixed(6); this.changed(); },
+      colourOf:row=>velocityColour(row[2], this.limit),
+      describe:row=>`velocity ${Number(row[2]).toFixed(2)} mm/year · click to centre the reference here`,
     });
     this.el("reference-load").onclick=()=>this.load();
+    this.el("reference-source").onchange=()=>this.load();
     this.el("reference-fit").onclick=()=>this.fit();
     this.el("reference-suggest").onclick=()=>this.request("ReferenceCandidates",{radiusM:this.radius()});
     this.el("reference-create").onclick=()=>{ if(this.valid()) this.request("ReferenceCreate",this.area()); };
@@ -87,18 +37,21 @@ class PhaseReferenceView {
       this.loaded=false; this.map.points=[]; this.candidates=[]; this.map.circles=[]; this.map.render();
       this.el("reference-candidates").replaceChildren(); this.el("reference-summary").replaceChildren();
     }
-    this.running=running; this.workDir=state.workDir; this.available=Boolean(state.pickerAvailable); this.controls();
+    this.running=running; this.workDir=state.workDir; this.available=Boolean(state.pickerAvailable);
+    fillExportSelect(this.el("reference-source"), asArray(state.seriesExports)); this.controls();
   }
   /** Load the export the first time the page is shown. */
   show() { this.map.render(); if(!this.loaded && !this.busy && !this.running && this.available) this.load(); }
-  /** Ask MATLAB for the PS of the current export. */
-  load() { this.request("ReferenceLoad",{}); this.message("Loading the displacement export…"); }
+  /** Ask MATLAB for the PS of the chosen export. */
+  load() { this.request("ReferenceLoad",{source:this.source()}); this.message("Loading the displacement export…"); }
+  /** Export the page works on. */
+  source() { return this.el("reference-source").value; }
   /** Zoom to the loaded PS. */
-  fit() { if(this.map.points.length) this.map.fitBounds(this.map.points.map(p=>[p[0],p[1]])); }
+  fit() { this.map.fitRows(this.map.points); }
   /** Send NAME with PAYLOAD unless an operation is running. */
   request(name, payload) {
     if (this.busy || this.running) return;
-    this.busy=true; this.controls(); this.send(name, payload);
+    this.busy=true; this.controls(); this.send(name, {...payload, source:this.source()});
   }
   radius() { return Number(this.el("reference-radius").value); }
   /** The circular area of the form, with the outlier option. */
@@ -121,6 +74,7 @@ class PhaseReferenceView {
   controls() {
     const idle=!this.busy && !this.running;
     this.el("reference-load").disabled=!idle || !this.available;
+    this.el("reference-source").disabled=!idle || !this.available;
     this.el("reference-suggest").disabled=!idle || !this.loaded;
     this.el("reference-create").disabled=!idle || !this.loaded || !this.valid();
     this.el("reference-unavailable").classList.toggle("hidden", Boolean(this.available));
@@ -143,10 +97,10 @@ class PhaseReferenceView {
     this.busy=false;
     if (!data?.ok) { this.message(data?.message || "Operation failed.", true); this.controls(); return; }
     if (data.action==="load") {
-      let points=asArray(data.points); if (points.length && !Array.isArray(points[0])) points=[points];
-      this.loaded=true; this.map.points=points;
-      this.map.limit=Number(data.velocityLimit)||1; this.current=data.current;
-      this.el("reference-legend").textContent=`Velocity: blue −${this.map.limit.toFixed(1)} → white 0 → red +${this.map.limit.toFixed(1)} mm/year (current reference). Click the map to centre the new reference.`;
+      this.loaded=true; this.map.points=matrixRows(data.points); this.candidates=[];
+      this.limit=Number(data.velocityLimit)||1; this.current=data.current;
+      this.el("reference-candidates").replaceChildren(); this.el("reference-summary").replaceChildren();
+      this.el("reference-legend").textContent=`Velocity of ${data.source}: blue −${this.limit.toFixed(1)} → white 0 → red +${this.limit.toFixed(1)} mm/year. Click the map to centre the new reference.`;
       this.fit(); this.drawCircles();
     }
     if (data.action==="candidates") { this.candidates=asArray(data.candidates); this.renderCandidates(data.sensitivity); this.drawCircles(); }

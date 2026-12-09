@@ -12,6 +12,19 @@
   (`phase_stamps.referenceCandidates`) with the spread they imply. The result
   is a new export `<name>_refNN` (XLSX, CSV and `_series.json` with the area
   and the mean reference series); the original export is never changed.
+- PHASE StaMPS, new **Unwrapping check** page: finds jumps of whole half
+  wavelengths shared by neighbouring PS (`phase_stamps.detectUnwrapJumps`):
+  a wrong single epoch (corrected by default), a step with an abrupt edge or
+  an untestable edge (corrected only if ticked), or a step that fades out
+  (likely real movement, never corrected). The corrected export
+  `<name>_unwNN` keeps the original untouched and lists every correction in
+  its `_series.json` (`phase_stamps.correctUnwrapJumps`,
+  `createUnwrapCorrectedExport`).
+- Both pages work on any displacement export of the run, including derived
+  ones (`phase_stamps.listSeriesExports`), so a corrected export can then be
+  re-referenced. Derived exports share `phase_stamps.writeDerivedExport`.
+- The series metadata (`_series.json`) records the time origin and the radar
+  wavelength (`phase_stamps.seriesMetadata`, `exportHalfWavelength`).
 - PHASE Model shows the reference area of a re-referenced export
   (`phase_model.exportReference`) instead of the StaMPS one.
 - The displacement export is written by `phase_stamps.writeSeriesExport`

@@ -20,6 +20,7 @@ tests = {
     'phase_stamps.projectSelfTest'
     'phase_stamps.psiAreaSelfTest'
     'phase_stamps.rereferenceSelfTest'
+    'phase_stamps.unwrapJumpsSelfTest'
     'phase_model.selfTest'
     'phase_model.geoSplinterSelfTest'
     'phase_model.scientificSelfTest'

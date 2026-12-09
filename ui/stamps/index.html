@@ -9,7 +9,9 @@
   <script src="map.js"></script>
   <script src="quality.js"></script>
   <script src="radar-grid.js"></script>
+  <script src="point-map.js"></script>
   <script src="reference.js"></script>
+  <script src="unwrap.js"></script>
   <script src="app.js"></script>
 </head>
 <body>
@@ -178,6 +180,7 @@
         <div class="page-heading"><div><div class="eyebrow">PSI results</div>
           <h1>Reference area</h1><p>Refer the exported displacements and velocities to another stable area without running StaMPS again. The original export is not changed.</p></div></div>
         <div class="radar-actions">
+          <label class="export-source">Export <select id="reference-source"></select></label>
           <button id="reference-load" class="button secondary" type="button">Load / refresh export</button>
           <button id="reference-fit" class="button ghost" type="button">Fit area</button>
           <button id="reference-suggest" class="button ghost" type="button">Suggest stable areas</button>
@@ -203,6 +206,33 @@
             <div id="reference-candidates" class="reference-candidates"></div>
             <button id="reference-create" class="button primary" type="button">Create re-referenced export</button>
             <p id="reference-message" class="map-message" role="status"></p>
+          </div>
+        </div>
+      </section>
+      <section id="unwrap-page" class="page">
+        <div class="page-heading"><div><div class="eyebrow">PSI results</div>
+          <h1>Unwrapping check</h1><p>Find jumps of whole half wavelengths shared by neighbouring PS (phase-unwrapping errors) and write a corrected export. The original export is not changed.</p></div></div>
+        <div class="radar-actions">
+          <label class="export-source">Export <select id="unwrap-source"></select></label>
+          <label class="export-source">Group radius <input id="unwrap-radius" type="number" min="20" step="10" value="200"> m</label>
+          <label class="export-source">Minimum PS <input id="unwrap-min" type="number" min="3" step="1" value="5"></label>
+          <button id="unwrap-detect" class="button secondary" type="button">Check export</button>
+          <button id="unwrap-fit" class="button ghost" type="button">Fit area</button>
+        </div>
+        <p id="unwrap-unavailable" class="picker-unavailable">Complete an unwrapped PSI run with its displacement export first.</p>
+        <div class="reference-layout">
+          <div class="map-card">
+            <div id="unwrap-map" class="phase-map" tabindex="0" role="region" aria-label="PS and groups of unwrapping jumps">
+              <svg aria-hidden="true"></svg><div class="map-tooltip hidden"></div>
+              <div class="map-coordinate">Drag to pan · scroll to zoom</div>
+              <div class="map-attribution">Esri World Imagery · PHASE PSI export</div>
+            </div>
+            <p class="radar-note">Green: wrong epoch (corrected by default). Orange: step with an abrupt edge. Yellow: step whose edge cannot be tested. Purple: step that fades out, likely a real movement (never corrected). Steps are corrected only if ticked.</p>
+          </div>
+          <div class="reference-panel">
+            <div id="unwrap-groups" class="unwrap-groups"></div>
+            <button id="unwrap-create" class="button primary" type="button">Create corrected export</button>
+            <p id="unwrap-message" class="map-message" role="status"></p>
           </div>
         </div>
       </section>
