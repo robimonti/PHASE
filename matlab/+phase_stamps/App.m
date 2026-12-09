@@ -57,6 +57,10 @@ classdef App < handle
         MapTileBusy = false     % A satellite-tile download is in progress
         GridMapSource = []      % Cached radar-grid diagnostics
         GridMapBusy = false     % A radar-grid map operation is running
+
+        % --- Re-referencing -------------------------------------------------
+        ReferenceSource = []    % Loaded export (series, path, file date)
+        ReferenceBusy = false   % A re-referencing operation is running
     end
 
     methods
@@ -217,6 +221,14 @@ classdef App < handle
                         obj.exportGridMap(payload);
                     case 'opengridexports'
                         openFolder(fullfile(obj.WorkDir,'EXPORT'));
+                    case 'referenceload'
+                        obj.referenceOperation('load',payload);
+                    case 'referencepreview'
+                        obj.referenceOperation('preview',payload);
+                    case 'referencecandidates'
+                        obj.referenceOperation('candidates',payload);
+                    case 'referencecreate'
+                        obj.referenceOperation('create',payload);
                     case 'load'
                         obj.loadFromDisk();
                     case 'save'
@@ -511,6 +523,83 @@ classdef App < handle
             if isvalid(obj),obj.GridMapBusy=false;end
         end
 
+        %% Re-referencing
+        function referenceOperation(obj,action,payload)
+            %REFERENCEOPERATION Load, preview, suggest or create a new reference.
+            %   Answers with the ReferenceData event; errors are reported
+            %   in the page, not as dialogs.
+            if obj.IsRunning||obj.ReferenceBusy
+                % The page waits for an answer before enabling its buttons.
+                sendEventToHTMLSource(obj.HTML,'ReferenceData',struct('action',action, ...
+                    'ok',false,'message','Wait for the current operation to finish.'));
+                return
+            end
+            obj.ReferenceBusy=true;
+            cleanup=onCleanup(@()obj.finishReferenceOperation()); %#ok<NASGU>
+            data=struct('action',action,'ok',true,'message','');
+            try
+                series=obj.referenceSeries(strcmp(action,'load'));
+                switch action
+                    case 'load'
+                        data.points=referencePoints(series,40000);
+                        data.pointCount=numel(series.lon);
+                        data.exportName=char(string(obj.SavedConfig.export_name));
+                        data.source=series.path;
+                        data.velocityLimit=max(1,prctile(abs(series.velocity),98));
+                        data.current=struct('centerLonLat',obj.SavedConfig.ref_centre_lonlat(:)', ...
+                            'radiusM',obj.SavedConfig.ref_radius);
+                        data.message=sprintf('%d PS loaded from %s.',numel(series.lon),series.path);
+                    case 'preview'
+                        [~,info]=phase_stamps.rereference(series,referenceArea(payload), ...
+                            referenceOptions(payload));
+                        data.preview=referenceSummary(series,info);
+                    case 'candidates'
+                        [candidates,sensitivity]=phase_stamps.referenceCandidates(series, ...
+                            payloadNumber(payload,'radiusM',200),3);
+                        data.candidates=candidates;
+                        data.sensitivity=sensitivity;
+                        if isempty(candidates)
+                            data.message='No area with enough PS for this radius: enlarge the radius.';
+                        end
+                    case 'create'
+                        result=phase_stamps.createReferencedExport(obj.WorkDir, ...
+                            char(string(obj.SavedConfig.export_name)),referenceArea(payload), ...
+                            referenceOptions(payload));
+                        data.preview=referenceSummary(series,result.info);
+                        data.created=rmfield(result,'info');
+                        data.message=sprintf('Created %s (original export unchanged).',result.name);
+                        obj.appendLog(['Re-referenced export written: ' result.csv]);
+                        if ~isempty(result.published)
+                            obj.appendLog(['Published to ' result.published]);
+                        end
+                end
+            catch ME
+                data.ok=false;
+                data.message=ME.message;
+                obj.appendLog(['Re-referencing: ' ME.message]);
+            end
+            sendEventToHTMLSource(obj.HTML,'ReferenceData',data);
+        end
+
+        function series=referenceSeries(obj,reload)
+            %REFERENCESERIES Displacement export of the current run (cached).
+            source=phase_stamps.seriesExportPath(fullfile(obj.WorkDir,'EXPORT'), ...
+                char(string(obj.SavedConfig.export_name)));
+            listing=dir(source);
+            if reload||isempty(obj.ReferenceSource)|| ...
+                    ~strcmp(obj.ReferenceSource.path,source)|| ...
+                    obj.ReferenceSource.datenum~=listing.datenum
+                obj.ReferenceSource=struct('path',source,'datenum',listing.datenum, ...
+                    'series',phase_stamps.readSeriesExport(source));
+            end
+            series=obj.ReferenceSource.series;
+        end
+
+        function finishReferenceOperation(obj)
+            %FINISHREFERENCEOPERATION Clear the busy flag of re-referencing.
+            if isvalid(obj),obj.ReferenceBusy=false;end
+        end
+
         function cachePsiTiles(obj,payload)
             %CACHEPSITILES Download satellite map tiles requested by the page.
             if obj.MapTileBusy || ~isstruct(payload) || ~isfield(payload,'requests'),return;end
@@ -649,6 +738,45 @@ classdef App < handle
 end
 
 %% Local helpers
+function points = referencePoints(series,maxPoints)
+%REFERENCEPOINTS [lon lat velocity] rows for the map, evenly thinned.
+valid=find(isfinite(series.lon)&isfinite(series.lat)&isfinite(series.velocity));
+if numel(valid)>maxPoints
+    valid=valid(round(linspace(1,numel(valid),maxPoints)));
+end
+points=[series.lon(valid) series.lat(valid) series.velocity(valid)];
+end
+
+function area = referenceArea(payload)
+%REFERENCEAREA Circular reference area from a page payload.
+area=struct('type','circle', ...
+    'centerLonLat',[payloadNumber(payload,'lon',NaN) payloadNumber(payload,'lat',NaN)], ...
+    'radiusM',payloadNumber(payload,'radiusM',NaN));
+end
+
+function options = referenceOptions(payload)
+%REFERENCEOPTIONS Options of phase_stamps.rereference from a page payload.
+options=struct('excludeOutliers',isfield(payload,'excludeOutliers')&&logical(payload.excludeOutliers));
+end
+
+function summary = referenceSummary(series,info)
+%REFERENCESUMMARY Values shown in the page for a reference area.
+summary=struct('pointCount',info.pointCount,'excludedCount',info.excludedCount, ...
+    'velocityShift',info.velocityShift,'velocityDispersion',info.velocityDispersion, ...
+    'seriesVelocity',info.seriesVelocity,'annualAmplitude',info.annualAmplitude, ...
+    'timeDays',series.timeDays(:)','referenceSeries',info.referenceSeries(:)', ...
+    'referenceStdOfMean',info.referenceStdOfMean(:)','warnings',{info.warnings});
+end
+
+function value = payloadNumber(payload,name,default)
+%PAYLOADNUMBER Numeric field of a page payload, or DEFAULT.
+value=default;
+if isstruct(payload)&&isfield(payload,name)
+    candidate=double(string(payload.(name)));
+    if isscalar(candidate)&&isfinite(candidate),value=candidate;end
+end
+end
+
 function pos = centeredPosition(width, height)
 %CENTEREDPOSITION Figure position of WIDTHxHEIGHT centred on the screen.
 screen = get(groot, 'ScreenSize');

@@ -1,5 +1,23 @@
 # Changelog
 
+## v7.4.0 — unreleased
+
+- PHASE StaMPS, new **Reference area** page: refer the exported displacements
+  and velocities to another area without running StaMPS again
+  (`phase_stamps.rereference`, the same mean subtraction StaMPS applies). The
+  map shows the PS velocities; click to centre the new circle. The page
+  previews the area (PS count, velocity dispersion with a warning above
+  1 mm/year, velocity shift, annual amplitude and mean series of the area),
+  can exclude reference PS with anomalous velocity, and suggests stable areas
+  (`phase_stamps.referenceCandidates`) with the spread they imply. The result
+  is a new export `<name>_refNN` (XLSX, CSV and `_series.json` with the area
+  and the mean reference series); the original export is never changed.
+- PHASE Model shows the reference area of a re-referenced export
+  (`phase_model.exportReference`) instead of the StaMPS one.
+- The displacement export is written by `phase_stamps.writeSeriesExport`
+  and read by `phase_stamps.readSeriesExport`; an existing workbook is
+  replaced instead of overwritten cell by cell.
+
 ## v7.3.1 — unreleased
 
 - Projects must live outside the PHASE installation. `PHASE_Preprocessing`

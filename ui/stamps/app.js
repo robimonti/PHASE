@@ -20,6 +20,7 @@ const PhaseUI = {
   areaMapSource: "",
   qualityControls: null,
   gridView: null,
+  referenceView: null,
 };
 
 /** uihtml entry point: connect the MATLAB bridge and request the first state. */
@@ -36,9 +37,11 @@ function setup(htmlComponent) {
   htmlComponent.addEventListener("MapTilesReady", event => {
     PhaseUI.areaMap?.retryTiles(asArray(event.Data.keys));
     PhaseUI.gridView?.map.retryTiles(asArray(event.Data.keys));
+    PhaseUI.referenceView?.map.retryTiles(asArray(event.Data.keys));
   });
   htmlComponent.addEventListener("RadarGridMap", event => PhaseUI.gridView?.receive(event.Data));
   htmlComponent.addEventListener("RadarGridExport", event => PhaseUI.gridView?.exported(event.Data));
+  htmlComponent.addEventListener("ReferenceData", event => PhaseUI.referenceView?.receive(event.Data));
   document.addEventListener("DOMContentLoaded", wireStaticControls, { once: true });
   if (document.readyState !== "loading") wireStaticControls();
   htmlComponent.sendEventToMATLAB("Ready", {});
@@ -71,6 +74,7 @@ function wireStaticControls() {
   });
   PhaseUI.qualityControls = new PhaseQualityControls(byId("psi-map-panel"), PhaseUI.areaMap);
   PhaseUI.gridView = new PhaseRadarGridView(send);
+  PhaseUI.referenceView = new PhaseReferenceView(send);
   byId("psi-draw").addEventListener("click", () => PhaseUI.areaMap.startDrawing());
   byId("psi-finish").addEventListener("click", () => PhaseUI.areaMap.finishDrawing());
   byId("psi-clear").addEventListener("click", () => {
@@ -103,10 +107,11 @@ function receiveState(state) {
   if (wasRunning && !state.running && state.status === "success") {
     PhaseUI.runProgress = { ...PhaseUI.runProgress, percentage: 100, phase: "StaMPS PSI completed" };
   }
-  if (!findGroup(PhaseUI.active) && !["run", "ts", "grid"].includes(PhaseUI.active)) {
+  if (!findGroup(PhaseUI.active) && !["run", "ts", "grid", "reference"].includes(PhaseUI.active)) {
     PhaseUI.active = "project";
   }
   PhaseUI.gridView?.setState(state);
+  PhaseUI.referenceView?.setState(state);
   renderAll();
   syncLiveLogPolling();
 }
@@ -143,6 +148,7 @@ function renderNavigation() {
   nav.appendChild(toolNav("run", "⌁", "Run monitor"));
   nav.appendChild(toolNav("ts", "⌖", "TS Points"));
   nav.appendChild(toolNav("grid", "▦", "Radar grid & PS"));
+  nav.appendChild(toolNav("reference", "◎", "Reference area"));
 }
 
 /** Sidebar button of a tool page. */
@@ -164,10 +170,11 @@ function switchPage(id) {
   renderPage();
 }
 
-/** Show the active page: settings form, run monitor, time series or radar grid. */
+/** Show the active page: settings form, run monitor, time series, radar grid or reference. */
 function renderPage() {
-  ["form-page", "run-page", "ts-page", "grid-page"].forEach(id => byId(id).classList.remove("active"));
+  ["form-page", "run-page", "ts-page", "grid-page", "reference-page"].forEach(id => byId(id).classList.remove("active"));
   if (PhaseUI.active === "grid") { byId("grid-page").classList.add("active"); PhaseUI.gridView?.show(); return; }
+  if (PhaseUI.active === "reference") { byId("reference-page").classList.add("active"); PhaseUI.referenceView?.show(); return; }
   if (PhaseUI.active === "run") { byId("run-page").classList.add("active"); renderSummary(); return; }
   if (PhaseUI.active === "ts") { byId("ts-page").classList.add("active"); return; }
   byId("form-page").classList.add("active");

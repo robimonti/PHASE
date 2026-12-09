@@ -398,27 +398,11 @@ classdef ProcessingEngine < dynamicprops
                 % map and numerical selection share one geometry.
 
 
-                % - 2.3) Import coordinates of unwrapping reference point
-                [parentFolder_tmp, filenameIN, ~] = fileparts(filepathIN);
-                parentFolder = fileparts(parentFolder_tmp);
-                clear parentFolder_tmp
-                filepathREF = fullfile(parentFolder, 'input_StaMPS.mat');
-
-                % check if the .mat file exists
-                if isfile(filepathREF)
-                    % load variables if the file exists
-                    load(filepathREF, 'ref_centre_lonlat', 'ref_radius');
-
-                    % validate reference coordinates
-                    if ref_centre_lonlat(1) == 0 && ref_centre_lonlat(2) == 0
-                        ref_centre_lonlat = [NaN, NaN];
-                        ref_radius = NaN;
-                    end
-                else
-                    % assign NaN if the file does not exist
-                    ref_centre_lonlat = [NaN, NaN];
-                    ref_radius = NaN;
-                end
+                % - 2.3) Reference area of the displacements: the one of a
+                % re-referenced export (its _series.json), else the StaMPS one
+                [folderIN, filenameIN, ~] = fileparts(filepathIN);
+                filepathREF = fullfile(fileparts(folderIN), 'input_StaMPS.mat');
+                [ref_centre_lonlat, ref_radius] = phase_model.exportReference(filepathIN);
 
                 % make a circle around the reference point if valid
                 if ~any(isnan(ref_centre_lonlat)) && ~isnan(ref_radius)
@@ -1553,7 +1537,7 @@ classdef ProcessingEngine < dynamicprops
                 OUTprojDim = projDim;
                 OUTreflat = num2str(sprintf('%.8f', ref_centre_lonlat(2)));
                 OUTreflon = num2str(sprintf('%.8f', ref_centre_lonlat(1)));
-                OUTrefRadius = sprintf('%i m', ref_radius);
+                OUTrefRadius = sprintf('%g m', ref_radius);
                 OUTnumPS = num2str(size(displIN, 1));
                 OUTnumPS_AOI = num2str(size(displIN_AOI, 1));
                 OUTobsPeriod = sprintf('%s - %s', t_dateIN(1), t_dateIN(end));

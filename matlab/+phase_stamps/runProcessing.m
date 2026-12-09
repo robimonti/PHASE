@@ -965,21 +965,11 @@ end % source all the softwares and prepare the data
             export_res = [lonlat(ind,1) lonlat(ind,2) displ disp_ts];
 
             % TABLE CREATION AND EXPORT
-            point = (1:size(export_res, 1))';  % export first part of the table
-            lon = export_res(:,1);
-            lat = export_res(:,2);
-            vel = export_res(:,3);
-            infos_points = table(point, lon, lat, vel);
-            writetable(infos_points, strcat(cd_fullpath, '/EXPORT/', export_name, '.xlsx'), 'Range', 'A2:D500000');
             save('PS_index.mat', 'ind');
-
-            daily_displ = export_res(:,4:end);  % export second part of the table
-            table_p2 = [time_days; daily_displ];
-            displacements = table(table_p2);
-            writetable(displacements, strcat(cd_fullpath, '/EXPORT/', export_name, '.xlsx'), 'Range', 'E1');
-
-            displ_table_all = readtable(strcat('./EXPORT/', export_name, '.xlsx'));
-            writetable(displ_table_all, strcat('./EXPORT/', export_name, '.csv'), 'WriteMode', 'overwrite');
+            phase_stamps.writeSeriesExport(fullfile(cd_fullpath,'EXPORT'), export_name, ...
+                struct('lon',export_res(:,1),'lat',export_res(:,2), ...
+                'velocity',export_res(:,3),'timeDays',time_days, ...
+                'displacement',export_res(:,4:end)));
 
             phase_project.writeJson(fullfile(cd_fullpath,'EXPORT', ...
                 [export_name '_series.json']),struct( ...

@@ -9,6 +9,7 @@
   <script src="map.js"></script>
   <script src="quality.js"></script>
   <script src="radar-grid.js"></script>
+  <script src="reference.js"></script>
   <script src="app.js"></script>
 </head>
 <body>
@@ -171,6 +172,38 @@
           <div id="grid-legend" class="radar-legend"></div>
           <p id="grid-message" class="map-message" role="status">Complete StaMPS steps 1–4, then load the map. Existing runs are supported.</p>
           <p class="radar-note">This is the radar sampling grid. Retained points are patch-local weeding survivors; merging may change the final PS set. Exports include both colour maps for the current extent and the complete candidate table.</p>
+        </div>
+      </section>
+      <section id="reference-page" class="page">
+        <div class="page-heading"><div><div class="eyebrow">PSI results</div>
+          <h1>Reference area</h1><p>Refer the exported displacements and velocities to another stable area without running StaMPS again. The original export is not changed.</p></div></div>
+        <div class="radar-actions">
+          <button id="reference-load" class="button secondary" type="button">Load / refresh export</button>
+          <button id="reference-fit" class="button ghost" type="button">Fit area</button>
+          <button id="reference-suggest" class="button ghost" type="button">Suggest stable areas</button>
+        </div>
+        <p id="reference-unavailable" class="picker-unavailable">Complete an unwrapped PSI run with its displacement export first.</p>
+        <div class="reference-layout">
+          <div class="map-card">
+            <div id="reference-map" class="phase-map" tabindex="0" role="region" aria-label="PS velocities and reference areas">
+              <svg aria-hidden="true"></svg><div class="map-tooltip hidden"></div>
+              <div class="map-coordinate">Drag to pan · scroll to zoom · click to centre the new reference</div>
+              <div class="map-attribution">Esri World Imagery · PHASE PSI export</div>
+            </div>
+            <p id="reference-legend" class="radar-note"></p>
+          </div>
+          <div class="reference-panel">
+            <div class="reference-fields">
+              <label>Centre longitude <input id="reference-lon" type="number" step="0.000001" placeholder="°E"></label>
+              <label>Centre latitude <input id="reference-lat" type="number" step="0.000001" placeholder="°N"></label>
+              <label>Radius <input id="reference-radius" type="number" min="1" step="10" value="200"> m</label>
+              <label class="reference-check"><input id="reference-exclude" type="checkbox"> Exclude reference PS with anomalous velocity (over 3 robust σ)</label>
+            </div>
+            <div id="reference-summary" class="reference-summary"></div>
+            <div id="reference-candidates" class="reference-candidates"></div>
+            <button id="reference-create" class="button primary" type="button">Create re-referenced export</button>
+            <p id="reference-message" class="map-message" role="status"></p>
+          </div>
         </div>
       </section>
       <section id="ts-page" class="page">
