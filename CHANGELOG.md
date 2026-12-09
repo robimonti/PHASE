@@ -56,9 +56,20 @@ Fixes and maintenance (prepared as 7.3.1, released with 7.4.0):
 
 ## v7.3.0 — 2026-12-09
 
-Code reorganization; processing and results are unchanged. Requires an
+Code reorganization and two fixes in Displacement Modeling. Requires an
 installation updated to v7.2.9 or later (older updaters reject the new
 folder layout).
+
+- Temporal-only pathway: add a longest Fourier period (`max_period_days`,
+  default 548 days, set in Model next to the shortest one). On a series with
+  a settlement step the detrending residual peaks at half the series span,
+  and the periodicity search kept that period as a harmonic (732 days in 24
+  of the 50 settlement realizations of the synthetic benchmark). A period
+  that long cannot be separated from the trend and is now left to the
+  splines. Annual periods are still found on 2-, 3- and 6-year series.
+- 2D models: `_model.tif` and `_uncertainty.tif` were written north-south
+  mirrored (the raster reference assumed rows starting from the south);
+  they are now north-up.
 
 - New repository layout: `matlab/` (all MATLAB code), `ui/` (interfaces and
   logos), `python/` (snap2stamps, scripts, ASF downloader, helpers), `bin/`
@@ -74,9 +85,12 @@ folder layout).
 - `MatlabFunctions/` is renamed `matlab/science/`.
 - Interfaces are staged by `phase_project.uiRuntime` (hub included): shared
   scripts from `ui/shared`, logos from `ui/images` into `assets/`.
-- Tests, design notes, the LaTeX manual source, examples and research
-  scripts move to the private development repository; the public CI checks
-  the layout (`.github/scripts/check_layout.py`).
+- Tests, design notes, the LaTeX manual source and examples move to the
+  private development repository; the public CI checks the layout
+  (`.github/scripts/check_layout.py`).
+- `paper/`: scripts that reproduce the synthetic temporal benchmark and the
+  spatial cross-validation of the PHASE paper (`reproduce_benchmark.m`,
+  `crossvalidate_spatiotemporal.m`); not installed.
 - README: code layout table.
 
 ## v7.2.9 — 2026-12-08

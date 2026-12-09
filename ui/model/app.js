@@ -492,7 +492,7 @@ function dependencyDriver(id) {
     "flag_AOIbb", "projDim", "procType", "varNoise_method", "coll_proc",
     "deterministicModelMode", "queryPointSource",
     "num_spl_method", "lambda_method", "detrendMethod", "flag_tsExtr",
-    "min_period_days_method", "min_coll_snr_method",
+    "min_period_days_method", "max_period_days_method", "min_coll_snr_method",
     "min_coll_corr_samples_method", "spline_min_knot_intervals_method",
     "spline_max_fraction_method", "dtCov_method_STC1D",
     "dsCov_method_STC1D", "dtCov_method_STC2D", "dsCov_method_STC2D",
@@ -536,6 +536,7 @@ function isRelevant(meta) {
     num_spl_manual: c.num_spl_method === "manual",
     lambda_manual: c.lambda_method === "manual",
     min_period_days: c.min_period_days_method === "manual",
+    max_period_days: c.max_period_days_method === "manual",
     spline_min_knot_intervals: c.spline_min_knot_intervals_method === "manual",
     spline_max_fraction: c.spline_max_fraction_method === "manual",
     detrendMethod: spatial && !custom, polyDegreeST: spatial && !custom,
@@ -575,7 +576,7 @@ function isRelevant(meta) {
 function pairRole(id) {
   const methods = new Set([
     "varNoise_method", "coll_proc", "num_spl_method", "lambda_method",
-    "min_period_days_method", "min_coll_snr_method",
+    "min_period_days_method", "max_period_days_method", "min_coll_snr_method",
     "min_coll_corr_samples_method", "spline_min_knot_intervals_method",
     "spline_max_fraction_method", "dtCov_method_STC1D",
     "dsCov_method_STC1D", "dtCov_method_STC2D", "dsCov_method_STC2D",
@@ -585,7 +586,7 @@ function pairRole(id) {
   const values = new Set([
     "varNoise_manual", "coherence_dir", "coll_step_est",
     "spline_method", "num_spl_manual", "lambda_manual",
-    "min_period_days", "min_coll_snr", "min_coll_corr_samples",
+    "min_period_days", "max_period_days", "min_coll_snr", "min_coll_corr_samples",
     "spline_min_knot_intervals", "spline_max_fraction",
     "dtCov_STC1D", "dsCov_STC1D", "dtCov_STC2D", "dsCov_STC2D",
     "varNoise_manual_DET1D", "spline_method_DET1D",

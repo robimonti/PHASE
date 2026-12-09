@@ -767,6 +767,7 @@ classdef ProcessingEngine < dynamicprops
                         modelConfig = phase_model.loadConfig(app.ConfigRoot);
                         thresholdOptions = {
                             'min_period_days_method', 'min_period_days'
+                            'max_period_days_method', 'max_period_days'
                             'min_coll_snr_method', 'min_coll_snr'
                             'min_coll_corr_samples_method', 'min_coll_corr_samples'
                             'spline_min_knot_intervals_method', 'spline_min_knot_intervals'
@@ -1412,7 +1413,11 @@ classdef ProcessingEngine < dynamicprops
                     x_limits = [min(x_grid(:)) - pixel_size_x/2, max(x_grid(:)) + pixel_size_x/2];
                     y_limits = [min(y_grid(:)) - pixel_size_y/2, max(y_grid(:)) + pixel_size_y/2];
 
-                    R = maprefcells(x_limits, y_limits, [n_rows, n_cols]);
+                    % The slices were flipped so row 1 is the northern edge.
+                    % maprefcells defaults to 'south', and geotiffwrite would
+                    % then flip the rows again and write the raster upside down.
+                    R = maprefcells(x_limits, y_limits, [n_rows, n_cols], ...
+                        'ColumnsStartFrom', 'north');
 
                     % 7.11.5) Write rasters in the selected project CRS
                     filenameOUT_tiff_displ = fullfile(filesDir, strcat(filenameOUT, '_model.tif'));
