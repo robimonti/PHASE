@@ -29,7 +29,10 @@ cfg = struct('tropo_method','a_linear', ...
 areas = phase_stamps.atmosphereAreas(cfg,lonlat,height);
 assert(isequal(areas.estimation,lonlat(:,1) < 0.5) && isequal(areas.validation,lonlat(:,1) > 0.5), ...
     'Area masks do not match the polygons.');
-assert(isempty(areas.warnings), 'Disjoint areas with enough PS must not warn.');
+% Only the extrapolation warning may appear (evaluation PS higher or lower
+% than every estimation PS).
+assert(all(contains(areas.warnings,'extrapolated')), 'Disjoint areas with enough PS: unexpected warning.');
+assert((areas.outsideHeightCount > 0) == ~isempty(areas.warnings), 'Extrapolation warning and count disagree.');
 overlap = cfg;
 overlap.atmosphere_validation_polygon = [0.4 0; 1 0; 1 1; 0.4 1];
 mustFail(@()phase_stamps.atmosphereAreas(overlap,lonlat,height),'PHASE:AtmosphereOverlap');
