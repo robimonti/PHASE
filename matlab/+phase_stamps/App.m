@@ -50,10 +50,8 @@ classdef App < handle
         LiveLogUrl = ''         % Same file, relative to the HTML page
         DiaryActive = false     % The diary is recording
 
-        % --- Time-series picker ------------------------------------------
-        TSPickerOverlay = []    % Panel shown over the page
-        TSPickerContainer = []  % Panel the picker is drawn in
-        TSPickerCleanup = []    % Function closing the picker
+        % --- TS Points page ------------------------------------------------
+        TsPickerCache = []      % Series of the page (folder, file date, data)
 
         % --- Maps ----------------------------------------------------------
         MapTileBusy = false     % A satellite-tile download is in progress
@@ -109,11 +107,6 @@ classdef App < handle
             obj.HTML.Layout.Column = 1;
             obj.HTML.HTMLEventReceivedFcn = @(~,event) obj.onHtmlEvent(event);
             obj.configureLiveLog();
-            obj.createTsPickerOverlay();
-            if obj.OwnsFigure
-                obj.UIFigure.AutoResizeChildren = 'off';
-                obj.UIFigure.SizeChangedFcn = @(~,~) obj.layoutTsPickerOverlay();
-            end
 
             for k = 1:numel(messages)
                 obj.appendLog(messages{k});
@@ -155,41 +148,22 @@ classdef App < handle
         end
 
         function openTsPicker(obj)
-            %OPENTSPICKER Show the time-series picker over the page.
+            %OPENTSPICKER Show the TS Points page.
             %   Also called by the processing context during a run.
-            try
-                obj.closeTsPicker();
-                if isempty(obj.TSPickerOverlay) || ~isvalid(obj.TSPickerOverlay)
-                    obj.createTsPickerOverlay();
-                end
-                obj.layoutTsPickerOverlay();
-                obj.TSPickerOverlay.Visible = 'on';
-                try, uistack(obj.TSPickerOverlay,'top'); catch, end
-                drawnow;
-                obj.TSPickerCleanup = phase_stamps.openTsPicker( ...
-                    obj.WorkDir, obj.Config, obj.TSPickerContainer);
-                obj.appendLog('TS Points picker loaded inside PHASE StaMPS.');
-            catch ME
-                try, obj.TSPickerOverlay.Visible = 'off'; catch, end
-                obj.showError('TS picker unavailable', ME.message);
-                obj.appendLog(['TS picker failed: ' ME.message]);
+            if ~isempty(obj.HTML) && isvalid(obj.HTML)
+                sendEventToHTMLSource(obj.HTML,'TsPickerShow',struct());
             end
         end
 
         function delete(obj)
-            %DELETE Close the picker, stop the diary and remove the interface.
-            obj.closeTsPicker();
+            %DELETE Stop the diary and remove the interface.
             obj.endLiveDiary();
             try
                 if obj.OwnsFigure && ~isempty(obj.UIFigure) && isvalid(obj.UIFigure)
                     obj.UIFigure.CloseRequestFcn = [];
-                    obj.UIFigure.SizeChangedFcn = [];
                     obj.UIFigure.UserData = [];
                     delete(obj.UIFigure);
                 elseif ~obj.OwnsFigure
-                    if ~isempty(obj.TSPickerOverlay) && isvalid(obj.TSPickerOverlay)
-                        delete(obj.TSPickerOverlay);
-                    end
                     if ~isempty(obj.ContentGrid) && isvalid(obj.ContentGrid)
                         delete(obj.ContentGrid);
                     end
@@ -268,11 +242,8 @@ classdef App < handle
                         end
                     case 'browse'
                         obj.browseFromPayload(payload);
-                    case 'opentspicker'
-                        obj.updateFromPayload(payload);
-                        obj.openTsPicker();
-                    case 'closetspicker'
-                        obj.closeTsPicker();
+                    case 'tspicker'
+                        obj.tsPickerOperation(payload);
                     case 'openworkdir'
                         openFolder(obj.WorkDir);
                     case 'openerrorlog'
@@ -389,7 +360,6 @@ classdef App < handle
             [target,candidate] = phase_stamps.psiAreaWorkDir(obj.WorkDir,candidate);
             target=char(java.io.File(target).getCanonicalPath());
             if strcmp(target,obj.WorkDir),return;end
-            obj.closeTsPicker();
             if ~isfolder(target),mkdir(target);end
             obj.WorkDir=target;
             obj.GridMapSource=[];
@@ -940,47 +910,113 @@ classdef App < handle
             end
         end
 
-        %% Time-series picker
-        function createTsPickerOverlay(obj)
-            %CREATETSPICKEROVERLAY Create the hidden panel that hosts the picker.
-            if ~isempty(obj.TSPickerOverlay) && isvalid(obj.TSPickerOverlay)
-                return
+        %% TS Points page
+        function tsPickerOperation(obj,payload)
+            %TSPICKEROPERATION Load, snap, import, save or export TS points.
+            %   PAYLOAD.action is
+            %     load   - PS positions and rates, and aoi_points.csv if present
+            %     snap   - PS nearest to PAYLOAD.lon/lat with its time series
+            %     import - point list from a CSV chosen by the user
+            %     save   - PAYLOAD.points to a CSV chosen by the user
+            %     export - time series of the PS within each point's radius
+            %   Answers with TsPickerData.
+            action='load';
+            if isstruct(payload)&&isfield(payload,'action'),action=lower(char(string(payload.action)));end
+            data=struct('action',action,'ok',true,'message','');
+            if ~obj.beginExportTool('TsPickerData',data),return;end
+            cleanup=onCleanup(@()obj.finishExportTool()); %#ok<NASGU>
+            try
+                series=obj.tsPickerSeries(strcmp(action,'load'));
+                defaultRadius=payloadNumber(payload,'defaultRadius',100);
+                switch action
+                    case 'load'
+                        data.points=exportPoints(struct('lon',series.lonlat(:,1), ...
+                            'lat',series.lonlat(:,2),'velocity',series.rate),40000);
+                        data.pointCount=size(series.lonlat,1);
+                        data.rateLimit=max(1,prctile(abs(series.rate(isfinite(series.rate))),98));
+                        data.valueType=series.valueType;
+                        data.firstDate=char(datetime(series.day(1),'ConvertFrom','datenum','Format','yyyy-MM-dd'));
+                        data.lastDate=char(datetime(series.day(end),'ConvertFrom','datenum','Format','yyyy-MM-dd'));
+                        data.dateCount=numel(series.day);
+                        data.list=struct('id',{},'lon',{},'lat',{},'radiusM',{});
+                        autoload=fullfile(obj.WorkDir,'aoi_points.csv');
+                        data.message=sprintf('%d PS loaded (%s).',data.pointCount,series.valueType);
+                        if isfile(autoload)
+                            try
+                                data.list=pointListForPage(phase_stamps.readTsPointList(autoload,defaultRadius));
+                                data.message=[data.message ' Previous point list loaded.'];
+                            catch ME
+                                data.message=[data.message ' Point list not loaded: ' ME.message];
+                            end
+                        end
+                    case 'snap'
+                        lon=payloadNumber(payload,'lon',NaN);lat=payloadNumber(payload,'lat',NaN);
+                        dx=(series.lonlat(:,1)-lon).*111320.*cosd(lat);
+                        dy=(series.lonlat(:,2)-lat).*111320;
+                        [~,nearest]=min(dx.^2+dy.^2);
+                        data.point=struct('index',nearest,'lon',series.lonlat(nearest,1), ...
+                            'lat',series.lonlat(nearest,2),'rate',series.rate(nearest), ...
+                            'distanceM',sqrt(dx(nearest)^2+dy(nearest)^2));
+                        data.series=struct('days',series.day-series.day(1), ...
+                            'values',double(series.ph_mm(nearest,:)), ...
+                            'firstDate',char(datetime(series.day(1),'ConvertFrom','datenum','Format','yyyy-MM-dd')));
+                    case 'import'
+                        [file,folder]=uigetfile({'*.csv','CSV files'},'Load point list',obj.WorkDir);
+                        if isequal(file,0)
+                            data.cancelled=true;
+                        else
+                            data.list=pointListForPage(phase_stamps.readTsPointList( ...
+                                fullfile(folder,file),defaultRadius));
+                            data.message=sprintf('Loaded %d points.',numel(data.list));
+                        end
+                    case 'save'
+                        points=pointListFromPage(payload);
+                        [file,folder]=uiputfile({'*.csv','CSV files'},'Save point list', ...
+                            fullfile(obj.WorkDir,'aoi_points.csv'));
+                        if isequal(file,0)
+                            data.cancelled=true;
+                        else
+                            writetable(points,fullfile(folder,file));
+                            data.message='Point list saved.';
+                        end
+                    case 'export'
+                        points=pointListFromPage(payload);
+                        temporaryCsv=[tempname '.csv'];
+                        removeCsv=onCleanup(@()deleteIfPresent(temporaryCsv)); %#ok<NASGU>
+                        writetable(points,temporaryCsv);
+                        ts_export_batch(series.matPath,temporaryCsv, ...
+                            fullfile(obj.WorkDir,'EXPORT'),defaultRadius,series.exportName);
+                        published=phase_stamps.publishExports(obj.WorkDir);
+                        if isempty(published)
+                            data.message=sprintf('%d time series exported to EXPORT.',height(points));
+                        else
+                            data.message=sprintf('%d time series exported to project results.',height(points));
+                        end
+                        obj.appendLog(['TS Points: ' data.message]);
+                    otherwise
+                        error('PHASE_StaMPS:pickerAction','Unknown TS Points action %s.',action);
+                end
+            catch ME
+                data.ok=false;
+                data.message=ME.message;
+                obj.appendLog(['TS Points: ' ME.message]);
             end
-            obj.TSPickerOverlay = uipanel(obj.HostContainer, ...
-                'BorderType','none','BackgroundColor',[0.965 0.978 0.997], ...
-                'Visible','off');
-            outer = uigridlayout(obj.TSPickerOverlay,[1 1]);
-            outer.Padding = [0 0 0 0];
-            obj.TSPickerContainer = uipanel(outer, ...
-                'BorderType','none','BackgroundColor',[0.965 0.978 0.997]);
-            obj.layoutTsPickerOverlay();
+            obj.finishExportTool();
+            sendEventToHTMLSource(obj.HTML,'TsPickerData',data);
         end
 
-        function layoutTsPickerOverlay(obj)
-            %LAYOUTTSPICKEROVERLAY Place the picker panel beside the page sidebar.
-            if isempty(obj.TSPickerOverlay) || ~isvalid(obj.TSPickerOverlay) || ...
-                    isempty(obj.UIFigure) || ~isvalid(obj.UIFigure)
-                return
+        function series=tsPickerSeries(obj,reload)
+            %TSPICKERSERIES Series of the TS Points page, cached until its file changes.
+            if ~reload&&~isempty(obj.TsPickerCache)&&strcmp(obj.TsPickerCache.workDir,obj.WorkDir)
+                listing=dir(obj.TsPickerCache.data.matPath);
+                if ~isempty(listing)&&listing.datenum==obj.TsPickerCache.datenum
+                    series=obj.TsPickerCache.data;
+                    return
+                end
             end
-            position = obj.HostContainer.Position;
-            sidebarWidth = 254;
-            if position(3) <= 1150, sidebarWidth = 224; end
-            topbarHeight = 72;
-            obj.TSPickerOverlay.Units = 'pixels';
-            obj.TSPickerOverlay.Position = [sidebarWidth 0 ...
-                max(100,position(3)-sidebarWidth) ...
-                max(100,position(4)-topbarHeight)];
-        end
-
-        function closeTsPicker(obj)
-            %CLOSETSPICKER Close the picker and hide its panel.
-            if ~isempty(obj.TSPickerCleanup)
-                try, obj.TSPickerCleanup(); catch, end
-                obj.TSPickerCleanup = [];
-            end
-            if ~isempty(obj.TSPickerOverlay) && isvalid(obj.TSPickerOverlay)
-                obj.TSPickerOverlay.Visible = 'off';
-            end
+            series=phase_stamps.tsPickerSeries(obj.WorkDir,obj.Config);
+            listing=dir(series.matPath);
+            obj.TsPickerCache=struct('workDir',obj.WorkDir,'datenum',listing.datenum,'data',series);
         end
     end
 end
@@ -1080,4 +1116,35 @@ else
     desktop = java.awt.Desktop.getDesktop();
     desktop.open(java.io.File(pathValue));
 end
+end
+
+function list = pointListForPage(points)
+%POINTLISTFORPAGE Point table as the structs the TS Points page shows.
+list = struct('id',cellstr(points.id),'lon',num2cell(points.lon), ...
+    'lat',num2cell(points.lat),'radiusM',num2cell(points.radius_m));
+list = list(:)';
+end
+
+function points = pointListFromPage(payload)
+%POINTLISTFROMPAGE Points sent by the TS Points page as a table.
+%   Errors when the list is empty or a coordinate or radius is invalid.
+rows = [];
+if isstruct(payload) && isfield(payload,'points'), rows = payload.points; end
+if iscell(rows), rows = [rows{:}]; end
+if isempty(rows)
+    error('PHASE_StaMPS:pickerEmpty','Select at least one point first.');
+end
+id = string({rows.id})';
+lon = double([rows.lon])'; lat = double([rows.lat])'; radius = double([rows.radiusM])';
+if any(~isfinite(lon) | abs(lon)>180 | ~isfinite(lat) | abs(lat)>90 | ...
+        ~isfinite(radius) | radius<=0) || any(strlength(id)==0)
+    error('PHASE_StaMPS:pickerPoints', ...
+        'Every point needs an ID, a valid longitude and latitude, and a positive radius.');
+end
+points = table(id,lon,lat,radius,'VariableNames',{'id','lon','lat','radius_m'});
+end
+
+function deleteIfPresent(pathValue)
+%DELETEIFPRESENT Delete a file if it exists.
+if isfile(pathValue), delete(pathValue); end
 end

@@ -7,7 +7,7 @@ const PhaseUI = {
   config: {},
   schema: { groups: [], items: [] },
   active: "project",
-  pickerFor: null,
+  tsView: null,
   localDirty: false,
   logs: [],
   detected: new Set(),
@@ -48,6 +48,7 @@ function setup(htmlComponent) {
     PhaseUI.gridView?.map.retryTiles(asArray(event.Data.keys));
     PhaseUI.referenceView?.map.retryTiles(asArray(event.Data.keys));
     PhaseUI.unwrapView?.map.retryTiles(asArray(event.Data.keys));
+    PhaseUI.tsView?.map.retryTiles(asArray(event.Data.keys));
     PhaseUI.atmosphereView?.map.retryTiles(asArray(event.Data.keys));
   });
   htmlComponent.addEventListener("CdsSetupData", event => PhaseUI.atmosphereView?.cdsReceive(event.Data));
@@ -56,6 +57,8 @@ function setup(htmlComponent) {
   htmlComponent.addEventListener("RadarGridExport", event => PhaseUI.gridView?.exported(event.Data));
   htmlComponent.addEventListener("ReferenceData", event => PhaseUI.referenceView?.receive(event.Data));
   htmlComponent.addEventListener("UnwrapData", event => PhaseUI.unwrapView?.receive(event.Data));
+  htmlComponent.addEventListener("TsPickerData", event => PhaseUI.tsView?.receive(event.Data));
+  htmlComponent.addEventListener("TsPickerShow", () => switchPage("ts"));
   document.addEventListener("DOMContentLoaded", wireStaticControls, { once: true });
   if (document.readyState !== "loading") wireStaticControls();
   htmlComponent.sendEventToMATLAB("Ready", {});
@@ -72,7 +75,6 @@ function wireStaticControls() {
   byId("start-button").addEventListener("click", start);
   byId("workdir").addEventListener("click", () => send("OpenWorkDir", {}));
   byId("open-error-log").addEventListener("click", () => send("OpenErrorLog", {}));
-  byId("open-ts-picker").addEventListener("click", () => { PhaseUI.pickerFor = null; syncTsPicker(); });
   byId("open-picker-from-run").addEventListener("click", () => switchPage("ts"));
   byId("clear-log").addEventListener("click", () => { PhaseUI.logs = []; PhaseUI.liveLines = []; renderLogs(); });
   PhaseUI.areaMap = new PhaseQualityMap(byId("psi-map"), {
@@ -87,6 +89,7 @@ function wireStaticControls() {
   PhaseUI.gridView = new PhaseRadarGridView(send);
   PhaseUI.referenceView = new PhaseReferenceView(send);
   PhaseUI.unwrapView = new PhaseUnwrapView(send);
+  PhaseUI.tsView = new PhaseTsPickerView(send);
   PhaseUI.atmosphereView = new PhaseAtmosphereView(send);
   byId("psi-draw").addEventListener("click", () => PhaseUI.areaMap.startDrawing());
   byId("psi-finish").addEventListener("click", () => PhaseUI.areaMap.finishDrawing());
@@ -131,6 +134,7 @@ function receiveState(state) {
   PhaseUI.gridView?.setState(state);
   PhaseUI.referenceView?.setState(state);
   PhaseUI.unwrapView?.setState(state);
+  PhaseUI.tsView?.setState(state);
   PhaseUI.atmosphereView?.setState(state);
   renderAll();
   syncLiveLogPolling();
@@ -146,9 +150,6 @@ function renderAll() {
   renderRunProgress();
   const pickerAvailable = Boolean(PhaseUI.state?.pickerAvailable && !PhaseUI.state?.running);
   byId("picker-ready").classList.toggle("hidden", !pickerAvailable);
-  byId("open-ts-picker").disabled = !pickerAvailable;
-  byId("picker-unavailable").classList.toggle("hidden", pickerAvailable);
-  byId("open-ts-picker").classList.toggle("hidden", !pickerAvailable);
   byId("workdir").textContent = PhaseUI.state?.workDir || "No processing folder";
   byId("version").textContent = `PHASE StaMPS ${PhaseUI.state?.version || ""}`.trim();
 }
@@ -186,22 +187,9 @@ function toolNav(id, icon, title) {
 /** Keep the edited values and show page ID. */
 function switchPage(id) {
   collectVisibleForm();
-  if (id !== "ts" && PhaseUI.active === "ts") { send("CloseTsPicker", {}); PhaseUI.pickerFor = null; }
   PhaseUI.active = id;
   renderNavigation();
   renderPage();
-}
-
-/**
- * Load the TS picker as soon as its page is shown, like the other tools.
- * MATLAB draws it over the page; it is opened once per processing folder.
- */
-function syncTsPicker() {
-  const available = Boolean(PhaseUI.state?.pickerAvailable && !PhaseUI.state?.running);
-  const folder = PhaseUI.state?.workDir || "";
-  if (PhaseUI.active !== "ts" || !available || PhaseUI.pickerFor === folder) return;
-  PhaseUI.pickerFor = folder;
-  send("OpenTsPicker", payload());
 }
 
 /** Show the active page: settings form, run monitor or one of the tool pages. */
@@ -212,7 +200,7 @@ function renderPage() {
   if (PhaseUI.active === "reference") { byId("reference-page").classList.add("active"); PhaseUI.referenceView?.show(); return; }
   if (PhaseUI.active === "unwrap") { byId("unwrap-page").classList.add("active"); PhaseUI.unwrapView?.show(); return; }
   if (PhaseUI.active === "run") { byId("run-page").classList.add("active"); renderSummary(); return; }
-  if (PhaseUI.active === "ts") { byId("ts-page").classList.add("active"); syncTsPicker(); return; }
+  if (PhaseUI.active === "ts") { byId("ts-page").classList.add("active"); PhaseUI.tsView?.show(); return; }
   byId("form-page").classList.add("active");
   const group = findGroup(PhaseUI.active) || PhaseUI.schema.groups[0];
   if (!group) return;
@@ -312,6 +300,7 @@ function createField(item) {
   if (item.type === "path") {
     const row = document.createElement("div");
     row.className = "path-control";
+    if (!control.placeholder) control.placeholder = "Not set";
     row.appendChild(control);
     const browse = document.createElement("button");
     browse.type = "button"; browse.className = "browse-button"; browse.textContent = "Browse…";

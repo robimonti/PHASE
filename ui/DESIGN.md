@@ -201,7 +201,13 @@ States: hover (background shift, no movement), active (darker), focus-visible (r
 - The hub's top bar carries the PHASE logo once. Each module's sidebar shows only its own logo, a hairline divider and its number ("Module 1B").
 - The hub home uses the run-monitor language: a ring for the workflow (n of 3 steps), the next step as a callout with its action, and one card per step with done / suggested / not started marks.
 - The same status card, smaller, shows Sentinel-1 downloads in Preprocessing.
-- Tools that MATLAB draws over the page (the TS picker) open as soon as their page is shown, like the HTML tools; "Reload picker" stays as a fallback.
+- Every StaMPS tool is an HTML page fed by MATLAB events, TS Points included (`ts-picker.js`, `TsPicker` / `TsPickerData`): no MATLAB panel is drawn over the page.
+
+### Fields
+- Text, number, date and select controls are **filled**: `--field-fill` on the card, no border, `--radius-field`; hover darkens the fill, focus turns it white with the blue ring. Number fields have no spin buttons (arrow keys still step).
+- A path is one control: folder glyph, the path in monospace (placeholder "Not set") and a raised "Browse…" key inside the field.
+- Dates keep the system picker with a quiet calendar glyph; the focused part (day, month, year) is tinted.
+- With `prefers-contrast: more` fields gain a 1 px edge.
 
 ### Choice switch
 - Two or three exclusive options inside a field card (`.choice-switch`): a sunken pill with the selected option raised. Used for PSI processing area and AOI source. Not for navigation or filters (those use `.segmented`).

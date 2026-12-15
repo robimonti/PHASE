@@ -77,3 +77,73 @@
 .atmosphere-table td, .atmosphere-table th { padding: 7px 10px; border-bottom: 1px solid var(--separator); text-align: left; }
 .atmosphere-card details { margin-top: var(--space-4); }
 .cds-token { display: block; width: 100%; margin-top: 6px; font-family: var(--font-mono); }
+
+/* TS Points: map with the point list, series chart and export beside it */
+.ts-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-4); align-items: start; }
+@media (max-width: 1150px) { .ts-layout { grid-template-columns: 1fr; } }
+.ts-map-card { overflow: hidden; }
+.ts-map-bar { display: flex; padding: var(--space-3) var(--space-4); align-items: center; gap: var(--space-3); flex-wrap: wrap; border-bottom: 1px solid var(--separator); }
+.ts-map-bar .choice-switch { margin-top: 0; }
+.ts-summary { flex: 1 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-tertiary); font: var(--type-caption); font-variant-numeric: tabular-nums; }
+.ts-map-actions { display: flex; gap: var(--space-1); }
+.ts-map-actions .button { min-height: var(--control-h-sm); padding: 0 var(--space-3); font-size: 12px; }
+#ts-map { height: min(64vh, 620px); min-height: 380px; border-radius: 0; cursor: crosshair; }
+#ts-map.busy { cursor: progress; }
+.ts-legend { display: flex; padding: var(--space-2) var(--space-4); align-items: center; gap: var(--space-2); flex-wrap: wrap; color: var(--text-secondary); font: var(--type-caption); font-variant-numeric: tabular-nums; }
+.ts-legend i { width: 120px; height: 6px; border-radius: var(--radius-full); background: linear-gradient(90deg, hsl(214,78%,50%), hsl(214,78%,96%) 50%, hsl(4,78%,96%) 50%, hsl(4,78%,50%)); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.12); }
+.ts-legend-note { margin-left: auto; color: var(--text-tertiary); }
+
+.ts-panel { display: flex; padding: var(--space-4); flex-direction: column; gap: var(--space-3); }
+.ts-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.ts-panel-head h2 { display: flex; margin: 0; align-items: center; gap: var(--space-2); color: var(--text); font: var(--type-heading); }
+.ts-panel-head .filter-count { min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-full); background: var(--bg-sunken); color: var(--text-secondary); font: 600 11px/20px var(--font-ui); text-align: center; }
+.ts-panel-actions { display: flex; gap: 2px; }
+.ts-panel-actions .button { min-height: var(--control-h-sm); padding: 0 var(--space-2); font-size: 12px; }
+
+.ts-list-head, .ts-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) 64px 22px; gap: 4px; align-items: center; }
+.ts-list-head { padding: 0 6px; color: var(--text-tertiary); font: 500 10px/14px var(--font-ui); letter-spacing: .02em; }
+.ts-list { display: grid; max-height: 260px; margin: -6px 0 0; padding: 0; overflow-y: auto; gap: 2px; list-style: none; }
+.ts-row { padding: 3px 6px; border-radius: var(--radius-sm); cursor: default; }
+.ts-row:hover { background: var(--bg-hover); }
+.ts-row.selected { background: var(--info-fill); box-shadow: inset 2px 0 0 var(--phase-pink); }
+.ts-empty { padding: var(--space-4) var(--space-2); border-radius: var(--radius-md); background: var(--bg-sunken); color: var(--text-tertiary); font: var(--type-caption); text-align: center; }
+.ts-cell {
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: 400 12px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  transition: background var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.ts-cell:hover { background: rgba(0, 0, 0, .04); }
+.ts-cell:focus { outline: none; background: var(--bg-surface); box-shadow: 0 0 0 1px var(--phase-blue), var(--focus-ring); }
+.ts-row .ts-cell[type=text] { font-family: var(--font-ui); font-weight: 600; }
+.ts-cell::-webkit-inner-spin-button, .ts-cell::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+.ts-remove { width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: var(--text-tertiary); font: 400 16px/1 var(--font-ui); cursor: pointer; }
+.ts-remove:hover { background: var(--danger-fill); color: var(--danger-text); }
+.ts-add-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; padding-top: var(--space-2); border-top: 1px solid var(--separator); }
+.ts-add-row .ts-cell, .ts-radius .ts-cell { background: var(--bg-sunken); }
+.ts-add-row .button { min-height: 26px; padding: 0 var(--space-3); font-size: 12px; }
+.ts-radius { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); color: var(--text-secondary); font: var(--type-caption); }
+.ts-radius-input { display: flex; align-items: center; gap: 4px; color: var(--text-tertiary); }
+.ts-radius .ts-cell { width: 72px; text-align: right; }
+
+.ts-chart-card { padding: var(--space-3); border-radius: var(--radius-md); background: var(--bg-sunken); }
+.ts-chart-head { display: flex; margin-bottom: var(--space-1); align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.ts-chart-head h3 { margin: 0; color: var(--text); font: 600 12px/16px var(--font-ui); }
+.ts-chart-head span { min-width: 0; color: var(--text-tertiary); font: 400 11px/15px var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; }
+.ts-chart.empty { height: 40px; }
+.ts-chart-svg { display: block; width: 100%; height: auto; }
+.ts-chart-svg .grid { stroke: rgba(0, 0, 0, .07); }
+.ts-chart-svg .zero { stroke: rgba(0, 0, 0, .25); stroke-dasharray: 3 3; }
+.ts-chart-svg .tick { fill: var(--text-tertiary); font: 400 9px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.ts-chart-svg .series { fill: none; stroke: var(--phase-blue); stroke-width: 1.4; stroke-linejoin: round; }
+.ts-chart-svg .dot { fill: var(--phase-blue); }
+.ts-panel > .button.primary { width: 100%; }
+#ts-message { margin: 0; }
+#ts-message.warning { color: var(--danger-text); }

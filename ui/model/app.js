@@ -353,8 +353,10 @@ function createField(meta) {
     `<span class="field-unit">${escapeHtml(meta.unit || "")}</span>`;
   card.appendChild(header);
   const row = document.createElement("div");
-  row.className = "control-row";
-  row.appendChild(createControl(meta));
+  row.className = meta.browse ? "control-row path-control" : "control-row";
+  const control = createControl(meta);
+  if (meta.browse && !control.placeholder) control.placeholder = "Not set";
+  row.appendChild(control);
   if (meta.browse) {
     const browse = document.createElement("button");
     browse.type = "button";

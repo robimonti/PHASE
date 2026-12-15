@@ -14,6 +14,7 @@
   <script src="point-map.js"></script>
   <script src="reference.js"></script>
   <script src="unwrap.js"></script>
+  <script src="ts-picker.js"></script>
   <script src="atmosphere.js"></script>
   <script src="app.js"></script>
 </head>
@@ -307,23 +308,51 @@
         </div>
       </section>
       <section id="ts-page" class="page">
-        <div class="page-heading">
-          <div>
-            <div class="eyebrow">Interactive export</div>
-            <h1>TS Points</h1>
-            <p>Optionally inspect persistent scatterers and export selected point histories. The full time series is already exported automatically.</p>
+        <div class="page-heading"><div><div class="eyebrow">PSI results</div>
+          <h1>TS Points</h1><p>Optionally export the time series around chosen points. The complete time series is already exported automatically.</p></div></div>
+        <p id="ts-unavailable" class="picker-unavailable">Complete an unwrapped PSI run before selecting individual points.</p>
+        <div id="ts-workspace" class="ts-layout">
+          <div class="map-card ts-map-card">
+            <div class="ts-map-bar">
+              <div class="choice-switch" role="group" aria-label="Click on the map">
+                <button class="button secondary" type="button" data-ts-mode="snap">Nearest scatterer</button>
+                <button class="button secondary" type="button" data-ts-mode="free">Free point</button>
+              </div>
+              <span id="ts-summary" class="ts-summary">—</span>
+              <div class="ts-map-actions">
+                <button id="ts-fit" class="button ghost" type="button">Fit</button>
+                <button id="ts-reload" class="button ghost" type="button">Reload</button>
+              </div>
+            </div>
+            <div id="ts-map" class="phase-map" tabindex="0" role="region" aria-label="Persistent scatterers coloured by LOS rate">
+              <svg aria-hidden="true"></svg><div class="map-tooltip hidden"></div>
+              <div id="ts-hint" class="map-coordinate">Click near a scatterer to add it</div>
+              <div class="map-attribution">Esri World Imagery · StaMPS time series</div>
+            </div>
+            <div class="ts-legend"><span>LOS rate [mm/yr]</span><span id="ts-legend-min">−1.0</span><i aria-hidden="true"></i><span id="ts-legend-max">+1.0</span><span class="ts-legend-note">Circles show each point's search radius.</span></div>
           </div>
-        </div>
-        <div class="feature-panel">
-          <div class="feature-visual" aria-hidden="true">
-            <img src="assets/PHASE_mod1b.png" alt="">
-          </div>
-          <div class="feature-content">
-            <div class="tag">Integrated PHASE tool</div>
-            <h2>Time-series picker</h2>
-            <p>Select individual persistent scatterers and export their histories. The picker opens here once an unwrapped PSI run is available; it does not replace or change the complete CSV/XLSX export.</p>
-            <button id="open-ts-picker" class="button secondary" type="button">Reload picker</button>
-            <p id="picker-unavailable" class="picker-unavailable">Complete an unwrapped PSI run before selecting individual points.</p>
+          <div class="ts-panel">
+            <div class="ts-panel-head">
+              <h2>Points <span id="ts-count" class="filter-count">0</span></h2>
+              <div class="ts-panel-actions">
+                <button id="ts-import" class="button ghost" type="button">Import CSV</button>
+                <button id="ts-save" class="button ghost" type="button">Save CSV</button>
+              </div>
+            </div>
+            <div class="ts-list-head" aria-hidden="true"><span>ID</span><span>Longitude</span><span>Latitude</span><span>Radius m</span><span></span></div>
+            <ol id="ts-list" class="ts-list"></ol>
+            <div class="ts-add-row">
+              <input id="ts-lon" class="ts-cell" type="number" step="0.000001" placeholder="Longitude" aria-label="Longitude to add">
+              <input id="ts-lat" class="ts-cell" type="number" step="0.000001" placeholder="Latitude" aria-label="Latitude to add">
+              <button id="ts-add" class="button secondary" type="button">Add</button>
+            </div>
+            <label class="ts-radius"><span>Search radius for new points and export</span><span class="ts-radius-input"><input id="ts-radius" class="ts-cell" type="number" min="1" step="10" value="100"> m</span></label>
+            <div class="ts-chart-card">
+              <div class="ts-chart-head"><h3>Displacement [mm]</h3><span id="ts-chart-meta"></span></div>
+              <div id="ts-chart" class="ts-chart empty"></div>
+            </div>
+            <button id="ts-export" class="button primary" type="button">Export selected point</button>
+            <p id="ts-message" class="map-message" role="status"></p>
           </div>
         </div>
       </section>

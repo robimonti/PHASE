@@ -36,6 +36,7 @@
 .field-card .field-label-row { justify-content: space-between; padding-right: 0; }
 .control-row { display: flex; align-items: center; gap: var(--space-2); }
 .control-row .control { flex: 1; }
+.control-row.path-control { display: grid; gap: 0; }
 .aoi-extent-card {
   display: flex;
   margin: var(--space-3) 0;

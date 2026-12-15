@@ -306,6 +306,7 @@ function createField(item) {
   if (item.type === "path") {
     const row = document.createElement("div");
     row.className = "path-control";
+    if (!control.placeholder) control.placeholder = "Not set";
     row.appendChild(control);
     const browse = document.createElement("button");
     browse.type = "button"; browse.className = "browse-button"; browse.textContent = "Browse…";

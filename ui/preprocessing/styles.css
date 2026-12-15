@@ -108,28 +108,6 @@
 .login-strip strong, .login-strip span { display: block; }
 .login-strip strong { font: 600 12px/16px var(--font-ui); }
 .login-strip span { margin-top: 1px; color: var(--text-secondary); font: var(--type-caption); }
-.login-strip input, .filter-field input, .filter-field select {
-  width: 100%;
-  height: var(--control-h);
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  outline: none;
-  background-color: var(--bg-surface);
-  color: var(--text);
-  font: 400 13px/18px var(--font-ui);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, .03);
-}
-.filter-field select {
-  padding-right: 28px;
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12'%3E%3Cpath d='M1 4.5 4 1.5l3 3M1 7.5l3 3 3-3' fill='none' stroke='%2355575B' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: calc(100% - 10px) 50%;
-  background-repeat: no-repeat;
-  background-size: 8px 12px;
-}
-.login-strip input:focus, .filter-field input:focus, .filter-field select:focus { border-color: var(--phase-blue); box-shadow: var(--focus-ring); }
 .downloader-layout { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(360px, .88fr); align-items: stretch; gap: var(--space-4); margin-top: var(--space-4); }
 .download-map-column, .filters-column { min-width: 0; padding: var(--space-4); border-radius: var(--radius-md); background: var(--bg-app); }
 .download-map-column { display: flex; flex-direction: column; }

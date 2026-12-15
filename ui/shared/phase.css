@@ -76,6 +76,9 @@
   --shadow-panel: 0 0 0 .5px rgba(0, 0, 0, .06), 0 1px 2px rgba(0, 0, 0, .05);
   --shadow-float: 0 0 0 .5px rgba(0, 0, 0, .08), 0 8px 28px rgba(0, 0, 0, .12);
   --focus-ring: 0 0 0 3px rgba(53, 101, 207, .32);
+  --field-fill: rgba(118, 118, 128, .11);
+  --field-fill-hover: rgba(118, 118, 128, .16);
+  --radius-field: 8px;
 
   /* Motion */
   --dur-fast: 120ms;
@@ -376,55 +379,174 @@ code { font-family: var(--font-mono); font-size: .92em; color: var(--phase-blue-
 .field-help, .field-description { max-width: 75ch; min-height: 0; margin-top: 6px; color: var(--text-tertiary); font: var(--type-caption); }
 .field-help:empty, .field-description:empty { display: none; }
 
-/* Text-like controls share one look in every module */
+/* Text-like controls: filled fields, no outline until focus (every module).
+   Selects, dates and paths share the same fill; the focus ring is the only
+   blue on a resting form. */
 .field input[type="text"],
 .field input[type="number"],
 .field input[type="date"],
 .field input[type="password"],
 .field select,
-.control {
+.control,
+.quality-toolbar select,
+.radar-toolbar select,
+.export-source select,
+.export-source input,
+.atmosphere-actions select,
+.reference-fields input[type=number],
+.cds-token,
+.login-strip input,
+.filter-field input,
+.filter-field select {
   width: 100%;
   min-width: 0;
   height: var(--control-h);
   padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
+  border: 0;
+  border-radius: var(--radius-field);
   outline: none;
-  background-color: var(--bg-surface);
+  background-color: var(--field-fill);
   color: var(--text);
   font: 400 13px/18px var(--font-ui);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, .03);
-  transition: border-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+  box-shadow: none;
+  transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
 }
-.field input:hover:not(:disabled):not(:focus), .field select:hover:not(:disabled):not(:focus), .control:hover:not(:disabled):not(:focus) { border-color: #B4B4BA; }
-.field input:focus, .field select:focus, .control:focus { border-color: var(--phase-blue); box-shadow: var(--focus-ring); }
-.field input:disabled, .field select:disabled, .control:disabled { background-color: var(--bg-sunken); color: var(--text-disabled); }
-.field input[type="number"], .control[type="number"] { font-variant-numeric: tabular-nums; }
-.field select, select.control {
-  padding-right: 28px;
+.field input[type="text"]:hover:not(:disabled):not(:focus),
+.field input[type="number"]:hover:not(:disabled):not(:focus),
+.field input[type="date"]:hover:not(:disabled):not(:focus),
+.field input[type="password"]:hover:not(:disabled):not(:focus),
+.field select:hover:not(:disabled):not(:focus),
+.control:hover:not(:disabled):not(:focus),
+.quality-toolbar select:hover:not(:disabled):not(:focus),
+.radar-toolbar select:hover:not(:disabled):not(:focus),
+.export-source select:hover:not(:disabled):not(:focus),
+.export-source input:hover:not(:disabled):not(:focus),
+.atmosphere-actions select:hover:not(:disabled):not(:focus),
+.reference-fields input[type=number]:hover:not(:disabled):not(:focus),
+.cds-token:hover:not(:disabled):not(:focus),
+.login-strip input:hover:not(:disabled):not(:focus),
+.filter-field input:hover:not(:disabled):not(:focus),
+.filter-field select:hover:not(:disabled):not(:focus) { background-color: var(--field-fill-hover); }
+.field input[type="text"]:focus,
+.field input[type="number"]:focus,
+.field input[type="date"]:focus,
+.field input[type="password"]:focus,
+.field select:focus,
+.control:focus,
+.quality-toolbar select:focus,
+.radar-toolbar select:focus,
+.export-source select:focus,
+.export-source input:focus,
+.atmosphere-actions select:focus,
+.reference-fields input[type=number]:focus,
+.cds-token:focus,
+.login-strip input:focus,
+.filter-field input:focus,
+.filter-field select:focus { background-color: var(--bg-surface); box-shadow: 0 0 0 1px var(--phase-blue), var(--focus-ring); }
+.field input[type="text"]:disabled,
+.field input[type="number"]:disabled,
+.field input[type="date"]:disabled,
+.field input[type="password"]:disabled,
+.field select:disabled,
+.control:disabled,
+.quality-toolbar select:disabled,
+.radar-toolbar select:disabled,
+.export-source select:disabled,
+.export-source input:disabled,
+.atmosphere-actions select:disabled,
+.reference-fields input[type=number]:disabled,
+.cds-token:disabled,
+.login-strip input:disabled,
+.filter-field input:disabled,
+.filter-field select:disabled { background-color: var(--field-fill); color: var(--text-disabled); cursor: not-allowed; }
+::placeholder { color: var(--text-tertiary); opacity: 1; }
+.field input[type="number"], .control[type="number"], .export-source input, .reference-fields input { font-variant-numeric: tabular-nums; }
+/* Number fields: no spin buttons (arrow keys still step) */
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
+.field select,
+select.control,
+.quality-toolbar select,
+.radar-toolbar select,
+.export-source select,
+.atmosphere-actions select,
+.filter-field select {
+  padding-right: 30px;
   appearance: none;
   -webkit-appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12'%3E%3Cpath d='M1 4.5 4 1.5l3 3M1 7.5l3 3 3-3' fill='none' stroke='%2355575B' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: calc(100% - 10px) 50%;
+  background-position: calc(100% - 11px) 50%;
   background-repeat: no-repeat;
   background-size: 8px 12px;
+  cursor: pointer;
 }
+/* Dates: the system field with a quiet calendar glyph */
+input[type="date"] { font-variant-numeric: tabular-nums; }
+input[type="date"]::-webkit-datetime-edit, input[type="date"]::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+input[type="date"]::-webkit-datetime-edit-text { padding: 0 1px; color: var(--text-tertiary); }
+input[type="date"]::-webkit-datetime-edit-day-field:focus,
+input[type="date"]::-webkit-datetime-edit-month-field:focus,
+input[type="date"]::-webkit-datetime-edit-year-field:focus { border-radius: 4px; background: var(--info-fill); color: var(--info-text); }
+input[type="date"]::-webkit-calendar-picker-indicator {
+  width: 14px;
+  height: 14px;
+  margin-left: 6px;
+  padding: 0;
+  opacity: .55;
+  cursor: pointer;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='2.5' fill='none' stroke='%231D1D1F' stroke-width='1.3'/%3E%3Cpath d='M2 6.5h12M5.5 1.5v3M10.5 1.5v3' stroke='%231D1D1F' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E") center / 14px 14px no-repeat;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover { opacity: .9; }
 textarea.control { height: auto; min-height: 90px; padding: 8px 10px; resize: vertical; font: var(--type-mono); }
-.path-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
-.path-control input { font-family: var(--font-mono) !important; font-size: 12px !important; }
+
+/* Path: one filled control with a folder glyph, the path and "Browse…" inside */
+.path-control {
+  display: grid;
+  min-width: 0;
+  padding: 0 3px 0 0;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  border-radius: var(--radius-field);
+  background: var(--field-fill);
+  transition: background-color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.path-control::before {
+  width: 16px;
+  height: 16px;
+  justify-self: end;
+  margin-right: 2px;
+  opacity: .5;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.75 4.25c0-.83.67-1.5 1.5-1.5h3l1.5 1.5h5c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5h-9.5c-.83 0-1.5-.67-1.5-1.5z' fill='none' stroke='%231D1D1F' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") center / 16px 16px no-repeat;
+  content: "";
+}
+.path-control:hover { background: var(--field-fill-hover); }
+.path-control:focus-within { background: var(--bg-surface); box-shadow: 0 0 0 1px var(--phase-blue), var(--focus-ring); }
+.field .path-control input, .path-control input {
+  padding-left: 6px;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-family: var(--font-mono) !important;
+  font-size: 12px !important;
+  text-overflow: ellipsis;
+}
 .browse-button {
   height: var(--control-h);
   padding: 0 var(--space-3);
   border: 0;
-  border-radius: var(--radius-full);
-  background: rgba(53, 101, 207, .1);
+  border-radius: var(--radius-field);
+  background: var(--field-fill);
   color: var(--phase-blue-text);
   font: 500 12px/1 var(--font-ui);
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease);
+  transition: background var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
 }
-.browse-button:hover:not(:disabled) { background: rgba(53, 101, 207, .16); }
-.browse-button:disabled { background: var(--bg-sunken); color: var(--text-disabled); cursor: default; }
+.browse-button:hover:not(:disabled) { background: var(--field-fill-hover); }
+.browse-button:active:not(:disabled) { transform: scale(.97); }
+.browse-button:disabled { color: var(--text-disabled); cursor: default; }
+/* Inside a path control the button is a raised key on the field */
+.path-control .browse-button { height: calc(var(--control-h) - 6px); border-radius: calc(var(--radius-field) - 2px); background: var(--bg-surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .1), 0 0 0 .5px rgba(0, 0, 0, .08); }
+.path-control .browse-button:hover:not(:disabled) { background: #FAFAFB; }
+.path-control .browse-button:disabled { background: transparent; box-shadow: none; }
+
 
 /* Switches: checkbox-based (.switch) and button-based (.toggle) */
 .switch-wrap, .toggle-wrap { display: flex; min-height: var(--control-h); align-items: center; gap: var(--space-3); }
@@ -503,7 +625,7 @@ details > summary::marker { color: var(--text-tertiary); }
 /* ------------------------------------------------------------------ */
 /* Panels                                                              */
 /* ------------------------------------------------------------------ */
-.panel, .map-card, .reference-panel, .atmosphere-card, .feature-panel {
+.panel, .map-card, .reference-panel, .atmosphere-card, .ts-panel {
   border: 0;
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
@@ -513,7 +635,7 @@ details > summary::marker { color: var(--text-tertiary); }
 .map-card code { color: var(--phase-blue-text); font: 400 12px var(--font-mono); }
 .map-heading { display: flex; padding: 0 0 var(--space-3); justify-content: space-between; align-items: flex-end; gap: var(--space-6); }
 .map-heading > div:first-child { min-width: 220px; }
-.map-heading h2, .data-card h2, .card-heading-row h2, .atmosphere-card h2, .feature-content h2 {
+.map-heading h2, .data-card h2, .card-heading-row h2, .atmosphere-card h2 {
   margin: 2px 0 4px;
   color: var(--text);
   font: 600 17px/22px var(--font-ui);
@@ -776,14 +898,6 @@ details > summary::marker { color: var(--text-tertiary); }
 /* ------------------------------------------------------------------ */
 /* Feature panel (tool landing pages)                                   */
 /* ------------------------------------------------------------------ */
-.feature-panel { display: grid; grid-template-columns: minmax(260px, .8fr) 1fr; min-height: 360px; overflow: hidden; }
-.feature-visual { display: grid; position: relative; place-items: center; min-height: 300px; background: var(--bg-sunken); }
-.feature-visual img { width: min(240px, 70%); opacity: .9; }
-.feature-content { display: flex; padding: var(--space-10) clamp(28px, 4vw, 56px); flex-direction: column; justify-content: center; border-left: 1px solid var(--separator); }
-.feature-content .tag { width: fit-content; color: var(--phase-pink); font: 600 12px/16px var(--font-ui); }
-.feature-content h2 { margin: var(--space-2) 0 var(--space-2); font-size: 22px; line-height: 28px; }
-.feature-content p { margin: 0 0 var(--space-6); color: var(--text-secondary); font: 400 13px/20px var(--font-ui); }
-.feature-content .button { align-self: flex-start; }
 
 /* ------------------------------------------------------------------ */
 /* Maps (shared/map.js): container and overlays                         */
@@ -863,28 +977,6 @@ details > summary::marker { color: var(--text-tertiary); }
   color: var(--text-secondary);
   font: var(--type-label);
 }
-.quality-toolbar select, .radar-toolbar select, .export-source select, .export-source input,
-.atmosphere-actions select, .reference-fields input[type=number], .cds-token {
-  height: var(--control-h);
-  padding: 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background-color: var(--bg-surface);
-  color: var(--text);
-  font: 400 13px/18px var(--font-ui);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, .03);
-}
-.quality-toolbar select, .radar-toolbar select, .export-source select, .atmosphere-actions select {
-  padding-right: 28px;
-  appearance: none;
-  -webkit-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='12' viewBox='0 0 8 12'%3E%3Cpath d='M1 4.5 4 1.5l3 3M1 7.5l3 3 3-3' fill='none' stroke='%2355575B' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  background-position: calc(100% - 10px) 50%;
-  background-repeat: no-repeat;
-  background-size: 8px 12px;
-}
-.quality-toolbar select:focus, .radar-toolbar select:focus, .export-source select:focus, .export-source input:focus,
-.atmosphere-actions select:focus, .reference-fields input:focus, .cds-token:focus { border-color: var(--phase-blue); box-shadow: var(--focus-ring); }
 .quality-toolbar input[type=range] { width: 110px; accent-color: var(--phase-blue); }
 input[type=checkbox] { accent-color: var(--phase-blue); }
 .quality-legend, .radar-legend { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); color: var(--text-secondary); font: var(--type-caption); }
@@ -919,6 +1011,8 @@ input[type=checkbox] { accent-color: var(--phase-blue); }
     --text-tertiary: #4A4C50;
   }
   .panel, .map-card, .console-wrap, .form-grid, .run-hero, .run-stages-card { box-shadow: 0 0 0 1px var(--border); }
+  /* Filled fields gain an edge */
+  .field input, .field select, .control, .path-control, .filter-field input, .filter-field select, .login-strip input { box-shadow: inset 0 0 0 1px var(--border-strong); }
 }
 
 /* ------------------------------------------------------------------ */
@@ -938,8 +1032,5 @@ input[type=checkbox] { accent-color: var(--phase-blue); }
 @media (max-width: 850px) {
   .topbar-center { display: none; }
   .topbar { grid-template-columns: 1fr auto; }
-  .feature-panel { grid-template-columns: 1fr; }
-  .feature-visual { min-height: 200px; }
-  .feature-content { border-top: 1px solid var(--separator); border-left: 0; }
   .map-heading { flex-direction: column; align-items: flex-start; }
 }

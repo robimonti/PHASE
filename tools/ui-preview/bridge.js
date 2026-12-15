@@ -30,7 +30,10 @@
       if (!this.listeners.has(name)) this.listeners.set(name, []);
       this.listeners.get(name).push(listener);
     }
-    sendEventToMATLAB(name, data) { forward(name, data); }
+    sendEventToMATLAB(name, data) {
+      forward(name, data);
+      if (module === "stamps" && name === "TsPicker") setTimeout(() => this.receive("TsPickerData", tsPickerReply(data)), 250);
+    }
     /** What MATLAB does with sendEventToHTMLSource (or Data = for DataChanged). */
     receive(name, data) {
       if (name === "DataChanged") this.data = data;
@@ -134,6 +137,41 @@
         elapsedSeconds: 98765, etaSeconds: 60123, startedAt: "2026-12-14T06:41:00", indeterminate: false },
       progress: { percentage: 63.4, phase: "Spatio-temporal stochastic covariance estimation for 1,248,902 persistent scatterers in 120 tiles", elapsedSeconds: 98765 },
     };
+  }
+
+  // Synthetic StaMPS series for the TS Points page: 6,000 PS near Milan,
+  // 120 dates over five years, a subsiding patch and seasonal noise.
+  const TS = (() => {
+    let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const days = Array.from({ length: 120 }, (_, i) => Math.round(i * 15.2));
+    const ps = Array.from({ length: 6000 }, () => {
+      const lon = 9.12 + rand() * 0.16, lat = 45.42 + rand() * 0.1;
+      const bowl = Math.exp(-(((lon - 9.21) / 0.03) ** 2 + ((lat - 45.47) / 0.02) ** 2));
+      return { lon, lat, rate: -12 * bowl + (rand() - 0.5) * 2, amp: rand() * 3 };
+    });
+    return { days, ps };
+  })();
+  function tsPickerReply(request) {
+    const reply = { action: request.action, ok: true, message: "" };
+    if (request.action === "load") {
+      Object.assign(reply, { points: TS.ps.map((p, i) => [p.lon, p.lat, p.rate, i + 1]), pointCount: TS.ps.length,
+        rateLimit: 9.4, valueType: "v-dao", firstDate: "2019-01-04", lastDate: "2023-12-21", dateCount: TS.days.length,
+        list: [{ id: "P01", lon: 9.2102, lat: 45.4698, radiusM: 100 }], message: `${TS.ps.length} PS loaded (v-dao). Previous point list loaded.` });
+    } else if (request.action === "snap") {
+      let best = 0, bestD = Infinity;
+      TS.ps.forEach((p, i) => { const d = ((p.lon - request.lon) * 78000) ** 2 + ((p.lat - request.lat) * 111320) ** 2; if (d < bestD) { bestD = d; best = i; } });
+      const p = TS.ps[best];
+      reply.point = { index: best + 1, lon: p.lon, lat: p.lat, rate: p.rate, distanceM: Math.sqrt(bestD) };
+      reply.series = { firstDate: "2019-01-04", days: TS.days,
+        values: TS.days.map(d => p.rate * d / 365.25 + p.amp * Math.sin(2 * Math.PI * d / 365.25) + Math.sin(d * 7.3) * 0.8) };
+    } else if (request.action === "export") {
+      reply.message = `${request.points.length} time series exported to project results.`;
+    } else if (request.action === "save") {
+      reply.message = "Point list saved.";
+    } else {
+      reply.cancelled = true;
+    }
+    return reply;
   }
 
   const domReady = new Promise(resolve => {
