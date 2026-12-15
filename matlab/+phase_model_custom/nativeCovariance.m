@@ -4,7 +4,8 @@ function settings=nativeCovariance(residuals_grid_full,xyIN_AOI,t_relIN,config)
 %   CONFIG) estimates the empirical temporal and spatial covariance of the
 %   residuals (PS x epochs, mm) and fits the analytical kernels chosen in
 %   CONFIG (tCovModel_STC2D, sCovModel_STC2D: exponential, gaussian or
-%   gaussian+cosine). The code is the covariance step of STmodel_STC2D.
+%   gaussian; Gaussian times cosine is available for time only in 2D).
+%   The code is the covariance step of STmodel_STC2D.
 %
 %   Bin sizes come from CONFIG.dtCov_STC2D / dsCov_STC2D; when NaN they
 %   default to the most common epoch spacing and to one third of the median
@@ -25,6 +26,7 @@ dtCov_STC2D=config.(['dtCov_STC' config.projDim]);
 dsCov_STC2D=config.(['dsCov_STC' config.projDim]);
 tCovModel_STC2D=config.(['tCovModel_STC' config.projDim]);
 sCovModel_STC2D=config.(['sCovModel_STC' config.projDim]);
+phase_model_science.validateCovarianceModels('2D',tCovModel_STC2D,sCovModel_STC2D);
 if isnan(dsCov_STC2D)
     distances=pdist(xyIN_AOI); distances=distances(distances>0);
     dsCov_STC2D=median(distances)/3;

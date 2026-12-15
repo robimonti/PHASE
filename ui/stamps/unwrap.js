@@ -22,8 +22,9 @@ class PhaseUnwrapView {
     });
     this.el("unwrap-detect").onclick=()=>this.request("UnwrapDetect",this.options());
     this.el("unwrap-fit").onclick=()=>this.map.fitRows(this.map.points);
-    this.el("unwrap-create").onclick=()=>this.request("UnwrapCreate",{...this.options(), groups:this.selected()});
+    this.el("unwrap-create").onclick=()=>this.request("UnwrapCreate",{...this.options(), groups:this.selected(), detectionToken:this.detectionToken});
     this.el("unwrap-source").onchange=()=>{ this.clear(); this.load(); };
+    ["unwrap-radius","unwrap-min"].forEach(id=>this.el(id).addEventListener("input",()=>this.invalidateDetection()));
     this.controls();
   }
   /** Follow the app state; a new folder or a run clears the page. */
@@ -46,8 +47,15 @@ class PhaseUnwrapView {
   }
   /** Forget the loaded PS and the last detection (new export or new run). */
   clear() {
+    this.detectionToken="";
     this.loaded=false; this.loadTried=false; this.groups=[]; this.detected=false; this.map.points=[]; this.map.extra=[]; this.map.circles=[]; this.map.render();
     this.el("unwrap-groups").replaceChildren(); this.message(""); this.controls();
+  }
+  /** Parameter changes invalidate the displayed group IDs before any export. */
+  invalidateDetection() {
+    this.detected=false;this.detectionToken="";this.groups=[];
+    this.el("unwrap-groups").replaceChildren();this.map.extra=[];this.map.circles=[];this.map.render();
+    this.message("Detection settings changed. Check the export again.");this.controls();
   }
   /** Detection options of the form, with the chosen export. */
   options() {
@@ -68,6 +76,7 @@ class PhaseUnwrapView {
     const idle=!this.busy && !this.running;
     this.el("unwrap-detect").disabled=!idle || !this.available;
     this.el("unwrap-source").disabled=!idle || !this.available;
+    ["unwrap-radius","unwrap-min"].forEach(id=>this.el(id).disabled=!idle);
     this.el("unwrap-create").disabled=!idle || !this.detected || this.selected().length===0;
     this.el("unwrap-unavailable").classList.toggle("hidden", Boolean(this.available));
   }
@@ -82,6 +91,7 @@ class PhaseUnwrapView {
       this.loaded=true; this.map.points=matrixRows(data.points); this.map.fitRows(this.map.points);
     }
     if (data.action==="detect") {
+      this.detectionToken=data.detectionToken;
       this.loaded=true;
       this.detected=true; this.groups=asArray(data.groups);
       this.halfWavelength=Number(data.halfWavelengthMm); this.timeOrigin=data.timeOrigin||"";
@@ -91,6 +101,7 @@ class PhaseUnwrapView {
         colour:unwrapStatus[g.status].colour, width:2, label:`#${g.id}`}));
       this.renderGroups(); this.map.fitRows(this.map.points);
     }
+    if(data.action==="create")this.invalidateDetection();
     this.message(data.message||""); this.controls();
   }
   /** Date of TIMEDAYS (days from the export origin), or "day N" when the origin is unknown. */

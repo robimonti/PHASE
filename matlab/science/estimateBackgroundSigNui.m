@@ -1,4 +1,4 @@
-function bg = estimateBackgroundSigNui(y, Q, A_sig, A_nui, mask_sig, protectFn, alpha_sig)
+function bg = estimateBackgroundSigNui(y, Q, A_sig, A_nui, mask_sig, protectFn, alpha_sig, captureInfluence)
 %ESTIMATEBACKGROUNDSIGNUI Background of the spatio-temporal engines.
 %
 % The signal background eta_sig (polynomial in space and time, retained in
@@ -36,21 +36,25 @@ function bg = estimateBackgroundSigNui(y, Q, A_sig, A_nui, mask_sig, protectFn, 
 %                       a_nui * x_nui - a_sig * (K * x_nui).
 %   fit_sig, fit_nui  - fitted values at the observations
 %   sigma0_sq         - a posteriori variance factor of the joint adjustment
+%   influence        - optional map from y to retained signal/nuisance
+%                      coefficients (CAPTUREINFLUENCE true); reuses the actual
+%                      whitening and normal matrices, including stabilization.
 
 if nargin < 6, protectFn = []; end
 if nargin < 7 || isempty(alpha_sig), alpha_sig = 0.05; end
+if nargin < 8 || isempty(captureInfluence), captureInfluence = false; end
 y = y(:);
 n = numel(y);
 p_sig = size(A_sig, 2);
 mask_sig = logical(mask_sig(:));
 
 % Whitening once per call: W = Q^-1 = R^-1 R^-T
-[whiten, isDiag] = local_whitener(Q);
+[whiten, isDiag, unwhitenRows] = local_whitener(Q);
 y_w = whiten(y);
 Asig_w = whiten(full(A_sig));
 
 % 1) Signal background: backward elimination on A_sig alone
-[mask_sig, x_act, sigma0_sq] = local_backward(Asig_w, y_w, mask_sig, protectFn, alpha_sig, 0, 'signal');
+[mask_sig, x_act, sigma0_sq, signalMap] = local_backward(Asig_w, y_w, mask_sig, protectFn, alpha_sig, 0, 'signal', captureInfluence);
 bg.x_sig = zeros(p_sig, 1);
 bg.x_sig(mask_sig) = x_act;
 bg.mask_sig = mask_sig;
@@ -61,6 +65,7 @@ bg.sigma0_sq = sigma0_sq;
 if isempty(A_nui)
     bg.x_nui = zeros(0, 1); bg.mask_nui = false(0, 1);
     bg.K = zeros(p_sig, 0); bg.fit_nui = zeros(n, 1);
+    if captureInfluence, bg.influence = unwhitenRows(signalMap); end
     return
 end
 p_nui = size(A_nui, 2);
@@ -95,7 +100,7 @@ end
 % Columns are W-orthogonal to the signal ones, so the joint adjustment
 % returns the same signal coefficients and these nuisance coefficients.
 r_w = y_w - Zs * x_act;
-[mask_nui, x_nui_act, sigma0_sq] = local_backward(Anui_t_w, r_w, mask_nui, [], alpha_sig, nnz(mask_sig), 'nuisance');
+[mask_nui, x_nui_act, sigma0_sq, nuisanceMap] = local_backward(Anui_t_w, r_w, mask_nui, [], alpha_sig, nnz(mask_sig), 'nuisance', captureInfluence);
 
 bg.x_nui = zeros(p_nui, 1);
 bg.x_nui(mask_nui) = x_nui_act;
@@ -105,10 +110,14 @@ bg.K(mask_sig, :) = K_act;
 bg.fit_nui = A_nui * bg.x_nui - A_sig * (bg.K * bg.x_nui);
 bg.sigma0_sq = sigma0_sq;
 bg.whitenedDiagonal = isDiag;
+if captureInfluence
+    nuisanceMap = nuisanceMap - (nuisanceMap * Zs) * signalMap;
+    bg.influence = unwhitenRows([signalMap; nuisanceMap]);
+end
 end
 
 
-function [whiten, isDiag] = local_whitener(Q)
+function [whiten, isDiag, unwhitenRows] = local_whitener(Q)
 %LOCAL_WHITENER Returns f(M) = R' \ M with Q = R' R (W = Q^-1), handling diagonal Q cheaply.
 isDiag = issparse(Q) && nnz(Q) == size(Q, 1) && nnz(diag(Q)) == size(Q, 1);
 if ~isDiag && ~issparse(Q)
@@ -117,6 +126,7 @@ end
 if isDiag
     s = sqrt(full(diag(Q)));
     whiten = @(M) M ./ s;
+    unwhitenRows = @(M) M ./ s';
 else
     Qf = full(Q);
     [R, p] = chol(Qf);
@@ -129,14 +139,16 @@ else
         end
     end
     whiten = @(M) R' \ M;
+    unwhitenRows = @(M) M / R';
 end
 end
 
 
-function [mask, x_act, sigma0_sq] = local_backward(A_w, y_w, mask, protectFn, alpha_sig, n_fixed, label)
+function [mask, x_act, sigma0_sq, influence] = local_backward(A_w, y_w, mask, protectFn, alpha_sig, n_fixed, label, captureInfluence)
 %LOCAL_BACKWARD Backward elimination on whitened design/observations (ordinary LS).
 n = numel(y_w);
 x_act = zeros(0, 1);
+influence = zeros(0, n);
 sigma0_sq = (y_w' * y_w) / max(n - n_fixed, 1);
 elim_iter = 0;
 fprintf('    > Starting Backward Elimination (%s background)...\n', label);
@@ -145,7 +157,8 @@ while any(mask)
     A_curr = A_w(:, mask);
     N = A_curr' * A_curr;
     rhs = A_curr' * y_w;
-    if cond(N) > 1e12
+    usePinv = cond(N) > 1e12;
+    if usePinv
         N_inv = pinv(N);
         x_act = N_inv * rhs;
     else
@@ -171,6 +184,10 @@ while any(mask)
             elim_iter, label, active(min_local), min_t, t_crit);
         mask(active(min_local)) = false;
     else
+        if captureInfluence
+            if usePinv, influence = N_inv * A_curr';
+            else, influence = N \ A_curr'; end
+        end
         return
     end
 end

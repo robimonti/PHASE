@@ -74,3 +74,12 @@ Section 4.5.
 Leave-one-out needs one model run per PS and can take hours; finished folds
 are saved in `folds/`, so an interrupted run resumes where it stopped.
 `'maxFolds', 5` gives a quick check.
+
+### Checkpoint identity
+
+Completed folds are reused only when the input file SHA-256, effective engine,
+fold settings, scientific source/runtime fingerprint and withheld indices agree.
+Checkpoints from versions without this identity are recomputed. Changing output
+paths or increasing `maxFolds` does not itself invalidate matching folds.
+New STC1D input captures record and use the 1D covariance choices; old captures
+that only recorded 2D fields reproduce those historical choices with a warning.

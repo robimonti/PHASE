@@ -1,4 +1,4 @@
-function result = createUnwrapCorrectedExport(workDir, exportName, groupIds, options)
+function result = createUnwrapCorrectedExport(workDir, exportName, groupIds, options, snapshot)
 %CREATEUNWRAPCORRECTEDEXPORT Write a copy of a PSI export without unwrapping jumps.
 %   RESULT = phase_stamps.createUnwrapCorrectedExport(WORKDIR, EXPORTNAME,
 %   GROUPIDS) detects the unwrapping jumps of WORKDIR/EXPORT/EXPORTNAME
@@ -10,6 +10,9 @@ function result = createUnwrapCorrectedExport(workDir, exportName, groupIds, opt
 %   RESULT = phase_stamps.createUnwrapCorrectedExport(..., OPTIONS) passes
 %   OPTIONS to the detection (use the same options shown to the user, so
 %   the group numbers match); OPTIONS.name sets the new export name.
+%
+%   (..., SNAPSHOT) uses the displayed detection captured by unwrapSnapshot,
+%   rejecting changed source data, wavelength or detection settings before writing.
 %
 %   RESULT has the fields name, xlsx, csv, json, published, detection and
 %   applied. The JSON field "unwrapCorrection" records the half
@@ -26,7 +29,22 @@ exportFolder = fullfile(workDir,'EXPORT');
 series = phase_project.readSeriesExport(phase_stamps.seriesExportPath(exportFolder,exportName));
 halfWavelength = phase_stamps.exportHalfWavelength(workDir,exportName);
 detectionOptions = rmfieldIfPresent(options,'name');
-detection = phase_stamps.detectUnwrapJumps(series,halfWavelength,detectionOptions);
+if nargin>=5
+    current=phase_stamps.unwrapSnapshot(series,snapshot.detection);
+    if ~strcmp(current.fingerprint,snapshot.fingerprint) || ...
+            halfWavelength~=snapshot.detection.halfWavelengthMm
+        error('PHASE:UnwrapStaleDetection','The source export changed. Check the export again before correcting it.');
+    end
+    for name=fieldnames(detectionOptions)'
+        if ~isfield(snapshot.detection.options,name{1}) || ...
+                ~isequaln(detectionOptions.(name{1}),snapshot.detection.options.(name{1}))
+            error('PHASE:UnwrapStaleDetection','Detection settings changed. Check the export again before correcting it.');
+        end
+    end
+    detection=snapshot.detection;
+else
+    detection = phase_stamps.detectUnwrapJumps(series,halfWavelength,detectionOptions);
+end
 [corrected, applied] = phase_stamps.correctUnwrapJumps(series,detection,groupIds);
 
 correctedIds = [applied.id];

@@ -1,5 +1,20 @@
 # Changelog
 
+## v7.4.1 — 2026-12-15
+
+- Route the 1D covariance choices to STC1D Automatic and Custom, and retain
+  those choices in modelInputs. Old captures reproduce their recorded choices.
+- Bind GUI unwrapping corrections to the exact displayed detection, source
+  series and settings; changing controls invalidates the selection.
+- Bind cross-validation checkpoints to input bytes, effective engine, fold
+  settings and scientific code/runtime fingerprints; old or mismatched folds
+  are recomputed. Increasing maxFolds can reuse matching completed folds.
+- Propagate Automatic STC background uncertainty using its actual fit weights
+  and the final collocation covariance, including nuisance terms and temporal
+  re-referencing. Displacement predictions and outlier selection are unchanged.
+- Restrict Gaussian-times-cosine covariance to time and 1D space. Existing
+  2D spatial cosine settings require an explicit Gaussian/Exponential choice.
+
 ## v7.4.0 — 2026-12-09
 
 - PHASE StaMPS, new **Reference area** page: refer the exported displacements

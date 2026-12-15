@@ -101,13 +101,14 @@ folds = folds(1:min(numel(folds), o.maxFolds));
 fprintf('Cross-validation of %s: %s, %d folds, %d PS.\n', engine, o.scheme, numel(folds), nPS);
 
 %% run the folds
+checkpointSignature = crossvalidationSignature(inputsFile, engine, o, root);
 samples = {};
 for f = 1:numel(folds)
     out = folds{f}(:);
     ckFile = fullfile(ckDir, sprintf('fold%04d.mat', f));
     if isfile(ckFile)
-        C = load(ckFile, 'foldSamples', 'foldOut');
-        if isequal(C.foldOut(:), out)
+        C = load(ckFile, 'foldSamples', 'foldOut', 'checkpointSignature');
+        if crossvalidationCheckpointMatches(C,checkpointSignature,out)
             samples = [samples; C.foldSamples]; %#ok<AGROW>
             fprintf('Fold %d/%d: loaded from %s\n', f, numel(folds), ckFile);
             continue
@@ -147,7 +148,7 @@ for f = 1:numel(folds)
     end
 
     foldSamples = samples(nBefore+1:end, :); foldOut = out; %#ok<NASGU>
-    save(ckFile, 'foldSamples', 'foldOut');
+    save(ckFile, 'foldSamples', 'foldOut', 'checkpointSignature');
     close all force
     if ~o.keepWork
         try, rmdir(work, 's'); catch, end
@@ -169,7 +170,7 @@ summary = table(string(engine), string(o.scheme), numel(folds), height(T), ...
     'pct_abs_z_lt_2', 'rms_e_c_mm', 'std_z_c', 'pct_abs_z_c_lt_2'});
 writetable(summary, fullfile(outDir, 'crossvalidation_summary.csv'));
 disp(summary);
-results = struct('samples', T, 'summary', summary, 'folds', {folds}, 'options', o);
+results = struct('samples', T, 'summary', summary, 'folds', {folds}, 'options', o, 'checkpointSignature', checkpointSignature);
 save(fullfile(outDir, 'results.mat'), 'results');
 end
 
@@ -200,9 +201,10 @@ switch engine
             S.step_t_ST, S.detrendMethodST, S.useInclinedMeansST, S.polyDegreeST, S.markerSize, xyQuery, opts};
     case 'STC1D'
         c = S.centerline_data; c.projected_distances = c.projected_distances(keep);
+        [timeModel,spaceModel]=covarianceModels1D(S);
         args = {displ, ids, S.t_dateIN, S.t_relIN, c, figsDir, S.minMonths, ...
             gIn, gOut, gJob, S.detectedOS, S.dtCov_STC1D, S.dsCov_STC1D, S.utmZone, xy, S.step_t_ST, ...
-            S.detrendMethodST, S.useInclinedMeansST, S.polyDegreeST, S.tCovModel_STC2D, S.sCovModel_STC2D, ...
+            S.detrendMethodST, S.useInclinedMeansST, S.polyDegreeST, timeModel, spaceModel, ...
             S.markerSize, xyQuery, opts};
     case 'STC2D'
         args = {displ, ids, S.t_dateIN, S.t_relIN, S.x_grid, S.y_grid, S.useInclinedMeansST, figsDir, S.minMonths, ...
@@ -217,4 +219,14 @@ end
 function p = absPath(p)
 d = dir(p);
 p = d(1).folder;
+end
+
+function [timeModel,spaceModel]=covarianceModels1D(S)
+% Old captures contain only the 2D fields actually used by those releases.
+if isfield(S,'tCovModel_STC1D') && isfield(S,'sCovModel_STC1D')
+    timeModel=S.tCovModel_STC1D;spaceModel=S.sCovModel_STC1D;
+else
+    warning('PHASE:LegacyModelInputs','Old capture: reproducing its recorded 2D covariance choices for STC1D.');
+    timeModel=S.tCovModel_STC2D;spaceModel=S.sCovModel_STC2D;
+end
 end

@@ -5,6 +5,10 @@ function validateOptions(config)
 %   customOriginX/Y (finite, or NaN for automatic centring),
 %   customResidualField ('automatic' or 'common') and customMemoryGB
 %   (at least 0.1 GiB). Errors on the first invalid value.
+if strcmp(config.procType,'spatialSTC')
+    phase_model_science.validateCovarianceModels(config.projDim, ...
+        config.(['tCovModel_STC' config.projDim]),config.(['sCovModel_STC' config.projDim]));
+end
 if ~ismember(config.customResidualMean,{'model','constant'})
     error('PHASE:customMean','Select model-only diagnostics or an estimated constant residual offset.');
 end

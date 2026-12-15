@@ -1,3 +1,19 @@
+# PHASE v7.4.1
+
+Maintenance release for spatio-temporal uncertainty, covariance settings and reproducible export/cross-validation operations.
+
+- **Automatic STC uncertainty corrected (1D and 2D).** Propagation now uses the influence of the background fit actually performed, including signal/nuisance correlations and first-epoch re-referencing. Displacement predictions and outlier selection are unchanged. Rerun Automatic STC modeling to regenerate corrected uncertainties; preprocessing and PSI do not need to be repeated.
+- **Covariance choices by dimension.** STC1D Automatic and Custom now use the covariance models selected in the 1D panel. Gaussian-times-cosine remains available for time and 1D space; the 2D spatial covariance offers Gaussian and Exponential. Old profiles with a 2D spatial cosine require an explicit replacement before running.
+- **Unwrapping export safety.** Corrections are tied to the exact detection displayed. Changing the detection settings or source data requires checking the export again before applying selected groups. Source exports remain unchanged.
+- **Reproducible cross-validation.** Completed folds are reused only when input, engine, settings, withheld points and scientific code/runtime fingerprints agree. Historical STC1D captures reproduce their recorded covariance choices with an explicit warning.
+- Application and Windows/macOS/Linux installer version labels are aligned.
+
+The local numerical audit passed 24 synthetic model scenarios with independent covariance equations and conditional Monte Carlo checks. This is a numerical regression check, not a new field-data accuracy or uncertainty-calibration claim. Development tests and datasets are not included in the repository or installers.
+
+Update from **Check for updates**, close MATLAB and relaunch PHASE from the application shortcut. Confirm **v7.4.1**. Installations older than v7.2.9 need a fresh installation for the reorganized layout.
+
+The macOS DMG is ad-hoc signed, not Apple-notarized. Linux has automated build/runtime checks but no new real-data PSI acceptance test in this release.
+
 # PHASE v7.4.0
 
 Two new tools in PHASE StaMPS that work on the displacement export of a finished run, without running StaMPS again. Each writes a new export next to the original, which is never changed. Also fixes the reading of the CSV export in PHASE Model.

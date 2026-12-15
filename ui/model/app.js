@@ -448,6 +448,14 @@ function createControl(meta) {
       node.textContent = textValue(labels[index] ?? option);
       control.appendChild(node);
     });
+    // Keep an old unsupported spatial kernel visible until explicitly changed.
+    if (meta.id === "sCovModel_STC2D" && !options.includes(value) && textValue(value)) {
+      const node = document.createElement("option");
+      node.value = textValue(value);
+      node.textContent = "Unavailable in 2D · choose Gaussian or Exponential";
+      node.disabled = true;
+      control.appendChild(node);
+    }
     control.value = textValue(value);
   } else if (meta.type === "multiline") {
     control = document.createElement("textarea");

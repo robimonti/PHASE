@@ -56,6 +56,7 @@ if nargin < 25
     xy_EXTR = [];
 end
 displEXTR = [];
+phase_model_science.validateCovarianceModels('2D',customConfig.tCovModel_STC2D,customConfig.sCovModel_STC2D);
 
 disp('--- 2D Stochastic-based modelling started... ---');
 

@@ -172,6 +172,12 @@ if strcmp(config.procType,'spatialDET')
     end
 end
 if strcmp(config.procType,'spatialSTC')
+    try
+        phase_model_science.validateCovarianceModels(config.projDim, ...
+            config.(['tCovModel_STC' config.projDim]),config.(['sCovModel_STC' config.projDim]));
+    catch ME
+        errors{end+1}=ME.message;
+    end
     if strcmp(config.projDim,'1D')
         pairs = {'dtCov_method_STC1D','dtCov_STC1D'; ...
             'dsCov_method_STC1D','dsCov_STC1D'};

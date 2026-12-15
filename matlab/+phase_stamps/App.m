@@ -63,6 +63,7 @@ classdef App < handle
         % --- Export tools (reference area, unwrapping check) -----------------
         SeriesCache = []        % Last export read (path, file date, series)
         ExportToolBusy = false  % An export-tool operation is running
+        UnwrapSnapshot = []     % Exact detection/source shown for correction
     end
 
     methods
@@ -595,10 +596,16 @@ classdef App < handle
                 options=unwrapOptions(payload);
                 switch action
                     case 'load'
+                        obj.UnwrapSnapshot=[];
                         data.points=exportPoints(series,40000);
                     case 'detect'
+                        obj.UnwrapSnapshot=[];
                         halfWavelength=phase_stamps.exportHalfWavelength(obj.WorkDir,source);
                         detection=phase_stamps.detectUnwrapJumps(series,halfWavelength,options);
+                        snapshot=phase_stamps.unwrapSnapshot(series,detection);
+                        snapshot.token=char(java.util.UUID.randomUUID());
+                        snapshot.source=source;snapshot.workDir=obj.WorkDir;
+                        obj.UnwrapSnapshot=snapshot;data.detectionToken=snapshot.token;
                         data.points=exportPoints(series,40000);
                         data.groups=unwrapGroupsForPage(detection,series);
                         data.halfWavelengthMm=halfWavelength;
@@ -607,8 +614,15 @@ classdef App < handle
                             'and %d PS too noisy to check were left out.'], ...
                             numel(detection.groups),detection.isolatedCount,detection.noisyCount);
                     case 'create'
+                        snapshot=obj.UnwrapSnapshot;
+                        if isempty(snapshot)||~isfield(payload,'detectionToken')|| ...
+                                ~strcmp(snapshot.token,char(string(payload.detectionToken)))|| ...
+                                ~strcmp(snapshot.source,source)||~strcmp(snapshot.workDir,obj.WorkDir)
+                            error('PHASE:UnwrapStaleDetection','Check the export again before selecting corrections.');
+                        end
                         groups=double(payload.groups(:)');
-                        result=phase_stamps.createUnwrapCorrectedExport(obj.WorkDir,source,groups,options);
+                        result=phase_stamps.createUnwrapCorrectedExport(obj.WorkDir,source,groups,options,snapshot);
+                        obj.UnwrapSnapshot=[];
                         data.created=rmfield(result,{'detection','applied'});
                         data.message=sprintf('Created %s with %d correction(s) (the source export is unchanged).', ...
                             result.name,numel(result.applied));

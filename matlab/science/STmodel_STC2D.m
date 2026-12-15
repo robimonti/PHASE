@@ -54,6 +54,7 @@ if nargin < 25
     xy_EXTR = [];
 end
 displEXTR = [];
+phase_model_science.validateCovarianceModels('2D',tCovModel_STC2D,sCovModel_STC2D);
 
 disp('--- 2D Stochastic-based modelling started... ---');
 
@@ -522,7 +523,7 @@ while iter < 2
     % 3.3) LS with backward elimination (signal first, then nuisance)
     mask_params = phase_model_science.polynomialMask(size(A_full,2),originalPolynomialDegree,protectedTemporalDegree,'2D',A_full);
     bg = estimateBackgroundSigNui(y0_lsc, Q_ll, A_full, A_nui, mask_params, ...
-        @(ts, m) phase_model_science.protectTemporalTerms(ts, m, protectedTemporalDegree, '2D'), 0.05);
+        @(ts, m) phase_model_science.protectTemporalTerms(ts, m, protectedTemporalDegree, '2D'), 0.05, iter == 2);
     mask_params = bg.mask_sig;          % active signal-background terms
     mask_nui = bg.mask_nui;             % active (restricted) nuisance terms
     x_poly_coeffs = bg.x_sig;           % zeros for eliminated terms
@@ -1242,12 +1243,14 @@ n_2D_total = size(xy_est, 1);
 A_est_2D = A_poly_2D(:, mask_params);
 A_obs    = A_poly_obs(:, mask_params);
 
-% Nuisance (residualAtm): not predicted (zero columns in A_est_2D), while its
-% estimation error enters the uncertainty through the joint adjustment.
+% Keep the restricted nuisance basis of the actual background fit under Q_ll.
+% It is removed from the mean target, but its estimation error is propagated.
 use_nui_var = strcmp(detrend_method, 'residualAtm') && any(mask_nui);
+A_nui_actual = zeros(size(A_obs,1),0);
 if use_nui_var
     A_nui_obs = stNuisanceBasis(xy_obs(:,1), [xy_obs(:,2) - x0, xy_obs(:,3) - y0], t_relIN, use_inclined_means);
     A_nui_obs = A_nui_obs(:, mask_nui);
+    A_nui_actual = A_nui_obs - A_poly_obs * bg.K(:, mask_nui);
 end
 
 
@@ -1255,6 +1258,7 @@ end
 fprintf('\n2. Solving system for variances in %d batches...\n', num_batches);
 
 % Attempt standard Cholesky decomposition
+C_obs_obs = double(C_obs_obs);
 [L, p] = chol(C_obs_obs, 'lower');
 
 % If p > 0, the matrix is not Positive Definite (likely due to perfectly overlapping dataset points)
@@ -1284,20 +1288,11 @@ if p > 0
     end
 end 
 
-% Precompute trend weight term
-Z = L \ A_obs;
-if use_nui_var
-    % Restricted nuisance basis with the final weights W = C_obs_obs^-1:
-    % W-orthogonal to the signal background, so [A_sig, A_nui_tilde] is the
-    % full-rank joint design of the two-step estimate.
-    Z_nui = L \ A_nui_obs;
-    if ~isempty(Z), Z_nui = Z_nui - Z * (Z \ Z_nui); end
-    Z = [Z, Z_nui];
-    A_est_2D = [A_est_2D, zeros(n_2D_total, size(Z_nui, 2))];
-    clear Z_nui
-end
-N_mat = Z' * Z; 
-N_inv = inv(N_mat);
+% Propagate beta=M*y from the covariance Q_ll actually used for its fit.
+% P_background=M*C_final*M' includes signal/nuisance correlations. The final
+% GLS inverse would describe a different background estimator.
+[P_background, Z] = phase_model_science.backgroundCovariance(bg.influence, [A_obs, A_nui_actual], L);
+A_est_2D = [A_est_2D, zeros(n_2D_total, size(A_nui_actual,2))];
 
 % Pre-allocate variance component arrays
 term_coll_reduction = zeros(n_2D_total, 1);
@@ -1307,20 +1302,20 @@ C_sig_diag = repmat(c1_s(1), n_2D_total, 1);
 % 5.3.0) First-epoch slice for the temporal re-referencing of the variance.
 % Outputs are referenced to the first grid epoch t1 (d1 = d(t) - d(t1)), so
 %   var1(p,t) = var(p,t) + var(p,t1) - 2 cov(p,t; p,t1),
-%   cov = C_ss(t-t1, 0) - Y_t' Y_t1 + F_t N^-1 F_t1'.
+%   cov = C_ss(t-t1, 0) - Y_t' Y_t1 + F_t P_background F_t1'.
 % xy_est is ordered y, x, then t, so the t1 slice is rows 1:n_spat.
 % If the slice does not fit the RAM budget, its rows are recomputed per batch.
 idx_t1 = (1:n_spat)';
 precompute_t1 = (numel(t_obs) * n_spat * 8) <= 1024^3;
 if precompute_t1
     [Y_t1, F_t1, G_t1, var_t1] = local_t1_slice_2D(xy_est(idx_t1,:), A_est_2D(idx_t1,:), ...
-        t_obs, x_obs, y_obs, L, Z, N_inv, mCovF1, c1_t, mCovF2, c1_s);
+        t_obs, x_obs, y_obs, L, Z, P_background, mCovF1, c1_t, mCovF2, c1_s);
 else
     var_t1 = zeros(n_spat, 1);
     for j0 = 1:batch_size:n_spat
         j1 = min(j0 + batch_size - 1, n_spat);
         [~, ~, ~, var_t1(j0:j1)] = local_t1_slice_2D(xy_est(j0:j1,:), A_est_2D(j0:j1,:), ...
-            t_obs, x_obs, y_obs, L, Z, N_inv, mCovF1, c1_t, mCovF2, c1_s);
+            t_obs, x_obs, y_obs, L, Z, P_background, mCovF1, c1_t, mCovF2, c1_s);
     end
 end
 term_cov_t1 = zeros(n_2D_total, 1);
@@ -1350,7 +1345,7 @@ for idx = 1:batch_size:n_2D_total
     F_batch = A_est_2D_batch - (Y_batch' * Z);
 
     % 5.3.4) Trend variance
-    term_trend_variance(idx:idx_end) = sum((F_batch * N_inv) .* F_batch, 2);
+    term_trend_variance(idx:idx_end) = sum((F_batch * P_background) .* F_batch, 2);
 
     % 5.3.5) Covariance with the same node at the first epoch
     sidx = mod((idx:idx_end)' - 1, n_spat) + 1;
@@ -1361,7 +1356,7 @@ for idx = 1:batch_size:n_2D_total
         Yb_t1 = Y_t1(:, sidx);  Gb_t1 = G_t1(sidx, :);
     else
         [Yb_t1, ~, Gb_t1] = local_t1_slice_2D(xy_est(sidx,:), A_est_2D(sidx,:), ...
-            t_obs, x_obs, y_obs, L, Z, N_inv, mCovF1, c1_t, mCovF2, c1_s);
+            t_obs, x_obs, y_obs, L, Z, P_background, mCovF1, c1_t, mCovF2, c1_s);
     end
     term_cov_t1(idx:idx_end) = C_b_t1 ...
         - sum(Y_batch .* Yb_t1, 1)' ...
@@ -1532,12 +1527,12 @@ disp('===============================================');
 
 
 %% Local functions
-function [Y1, F1, G1, var1] = local_t1_slice_2D(xy1, A1, t_obs, x_obs, y_obs, L, Z, N_inv, mCovF1, c1_t, mCovF2, c1_s)
+function [Y1, F1, G1, var1] = local_t1_slice_2D(xy1, A1, t_obs, x_obs, y_obs, L, Z, P_background, mCovF1, c1_t, mCovF2, c1_s)
 %LOCAL_T1_SLICE_2D Collocation and trend terms of the prediction error at the first-epoch
 % nodes xy1 = [t, x, y], used to re-reference the variance to t1.
 tau_s = sqrt((xy1(:,2) - x_obs).^2 + (xy1(:,3) - y_obs).^2);
 C1 = (mCovF1(c1_t, abs(xy1(:,1) - t_obs)) .* mCovF2(c1_s, tau_s)) ./ c1_t(1);
 Y1 = L \ C1';
 F1 = A1 - (Y1' * Z);
-G1 = F1 * N_inv;
+G1 = F1 * P_background;
 var1 = c1_s(1) - sum(Y1.^2, 1)' + sum(G1 .* F1, 2);
