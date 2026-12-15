@@ -1,0 +1,234 @@
+# PHASE design system
+
+Status: **v1 — tokens, shell, buttons, fields, banners, run monitor and map chrome implemented in `ui/shared/phase.css`; hub in `ui/hub/hub.css`.** Not yet implemented: advanced-parameter disclosure, numeric inputs, structured log levels, scientific colour scales, keyboard shortcuts. Preview without MATLAB: `python3 tools/ui-preview/serve.py` (see [`tools/ui-preview/README.md`](../tools/ui-preview/README.md)).
+
+PHASE is a scientific desktop application. The interface should feel calm, precise and dense: the data and the parameters are the content; chrome is quiet. The visual language is restrained Apple-style (system font, generous but consistent spacing, hairline separators, translucent material only where it floats over content). It is not a marketing dashboard.
+
+All tokens and components live in **`ui/shared/phase.css`**, staged into every module by `phase_project.uiRuntime`. Module stylesheets contain only layout specific to that module.
+
+---
+
+## 1. Principles
+
+1. **Data first.** Maps, plots, logs and parameter values get the contrast and the space. Decoration never competes with them.
+2. **Density with order.** Do not trade information for whitespace. Use alignment, grouping and type weight to make dense screens readable.
+3. **One way to do a thing.** One button system, one field component, one status vocabulary across Preprocessing, StaMPS and Model.
+4. **State is always visible.** The user can tell at a glance: what is configured, what is running, what failed, what was produced, and what changed since the last save.
+5. **Scientific honesty.** Colour scales do not invent structure; caution texts are content; units are always shown.
+6. **Progressive disclosure, never hiding.** Advanced parameters are grouped and collapsible, but always reachable and counted when changed.
+
+---
+
+## 2. Colour
+
+### 2.1 Brand (unchanged identity)
+
+| Token | Value | Use |
+|---|---|---|
+| `--phase-blue` | `#3565CF` | primary action, active navigation, focus, links, progress |
+| `--phase-pink` | `#CB2E6C` | brand accent: module marks, logo only. Not a state colour |
+| `--phase-graphite` | `#454646` | primary text |
+
+### 2.2 Neutrals (opaque — no alpha text)
+
+| Token | Value | Contrast on white | Use |
+|---|---|---|---|
+| `--text` | `#1F2023` | 16.3:1 | body, values, headings |
+| `--text-secondary` | `#55575B` | 7.2:1 | labels, descriptions, units |
+| `--text-tertiary` | `#66686C` | 5.6:1 (4.8:1 on the sidebar) | help, metadata, timestamps (minimum for any text) |
+| `--text-disabled` | `#A6A7AB` | — | disabled controls only |
+| `--bg-app` | `#F5F5F7` | | workspace background |
+| `--bg-sidebar` | `#EEEEF1` | | module sidebar |
+| `--bg-surface` | `#FFFFFF` | | grouped panels, fields, toolbars |
+| `--bg-sunken` | `#F0F0F3` | | segmented controls, chips, table headers |
+| `--separator` | `rgba(0,0,0,.075)` | | hairlines between rows |
+| `--border` | `#E1E1E5` | | quiet outlines |
+| `--border-strong` | `#C8C8CD` | | field borders |
+
+`--phase-graphite` stays the brand colour of the logo; UI text uses the darker `--text` for crisper reading.
+
+### 2.3 Semantic
+
+Each state has a **fill** (backgrounds), a **text** colour (AA on white and on its own fill) and an **icon** colour.
+
+| State | Text | Fill | Use |
+|---|---|---|---|
+| info | `#2C57B5` | `#EEF3FC` | neutral notices, detected values |
+| success | `#1F7A3D` | `#EAF5EE` | completed steps, saved |
+| warning | `#8A5200` | `#FDF4E4` | unsaved changes, extrapolation, assumptions |
+| danger | `#B42F2F` | `#FBECEC` | errors, destructive actions |
+| running | `--phase-blue` | `#EEF3FC` | active processing |
+
+Never convey state by colour alone: pair with an icon or a word.
+
+### 2.4 Scientific data colours
+
+Colour is data here; change only the mapping, never values, thresholds or classes.
+
+| Data kind | Scale | Examples in PHASE |
+|---|---|---|
+| Sequential, positive | perceptually uniform (viridis / cividis family) | amplitude dispersion, coherence, coverage, uncertainty |
+| Diverging around zero | balanced, equal-lightness ends (RdBu / vik family), symmetric limits, zero = neutral light grey | LOS velocity, displacement, atmospheric correction, pipeline difference |
+| Categorical | Okabe-Ito: `#0072B2 #E69F00 #009E73 #CC79A7 #56B4E9 #D55E00 #F0E442 #000000` | selection stage, unwrapping group status, suitability classes |
+| Suitability (ordinal good→poor) | cividis-like ordered steps + text label | preliminary PSI suitability |
+
+Rules: no rainbow / `jet` / HSL hue sweeps; no red–green pairs for opposite meanings; every map has a legend with **unit, limits and sign convention** (e.g. "LOS velocity [mm/yr] · positive = towards satellite"); point outlines (`rgba(0,0,0,.35)`, 0.5 px) keep markers readable over satellite imagery.
+
+---
+
+## 3. Typography
+
+Font stack, identical in every module and the hub:
+
+```css
+--font-ui:   system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+--font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+```
+
+Result: SF Pro on macOS, Segoe UI on Windows, the system font on Linux.
+
+| Token | Size / line height | Weight | Use |
+|---|---|---|---|
+| `--type-title` | 22 / 28 | 600 | page title (one per page) |
+| `--type-heading` | 15 / 20 | 600 | panel / section heading |
+| `--type-body` | 13 / 18 | 400 | default text, field values |
+| `--type-label` | 12 / 16 | 500 | field labels, buttons, table headers |
+| `--type-caption` | 11 / 15 | 400 | help text, units, legends, timestamps |
+| `--type-overline` | 11 / 14, `letter-spacing: .06em`, uppercase | 600 | group labels in the sidebar only |
+| `--type-mono` | 12 / 18 | 400 | log, paths, numeric tables |
+
+- **Minimum size 11 px.** No 9 or 10 px text.
+- Weights: 400, 500, 600 only.
+- Numbers that update or align (progress, metrics, tables, coordinates): `font-variant-numeric: tabular-nums`.
+- Units are typeset next to the value in `--text-secondary`, with a thin space: `200 m`, `12.4 mm/yr`.
+- Sentence case for labels, buttons and headings. Scientific names keep their case (StaMPS, TRAIN, ERA5, SNAP, PS, LOS).
+
+---
+
+## 4. Space, size, layout
+
+Base unit 4 px.
+
+| Token | px | Token | px |
+|---|---|---|---|
+| `--space-1` | 4 | `--space-5` | 20 |
+| `--space-2` | 8 | `--space-6` | 24 |
+| `--space-3` | 12 | `--space-8` | 32 |
+| `--space-4` | 16 | `--space-10` | 40 |
+
+| Token | Value | Use |
+|---|---|---|
+| `--radius-sm` | 7 px | fields, selects, nav items |
+| `--radius-md` | 10 px | banners, maps, tables, inset areas |
+| `--radius-lg` | 12 px | grouped panels, console, cards |
+| `--radius-xl` | 16 px | hub workflow cards |
+| `--radius-full` | 999 px | buttons (capsules), chips, segmented controls, switches |
+| `--control-h` | 30 px (compact 26 px) | buttons, inputs, selects |
+| `--shadow-panel` | `0 0 0 .5px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.05)` | resting panels |
+| `--shadow-float` | `0 0 0 .5px rgba(0,0,0,.08), 0 8px 28px rgba(0,0,0,.12)` | popovers, toasts, map tooltips |
+
+Layout:
+- **Window chrome** 156 px in StaMPS (hub section bar 56 · dataset bar 48 · module toolbar 52), 108 px elsewhere. It was 278 px.
+- **Module shell**: sidebar 236 px (212 px below 1150 px) · workspace fluid · inspector 320 px on result pages (reference, unwrapping).
+- **Form grid**: 2 columns ≥ 1000 px workspace, 1 column below; label above field; help under field; full-width rows for paths, areas and maps.
+- Content max width for forms: 960 px. Maps and logs use the full width.
+
+---
+
+## 5. Materials
+
+- **Opaque by default.** Panels are `--bg-surface` on `--bg-app`, separated by a 1 px `--border`, not by shadows.
+- **Glass** (`background: rgba(255,255,255,.72); backdrop-filter: saturate(180%) blur(20px)`) only for elements that float over scrolling or image content: map toolbars, map legends, the module toolbar when content scrolls under it, popovers, toasts.
+- No decorative gradients. The only permitted gradient is a scientific colour ramp in a legend.
+
+---
+
+## 6. Components
+
+### Buttons
+All buttons are capsules (`--radius-full`), 30 px high, 13 px medium text.
+
+| Variant | Look | Use |
+|---|---|---|
+| `primary` | blue fill, white text | the one main action of a view (Start processing, Create export). Max one per view |
+| `secondary` | blue tint, blue text | ordinary actions (Save, Refresh map, Browse…) |
+| `ghost` | no fill, secondary text; grey fill on hover | low-emphasis actions in toolbars (Fit area, Clear view) |
+| `danger` | red tint, red text | destructive actions; always confirmed |
+| `icon` | 28×28, ghost, with `aria-label` and tooltip | map tools |
+
+States: hover (background shift, no movement), active (darker), focus-visible (ring), disabled (`--text-disabled`, no shadow), busy (inline spinner, label kept, width stable).
+
+### Fields
+- Structure: label (+ unit) → control → help / validation message.
+- `type="number"` wherever the schema says `number`, with `inputmode="decimal"`, `tabular-nums`, right-aligned value. Invalid input shows a danger border and message; the stored value is **not** coerced by the UI.
+- Unit shown as a suffix inside the field when short (`m`, `deg`, `days`), otherwise beside the label.
+- Detected values: info tag "Detected" next to the label instead of a tinted field.
+- Path fields: monospace value, middle-ellipsis, full path in tooltip, `Browse…` secondary button.
+- Selects: native `<select>` styled; options keep their scientific identifiers when those are what the user types elsewhere (e.g. `a_era5`), with a human label when helpful.
+- Switches for on/off; segmented control for 2–4 mutually exclusive modes (e.g. full area / sub-area).
+
+### Parameter groups and advanced settings
+- Each schema group = one page section with title and one-line subtitle.
+- Items with `advanced: true` go in a collapsible **Advanced** block at the end of the group (`<details>`), closed by default.
+- The summary line shows the number of advanced values that differ from defaults ("Advanced · 2 changed"); changed fields carry a dot marker.
+- Parameter id available on hover/tooltip (e.g. `clap_alpha`) for traceability to StaMPS documentation.
+- Empty help texts are filled over time; the UI never invents them.
+
+### Navigation
+- Hub: segmented tabs (Project · Preprocessing · StaMPS PSI · Displacement Modeling) with completion dot; current tab `aria-current="page"`.
+- Module sidebar: overline group labels (Configuration, Tools); items with SVG icons, not Unicode glyphs; active item blue text on info fill.
+- Previous / Next at the bottom of configuration pages.
+
+### Dialogs
+- Use MATLAB `uiconfirm` / `uialert` for blocking decisions (as today). HTML dialogs only for in-page tasks (e.g. CDS token), built on `<dialog>` with focus trap and `Escape` to close.
+- Title states the decision; primary button names the action ("Delete coreg folder"), not "OK".
+
+### Status, progress, logs, errors
+- **Status vocabulary** (same in all modules): Ready · Unsaved changes · Running · Completed · Completed with warnings · Failed · Cancelled.
+- **Progress**: determinate bar (solid blue) when a model exists, indeterminate otherwise; text always beside it: current operation, step x of n, elapsed time.
+- **Log**: monospace, timestamp column, level column (icon + colour), filter All / Warnings / Errors, search, copy, follow-tail toggle; level comes from the structured entry when available, keyword matching only as a strict fallback.
+- **Errors**:
+  - field-level: inline under the field;
+  - page-level: banner with `role="alert"`, a one-line cause, and actions (Open error log, Copy details);
+  - transient confirmations: toast (4 s); instructions or failures are **never** toast-only.
+- **Empty states**: one sentence saying what is missing and what produces it ("Complete an unwrapped PSI run first."), plus the action if available.
+
+### Maps
+- Floating glass toolbar top-left (draw, finish, clear, fit), legend bottom-left, attribution bottom-right, coordinate readout bottom-centre.
+- Keyboard: `+`/`-` zoom, arrows pan, `Enter` finish polygon, `Escape` cancel.
+
+### Tables
+- Header `--bg-sunken`, `--type-label`; rows 28 px; numeric columns right-aligned with tabular numerals; units in the header (`Before MAD [mm]`).
+
+---
+
+## 7. Motion
+
+| Token | Value | Use |
+|---|---|---|
+| `--dur-fast` | 120 ms | hover, press, focus |
+| `--dur-base` | 180 ms | expand/collapse, tab switch, toast in |
+| `--ease` | `cubic-bezier(.2, 0, 0, 1)` | everything |
+
+- Animate only opacity, colour and transform for state changes. No hover lift, no decorative loops. The running status dot may pulse.
+- `@media (prefers-reduced-motion: reduce)` removes all transitions and the pulse.
+- No animation libraries: CSS covers every need above.
+
+---
+
+## 8. Accessibility and platform conventions
+
+- WCAG 2.2 AA contrast for all text (≥ 4.5:1; all text tokens in §2 were checked on white, `--bg-app` and their state fills), ≥ 3:1 for icons and focus rings. Hairline borders (`--border`, `--border-strong`) are below 3:1 by design, so a field must also be identifiable by its label and white fill on `--bg-app`; validate this in the pilot.
+- Focus ring: `outline: 2px solid var(--phase-blue); outline-offset: 2px` on `:focus-visible`, for every interactive element.
+- Full keyboard operation; logical tab order; `aria-live="polite"` for status and log, `role="alert"` for errors, `aria-pressed` / `aria-current` / `aria-expanded` where applicable.
+- Shortcuts: `Ctrl/⌘ S` save, `Ctrl/⌘ Enter` start processing (with confirmation if a run will overwrite), `Ctrl/⌘ [ / ]` previous / next section. Show them in button tooltips.
+- Respect platform: system font, native selects and date pickers, MATLAB native dialogs for confirmations.
+- English UI text only.
+
+---
+
+## 9. Implementation notes
+
+- `ui/shared/phase.css` is loaded first by every `index.html`; existing module variables are mapped to the new tokens during migration (e.g. `--blue: var(--phase-blue)`) so old rules keep working.
+- Verify new CSS features against the Chromium embedded in MATLAB R2023a before use.
+- Every UI change: preview harness + real MATLAB run on Windows and macOS; no change to MATLAB events or payloads.

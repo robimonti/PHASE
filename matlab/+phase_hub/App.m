@@ -211,7 +211,7 @@ classdef App < handle
             obj.UIFigure.CloseRequestFcn = @(~,~) obj.requestClose();
 
             shell = uigridlayout(obj.UIFigure,[2 1]);
-            shell.RowHeight = {130,'1x'};
+            shell.RowHeight = {56,'1x'};
             shell.Padding = [0 0 0 0];
             shell.RowSpacing = 0;
             obj.UiDir = phase_project.uiRuntime( ...
@@ -264,7 +264,7 @@ classdef App < handle
         function buildStampsTab(obj)
             %BUILDSTAMPSTAB Create the dataset selector and the module host.
             layout = uigridlayout(obj.StampsTab,[2 1]);
-            layout.RowHeight = {76,'1x'};
+            layout.RowHeight = {48,'1x'};
             layout.Padding = [0 0 0 0];
             layout.RowSpacing = 0;
             obj.StampsDatasetBar = uihtml(layout, ...

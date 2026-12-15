@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PHASE UI preview</title>
+<style>
+  :root { color-scheme: light; font: 12px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: #3a3b3c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: #d9dadd; display: flex; flex-direction: column; }
+  .controls { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    padding: 8px 16px; background: #2b2c2e; color: #e8e8ea; }
+  .controls strong { font-weight: 600; margin-right: 6px; }
+  .controls label { display: flex; align-items: center; gap: 6px; color: #b9babd; }
+  .controls select, .controls button { height: 24px; border: 1px solid #4a4b4e; border-radius: 6px;
+    background: #3a3b3e; color: #f2f2f4; font: inherit; padding: 0 8px; }
+  .controls .spacer { flex: 1; }
+  .stage { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; padding: 16px; align-items: start; }
+  .window { justify-self: center; display: flex; flex-direction: column; overflow: hidden; border-radius: 10px;
+    background: #fff; box-shadow: 0 20px 50px rgba(0,0,0,.25), 0 0 0 .5px rgba(0,0,0,.3); }
+  .titlebar { flex: none; height: 28px; display: flex; align-items: center; justify-content: center; position: relative;
+    background: #ececec; border-bottom: 1px solid #d0d0d0; color: #4d4d4d; font-weight: 600; }
+  .lights { position: absolute; left: 10px; display: flex; gap: 8px; }
+  .lights i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+  .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .window iframe { display: block; width: 100%; border: 0; flex: none; }
+  .window iframe.fill { flex: 1; min-height: 0; }
+  .window iframe[hidden] { display: none; }
+  .events { position: sticky; top: 56px; max-height: calc(100vh - 72px); overflow: auto; padding: 10px 12px;
+    border-radius: 10px; background: #fff; font: 11px/1.5 ui-monospace, Menlo, monospace; }
+  .events h2 { margin: 0 0 6px; font: 600 12px system-ui, sans-serif; }
+  .events div { padding: 3px 0; border-top: 1px solid #eee; word-break: break-all; }
+  .events b { color: #3565cf; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="controls">
+  <strong>PHASE UI preview</strong>
+  <label>Section <select id="section">
+    <option value="project">Project (home)</option>
+    <option value="preprocessing">Preprocessing</option>
+    <option value="stamps" selected>StaMPS PSI</option>
+    <option value="model">Displacement Modeling</option>
+  </select></label>
+  <label>Scenario <select id="scenario">
+    <option value="idle">Idle</option><option value="dirty">Unsaved changes</option>
+    <option value="running">Running</option><option value="error">Error</option><option value="done">Completed</option>
+    <option value="empty">No project (home)</option>
+  </select></label>
+  <label>Page <select id="page">
+    <option value="">First section</option><option value="run">Run monitor</option>
+  </select></label>
+  <label>Window <select id="size">
+    <option value="1440x900" selected>1440 × 900</option><option value="1280x800">1280 × 800</option>
+    <option value="1024x768">1024 × 768</option><option value="1920x1080">1920 × 1080</option>
+  </select></label>
+  <span class="spacer"></span>
+  <button id="reload" type="button">Reload</button>
+</div>
+<div class="stage">
+  <div id="window" class="window">
+    <div class="titlebar"><span class="lights"><i></i><i></i><i></i></span>PHASE · Workspace</div>
+    <iframe id="nav" title="Hub navigation"></iframe>
+    <iframe id="datasets" title="StaMPS dataset bar"></iframe>
+    <iframe id="content" class="fill" title="Section"></iframe>
+  </div>
+  <aside class="events" aria-live="polite"><h2>Events to MATLAB</h2><div id="event-list"></div></aside>
+</div>
+<script>
+// Row heights of the hub window (matlab/+phase_hub/App.m: shell.RowHeight and the StaMPS layout RowHeight).
+const NAV_HEIGHT = 56;
+const DATASET_HEIGHT = 48;
+
+const byId = id => document.getElementById(id);
+const state = Object.fromEntries(new URLSearchParams(location.search));
+
+function render() {
+  const section = byId("section").value, scenario = byId("scenario").value, page = byId("page").value;
+  const [width, height] = byId("size").value.split("x").map(Number);
+  const win = byId("window");
+  win.style.width = `${width}px`; win.style.height = `${height}px`;
+  const hubScenario = scenario === "empty" ? "empty" : "project";
+  byId("nav").style.height = `${NAV_HEIGHT}px`;
+  byId("nav").src = `/ui/hub/index.html?view=nav&active=${section}&scenario=${hubScenario}`;
+  byId("datasets").hidden = section !== "stamps";
+  byId("datasets").style.height = `${DATASET_HEIGHT}px`;
+  if (section === "stamps") byId("datasets").src = `/ui/hub/stamps_dataset.html?scenario=${hubScenario}`;
+  byId("content").src = section === "project"
+    ? `/ui/hub/index.html?view=home&scenario=${hubScenario}`
+    : `/ui/${section}/index.html?scenario=${scenario === "empty" ? "idle" : scenario}${page ? `&page=${page}` : ""}`;
+  history.replaceState(null, "", `?${new URLSearchParams({ section, scenario, page, size: byId("size").value })}`);
+}
+
+window.addEventListener("message", event => {
+  const message = event.data;
+  if (!message || message.source !== "phase-preview") return;
+  const row = document.createElement("div");
+  row.innerHTML = `<b></b> <span></span>`;
+  row.querySelector("b").textContent = `${message.module}/${message.page} · ${message.name}`;
+  row.querySelector("span").textContent = JSON.stringify(message.data);
+  byId("event-list").prepend(row);
+  // Hub navigation: follow the section the user clicked, as phase_hub.App does.
+  const action = message.data && message.data.action;
+  if (message.module === "hub" && message.name === "Data" && ["project", "preprocessing", "stamps", "model"].includes(action)) {
+    byId("section").value = action; render();
+  }
+});
+
+["section", "scenario", "page", "size"].forEach(id => {
+  if (state[id] !== undefined) byId(id).value = state[id];
+  byId(id).addEventListener("change", render);
+});
+byId("reload").addEventListener("click", render);
+render();
+</script>
+</body>
+</html>
