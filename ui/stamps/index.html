@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="map.css">
   <script src="map.js"></script>
+  <script src="run-monitor.js"></script>
   <script src="quality.js"></script>
   <script src="radar-grid.js"></script>
   <script src="point-map.js"></script>
@@ -34,12 +35,9 @@
 
     <aside class="sidebar">
       <div class="brand-wrap">
-        <img class="phase-logo" src="assets/PHASE_logo.png" alt="PHASE — Multi-Sensor InSAR Deformation Monitoring">
+        <img class="module-logo" src="assets/PHASE_mod1b.png" alt="StaMPS PSI">
         <span class="logo-divider" aria-hidden="true"></span>
-        <div class="module-lockup">
-          <img class="module-logo" src="assets/PHASE_mod1b.png" alt="StaMPS PSI">
-          <span>Module 1B</span>
-        </div>
+        <span class="module-name">Module 1B</span>
       </div>
 
       <div class="status-card">
@@ -167,7 +165,7 @@
         </div>
       </section>
 
-      <section id="run-page" class="page">
+      <section id="run-page" class="page run-page" data-run-monitor>
         <div class="page-heading run-heading">
           <div>
             <div class="eyebrow">Execution and diagnostics</div>
@@ -179,26 +177,47 @@
             <button id="clear-log" class="button ghost" type="button">Clear view</button>
           </div>
         </div>
-        <div class="run-summary">
-          <div class="summary-block"><span>First step</span><strong id="summary-first">—</strong></div>
-          <div class="summary-arrow">→</div>
-          <div class="summary-block"><span>Last step</span><strong id="summary-last">—</strong></div>
-          <div class="summary-divider"></div>
-          <div class="summary-block wide"><span>TRAIN tropospheric correction</span><strong id="summary-tropo">—</strong></div>
-          <div class="summary-block wide"><span>Output</span><strong id="summary-output">—</strong></div>
-        </div>
-        <div class="processing-progress-card">
-          <div class="processing-progress-heading"><div><span>Current operation</span><strong id="processing-progress-phase">Ready</strong></div><strong id="processing-progress-percent">0%</strong></div>
-          <div class="processing-progress-track"><span id="processing-progress-bar"></span></div>
-          <div class="processing-progress-metrics"><div><span>Elapsed</span><strong id="processing-elapsed">0m 00s</strong></div><div><span>Progress model</span><strong>StaMPS steps and patches</strong></div></div>
+        <div class="run-hero" data-run-hero data-state="idle">
+          <div class="run-ring" data-run-ring>
+            <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="26"></circle><circle class="ring-value" cx="32" cy="32" r="26"></circle></svg>
+            <span class="run-ring-label" data-run-percent>0%</span>
+          </div>
+          <div class="run-hero-main">
+            <span class="run-badge" data-run-badge>Ready</span>
+            <h2 class="run-title" data-run-title>Ready to start</h2>
+            <p class="run-phase" data-run-phase>Start processing to follow it here.</p>
+            <div class="run-meta">
+              <div><span>Elapsed</span><strong data-run-elapsed>—</strong></div>
+              <div class="hidden" data-run-started-block><span>Started</span><strong data-run-started>—</strong></div>
+            </div>
+          </div>
+          <dl class="run-setup">
+            <div><dt>StaMPS steps</dt><dd><span id="summary-first">—</span> → <span id="summary-last">—</span></dd></div>
+            <div><dt>Tropospheric correction</dt><dd id="summary-tropo">—</dd></div>
+            <div><dt>Output</dt><dd id="summary-output">—</dd></div>
+          </dl>
+          <div class="run-callout hidden" data-run-callout role="status"></div>
         </div>
         <div id="picker-ready" class="picker-ready hidden"><div><strong>Full time-series export is ready</strong><span>Point-by-point selection is optional; your complete CSV/XLSX was exported automatically.</span></div><button id="open-picker-from-run" class="button secondary" type="button">Explore TS Points →</button></div>
-        <div class="console-wrap">
-          <div class="console-bar">
-            <span>Processing log</span>
-            <span id="log-count">0 messages</span>
+        <div class="run-body">
+          <div class="run-stages-card" data-run-stages-card>
+            <h2 class="card-title">Stages</h2>
+            <ol class="run-stages" data-run-stages></ol>
           </div>
-          <div id="console" class="console" role="log" aria-live="polite"></div>
+          <div class="console-wrap">
+            <div class="console-bar">
+              <div class="console-title"><h2>Processing log</h2><span data-run-count>0 lines</span></div>
+              <div class="segmented log-filter" role="group" aria-label="Show messages">
+                <button type="button" data-run-filter="all" aria-pressed="true" class="active">All</button>
+                <button type="button" data-run-filter="warning" aria-pressed="false">Warnings <span class="filter-count" data-run-filter-count></span></button>
+                <button type="button" data-run-filter="error" aria-pressed="false">Errors <span class="filter-count" data-run-filter-count></span></button>
+              </div>
+            </div>
+            <div class="console-frame">
+              <div id="console" class="console" role="log" aria-live="polite" data-run-console></div>
+              <button class="console-jump hidden" type="button" data-run-jump>Jump to latest ↓</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -301,9 +320,9 @@
           </div>
           <div class="feature-content">
             <div class="tag">Integrated PHASE tool</div>
-            <h2>Load the time-series picker</h2>
-            <p>Open the picker inside this StaMPS section to select individual points after the unwrapped PSI run. It does not replace or change the complete CSV/XLSX export.</p>
-            <button id="open-ts-picker" class="button primary" type="button">Load TS picker</button>
+            <h2>Time-series picker</h2>
+            <p>Select individual persistent scatterers and export their histories. The picker opens here once an unwrapped PSI run is available; it does not replace or change the complete CSV/XLSX export.</p>
+            <button id="open-ts-picker" class="button secondary" type="button">Reload picker</button>
             <p id="picker-unavailable" class="picker-unavailable">Complete an unwrapped PSI run before selecting individual points.</p>
           </div>
         </div>

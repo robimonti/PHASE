@@ -7,6 +7,7 @@ const PhaseUI = {
   config: {},
   schema: { groups: [], items: [] },
   active: "project",
+  pickerFor: null,
   localDirty: false,
   logs: [],
   detected: new Set(),
@@ -14,7 +15,10 @@ const PhaseUI = {
   liveLines: [],
   liveTimer: null,
   runStartedAt: null,
-  runProgress: { percentage: 0, phase: "Ready", step: 0 },
+  runEndedAt: null,
+  runClock: null,
+  monitor: null,
+  runProgress: { percentage: 0, phase: "Ready", step: 0, stage: "", patch: "" },
   progressLineCount: 0,
   areaMap: null,
   areaMapSource: "",
@@ -68,12 +72,9 @@ function wireStaticControls() {
   byId("start-button").addEventListener("click", start);
   byId("workdir").addEventListener("click", () => send("OpenWorkDir", {}));
   byId("open-error-log").addEventListener("click", () => send("OpenErrorLog", {}));
-  byId("open-ts-picker").addEventListener("click", () => send("OpenTsPicker", payload()));
-  byId("open-picker-from-run").addEventListener("click", () => {
-    switchPage("ts");
-    send("OpenTsPicker", payload());
-  });
-  byId("clear-log").addEventListener("click", () => { PhaseUI.logs = []; renderLogs(); });
+  byId("open-ts-picker").addEventListener("click", () => { PhaseUI.pickerFor = null; syncTsPicker(); });
+  byId("open-picker-from-run").addEventListener("click", () => switchPage("ts"));
+  byId("clear-log").addEventListener("click", () => { PhaseUI.logs = []; PhaseUI.liveLines = []; renderLogs(); });
   PhaseUI.areaMap = new PhaseQualityMap(byId("psi-map"), {
     onPolygonChanged: polygon => { PhaseUI.config.psi_polygon = polygon; markDirty(); updateAreaMessage(); },
     onTilesRequested: requests => send("MapTilesRequested", { requests }),
@@ -115,11 +116,14 @@ function receiveState(state) {
     PhaseUI.liveRaw = "";
     PhaseUI.liveLines = [];
     PhaseUI.runStartedAt = Date.now();
-    PhaseUI.runProgress = { percentage: 0, phase: "Preparing StaMPS", step: 0 };
+    PhaseUI.runEndedAt = null;
+    PhaseUI.runProgress = { percentage: 0, phase: "Preparing StaMPS", step: 0, stage: "", patch: "" };
     PhaseUI.progressLineCount = 0;
   }
+  const isBusy = Boolean(state.running || state.atmosphereBusy);
+  if ((wasRunning || wasAtmosphereBusy) && !isBusy && PhaseUI.runStartedAt) PhaseUI.runEndedAt = Date.now();
   if (wasRunning && !state.running && state.status === "success") {
-    PhaseUI.runProgress = { ...PhaseUI.runProgress, percentage: 100, phase: "StaMPS PSI completed" };
+    PhaseUI.runProgress = { ...PhaseUI.runProgress, percentage: 100, phase: "StaMPS PSI completed", stage: "done", patch: "" };
   }
   if (!findGroup(PhaseUI.active) && !["run", "ts", "grid", "reference", "unwrap"].includes(PhaseUI.active)) {
     PhaseUI.active = "project";
@@ -144,6 +148,7 @@ function renderAll() {
   byId("picker-ready").classList.toggle("hidden", !pickerAvailable);
   byId("open-ts-picker").disabled = !pickerAvailable;
   byId("picker-unavailable").classList.toggle("hidden", pickerAvailable);
+  byId("open-ts-picker").classList.toggle("hidden", !pickerAvailable);
   byId("workdir").textContent = PhaseUI.state?.workDir || "No processing folder";
   byId("version").textContent = `PHASE StaMPS ${PhaseUI.state?.version || ""}`.trim();
 }
@@ -181,10 +186,22 @@ function toolNav(id, icon, title) {
 /** Keep the edited values and show page ID. */
 function switchPage(id) {
   collectVisibleForm();
-  if (id !== "ts") send("CloseTsPicker", {});
+  if (id !== "ts" && PhaseUI.active === "ts") { send("CloseTsPicker", {}); PhaseUI.pickerFor = null; }
   PhaseUI.active = id;
   renderNavigation();
   renderPage();
+}
+
+/**
+ * Load the TS picker as soon as its page is shown, like the other tools.
+ * MATLAB draws it over the page; it is opened once per processing folder.
+ */
+function syncTsPicker() {
+  const available = Boolean(PhaseUI.state?.pickerAvailable && !PhaseUI.state?.running);
+  const folder = PhaseUI.state?.workDir || "";
+  if (PhaseUI.active !== "ts" || !available || PhaseUI.pickerFor === folder) return;
+  PhaseUI.pickerFor = folder;
+  send("OpenTsPicker", payload());
 }
 
 /** Show the active page: settings form, run monitor or one of the tool pages. */
@@ -195,7 +212,7 @@ function renderPage() {
   if (PhaseUI.active === "reference") { byId("reference-page").classList.add("active"); PhaseUI.referenceView?.show(); return; }
   if (PhaseUI.active === "unwrap") { byId("unwrap-page").classList.add("active"); PhaseUI.unwrapView?.show(); return; }
   if (PhaseUI.active === "run") { byId("run-page").classList.add("active"); renderSummary(); return; }
-  if (PhaseUI.active === "ts") { byId("ts-page").classList.add("active"); return; }
+  if (PhaseUI.active === "ts") { byId("ts-page").classList.add("active"); syncTsPicker(); return; }
   byId("form-page").classList.add("active");
   const group = findGroup(PhaseUI.active) || PhaseUI.schema.groups[0];
   if (!group) return;
@@ -368,7 +385,8 @@ function renderStatus() {
 function renderSummary() {
   byId("summary-first").textContent = textValue(PhaseUI.config.stamps_first_step) || "—";
   byId("summary-last").textContent = textValue(PhaseUI.config.stamps_last_step) || "—";
-  byId("summary-tropo").textContent = PhaseUI.config.train_enabled && PhaseUI.config.subtr_tropo === "y" ? PhaseUI.config.tropo_method : "Not applied";
+  byId("summary-tropo").textContent = PhaseUI.config.train_enabled && PhaseUI.config.subtr_tropo === "y"
+    ? `TRAIN · ${TROPO_METHOD_LABELS[PhaseUI.config.tropo_method] || PhaseUI.config.tropo_method}` : "Not applied";
   let output = PhaseUI.config.ph_output || "—";
   if (output === "unwrapped") {
     const corrected = PhaseUI.config.export_atmosphere === "corrected";
@@ -378,49 +396,36 @@ function renderSummary() {
   byId("summary-output").textContent = output;
 }
 
+/** The shared run monitor of the run page (created on first use). */
+function runMonitor() {
+  if (!PhaseUI.monitor) PhaseUI.monitor = PhaseRunMonitor.attach(byId("run-page"));
+  return PhaseUI.monitor;
+}
+
 /** Add one log line to the console and update the progress. */
 function appendLog(entry) {
   if (!entry) return;
   PhaseUI.logs.push(entry);
   updateProgressFromLine(entry.message || "");
-  const consoleNode = byId("console");
-  if (consoleNode) { consoleNode.appendChild(logElement(entry)); consoleNode.scrollTop = consoleNode.scrollHeight; updateLogCount(); }
+  // While the live MATLAB diary is shown, the next poll redraws the console.
+  if (!PhaseUI.liveLines.length) runMonitor()?.append(entry);
 }
 
 /** Rebuild the console from the live MATLAB diary, or from the app log. */
 function renderLogs() {
-  const consoleNode = byId("console");
-  consoleNode.innerHTML = "";
-  const entries = PhaseUI.liveLines.length ? PhaseUI.liveLines : PhaseUI.logs;
-  entries.forEach(entry => consoleNode.appendChild(logElement(entry)));
-  consoleNode.scrollTop = consoleNode.scrollHeight;
-  updateLogCount(entries.length);
+  runMonitor()?.setEntries(PhaseUI.liveLines.length ? PhaseUI.liveLines : PhaseUI.logs);
 }
 
-/** Console line, coloured as error, success or step heading. */
-function logElement(entry) {
-  const line = document.createElement("div");
-  line.className = "log-line";
-  const message = typeof entry === "string" ? entry : (entry.message || "");
-  const time = typeof entry === "string" ? "" : (entry.time || "");
-  let kind = "";
-  if (/error|failed|missing/i.test(message)) kind = "error";
-  else if (/finished|completed|success/i.test(message)) kind = "success";
-  else if (/---+.*step/i.test(message)) kind = "step";
-  line.innerHTML = `<span class="log-time">${escapeHtml(time)}</span><span class="log-message ${kind}">${escapeHtml(message)}</span>`;
-  return line;
-}
-
-/** Number of console lines. */
-function updateLogCount(count = null) {
-  const value = count === null
-    ? (PhaseUI.liveLines.length ? PhaseUI.liveLines.length : PhaseUI.logs.length)
-    : count;
-  byId("log-count").textContent = `${value} line${value === 1 ? "" : "s"}`;
+/** Refresh the elapsed time once a second while processing runs. */
+function syncRunClock() {
+  const busy = Boolean(PhaseUI.state?.running || PhaseUI.state?.atmosphereBusy);
+  if (busy && !PhaseUI.runClock) PhaseUI.runClock = window.setInterval(renderRunProgress, 1000);
+  if (!busy && PhaseUI.runClock) { window.clearInterval(PhaseUI.runClock); PhaseUI.runClock = null; }
 }
 
 /** Poll the MATLAB diary every 500 ms while running; read it once more at the end. */
 function syncLiveLogPolling() {
+  syncRunClock();
   const url = PhaseUI.state?.liveLogUrl;
   if (!url) return;
   if (PhaseUI.state?.running || PhaseUI.state?.atmosphereBusy) {
@@ -472,18 +477,24 @@ function updateProgressFromLine(line) {
   const steps = Math.max(1,last-first+1);
   if (/STEP 1: Data preparation started/i.test(line)) {
     progress.phase = "Preparing StaMPS patches";
+    progress.stage = "prep";
     progress.percentage = Math.max(progress.percentage,2);
   } else if (/STEP 1: Data preparation finished/i.test(line)) {
     progress.phase = "StaMPS patches ready";
+    progress.stage = "prepared";
     progress.percentage = Math.max(progress.percentage,12);
   } else if (/STEP 2: StaMPS processing started/i.test(line)) {
     progress.phase = "Running StaMPS PSI";
+    progress.stage = "run";
     progress.percentage = Math.max(progress.percentage,12);
   } else if (/STEP 2: StaMPS processing finished/i.test(line)) {
     progress.phase = "StaMPS PSI finished; preparing export";
+    progress.stage = "export";
+    progress.patch = "";
     progress.percentage = Math.max(progress.percentage,88);
   } else if (/STEP 3: (?:Displacement time series|Wrapped phase) export started/i.test(line)) {
     progress.phase = PhaseUI.config.ph_output === "wrapped" ? "Exporting wrapped phase (radians)" : "Exporting displacement time series";
+    progress.stage = "export";
     progress.percentage = Math.max(progress.percentage,90);
   } else if (/STEP 3: (?:Displacement time series|Wrapped phase) export finished/i.test(line)) {
     progress.phase = "Publishing CSV and XLSX results";
@@ -493,7 +504,9 @@ function updateProgressFromLine(line) {
     if (step) {
       const number = Number(step[1]);
       if (number >= first && number <= last) {
+        if (number !== progress.step) progress.patch = "";
         progress.step = number;
+        progress.stage = "run";
         progress.phase = `Step ${number} of ${last} · ${stampsStepLabel(number)}`;
         progress.percentage = Math.max(progress.percentage,12 + 76*(number-first)/steps);
       }
@@ -502,6 +515,7 @@ function updateProgressFromLine(line) {
     if (patch && progress.step) {
       const index = Number(patch[1]);
       const total = Math.max(index,Number(PhaseUI.state?.patchCount || 0));
+      progress.patch = `Patch ${index}${total ? ` of ${total}` : ""}`;
       progress.phase = `Step ${progress.step} · ${stampsStepLabel(progress.step)} · patch ${index}${total ? ` of ${total}` : ""}`;
       progress.percentage = Math.max(progress.percentage,
         12 + 76*((progress.step-first) + Math.min(index/Math.max(1,total),.99))/steps);
@@ -516,15 +530,69 @@ function stampsStepLabel(step) {
     "Merge and correct phase","Unwrap phase","Estimate DEM error","Filter correlated noise"][step] || "Processing";
 }
 
-/** Progress bar, phase and elapsed time. */
+/** Status card and stage list of the run monitor. */
 function renderRunProgress() {
+  const monitor = runMonitor();
+  if (!monitor) return;
+  const state = PhaseUI.state || {};
   const progress = PhaseUI.runProgress;
-  const percentage = Math.max(0,Math.min(100,Number(progress.percentage || 0)));
-  byId("processing-progress-bar").style.width = `${percentage}%`;
-  byId("processing-progress-percent").textContent = `${Math.round(percentage)}%`;
-  byId("processing-progress-phase").textContent = progress.phase || "Ready";
-  const seconds = PhaseUI.runStartedAt ? Math.max(0,Math.floor((Date.now()-PhaseUI.runStartedAt)/1000)) : 0;
-  byId("processing-elapsed").textContent = `${Math.floor(seconds/60)}m ${String(seconds%60).padStart(2,"0")}s`;
+  const busy = Boolean(state.running || state.atmosphereBusy);
+  const status = busy ? "running" : (state.status || "idle");
+  const end = busy ? Date.now() : (PhaseUI.runEndedAt || Date.now());
+  const elapsed = PhaseUI.runStartedAt ? Math.max(0, (end - PhaseUI.runStartedAt) / 1000) : NaN;
+  // While a StaMPS step runs, the step is the title and the patch the detail.
+  const last = PhaseUI.config.ph_output === "wrapped" ? 5 : Number(PhaseUI.config.stamps_last_step || 7);
+  const inStep = busy && progress.stage === "run" && progress.step > 0;
+  let title;
+  let phase = busy || PhaseUI.runStartedAt ? progress.phase : (status === "idle" ? "" : state.statusDetail);
+  if (state.atmosphereBusy) title = "Atmospheric comparison running";
+  else if (inStep) { title = `Step ${progress.step} of ${last} · ${stampsStepLabel(progress.step)}`; phase = progress.patch || "Running"; }
+  else if (busy) { title = progress.phase || "Starting StaMPS"; phase = ""; }
+  else if (status === "success") phase = "";
+  else if (["error", "stopped"].includes(status)) phase = PhaseUI.runStartedAt && progress.phase ? `Stopped during ${progress.phase}` : "";
+  monitor.setStatus({
+    status,
+    title,
+    phase,
+    percentage: status === "success" && !busy ? 100 : progress.percentage,
+    elapsedSeconds: elapsed,
+    startedAt: PhaseUI.runStartedAt ? new Date(PhaseUI.runStartedAt) : null,
+  });
+  monitor.setStages(stampsStages(status));
+}
+
+/** Stages of this run: data preparation, the StaMPS steps 1-8 and the export. */
+function stampsStages(status) {
+  const progress = PhaseUI.runProgress;
+  const first = Number(PhaseUI.config.stamps_first_step || 1);
+  const last = PhaseUI.config.ph_output === "wrapped" ? 5 : Number(PhaseUI.config.stamps_last_step || 7);
+  const started = Boolean(PhaseUI.runStartedAt);
+  const finished = status === "success" && (started || progress.stage === "done");
+  const halted = ["error", "stopped"].includes(status);
+  const order = { "": 0, prep: 1, prepared: 2, run: 3, export: 4, done: 5 };
+  const reached = order[progress.stage] || 0;
+  const stages = [];
+  const resolve = (done, active) => {
+    if (finished || done) return "done";
+    if (active) return halted ? "failed" : (status === "running" ? "active" : "pending");
+    return "pending";
+  };
+  if (PhaseUI.config.prepare_data && first === 1) {
+    stages.push({ label: "Prepare StaMPS patches", state: resolve(reached >= 2 || progress.step > 0, reached === 1) });
+  }
+  for (let step = 1; step <= 8; step += 1) {
+    const label = `Step ${step} · ${stampsStepLabel(step)}`;
+    if (step < first || step > last) { stages.push({ label, state: "skipped" }); continue; }
+    const done = reached >= 4 || (progress.step > step);
+    const active = progress.step === step && reached === 3;
+    const stage = { label, state: resolve(done, active) };
+    if (stage.state === "active" && progress.patch) stage.detail = progress.patch;
+    stages.push(stage);
+  }
+  const exportLabel = PhaseUI.config.ph_output === "wrapped" ? "Export wrapped phase" : "Export time series";
+  stages.push({ label: exportLabel, state: resolve(reached >= 5, reached === 4) });
+  if (!started && !finished) stages.forEach(stage => { if (stage.state !== "skipped") stage.state = "pending"; });
+  return stages;
 }
 
 /** Send the settings to MATLAB for saving (not while drawing the PSI area). */

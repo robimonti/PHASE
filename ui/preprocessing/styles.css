@@ -180,19 +180,18 @@
 .update-results-heading { margin-top: var(--space-6); }
 
 /* Transfer progress (download, import) */
-.transfer-card { margin-top: var(--space-4); padding: var(--space-4); border: 1px solid var(--separator); border-radius: var(--radius-md); background: var(--bg-surface); }
-.transfer-card.complete { border-color: var(--success-line); background: var(--success-fill); }
-.transfer-card.failed, .transfer-card.stopped { border-color: var(--danger-line); background: var(--danger-fill); }
-.transfer-heading, .transfer-metrics, .transfer-footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.transfer-heading div span, .transfer-heading div strong { display: block; }
-.transfer-heading div span { color: var(--text-tertiary); font: var(--type-caption); }
-.transfer-heading div strong { margin-top: 1px; color: var(--text); font: 600 15px/20px var(--font-ui); }
-.transfer-metrics { margin-top: var(--space-3); color: var(--text-secondary); font: var(--type-caption); font-variant-numeric: tabular-nums; }
+/* Transfer card: a compact run-monitor status card */
+.transfer-card.run-hero { margin-top: var(--space-4); padding: var(--space-4) var(--space-5); grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3) var(--space-4); box-shadow: 0 0 0 1px var(--separator); }
+.transfer-card .run-ring { width: 64px; height: 64px; }
+.transfer-card .run-ring-label { font-size: 13px; }
+.transfer-title { margin: var(--space-1) 0 2px; color: var(--text); font: 600 15px/20px var(--font-ui); }
+.transfer-metrics { display: flex; flex-wrap: wrap; gap: 2px var(--space-3); color: var(--text-secondary); font: var(--type-caption); font-variant-numeric: tabular-nums; }
 .transfer-metrics strong { color: var(--text); font-weight: 500; }
-.transfer-file { margin-top: var(--space-2); overflow: hidden; color: var(--text-secondary); font: 400 11px/15px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
-.transfer-footer { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--separator); color: var(--text-secondary); font: var(--type-caption); }
-.transfer-footer span { min-width: 0; }
-.transfer-footer .button { flex: 0 0 auto; }
+.transfer-file { margin-top: 2px; overflow: hidden; color: var(--text-tertiary); font: 400 11px/15px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
+.transfer-actions { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: var(--space-2); }
+.transfer-actions .button { min-height: var(--control-h-sm); font-size: 12px; }
+.transfer-footer { display: flex; grid-column: 1 / -1; padding-top: var(--space-3); align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; border-top: 1px solid var(--separator); color: var(--text-secondary); font: var(--type-caption); }
+.transfer-footer > span { min-width: 0; }
 @media (max-width: 1150px) {
   .data-grid { grid-template-columns: 1fr; }
   .data-card.wide { grid-column: auto; }
@@ -212,7 +211,7 @@
   .login-strip.signed-in { grid-template-columns: 1fr auto; }
   .filter-grid { grid-template-columns: 1fr; }
   .split-chip-groups { grid-template-columns: 1fr; }
-  .results-heading, .transfer-footer { align-items: flex-start; flex-direction: column; }
+  .results-heading { align-items: flex-start; flex-direction: column; }
 }
 
 /* Quality screening: toolbar, legend and map frame come from phase.css. */

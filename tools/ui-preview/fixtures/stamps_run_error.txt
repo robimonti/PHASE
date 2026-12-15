@@ -1,0 +1,41 @@
+PHASE StaMPS preflight: installation and inputs verified
+STEP 1: Data preparation started
+mt_prep_snap 20210105 /Users/demo/PHASE_projects/Demo/PHASE_Preprocessing/INSAR_20210105 0.42 2 2 50 200
+Directory is PATCH_1
+Directory is PATCH_2
+Directory is PATCH_3
+Directory is PATCH_4
+STEP 1: Data preparation finished
+STEP 2: StaMPS processing started
+########################################
+###   Step 1 · Load initial data   ####
+########################################
+Directory is PATCH_1
+PS_LOAD_INITIAL_GAMMA : Loading data into matlab...
+PS_LOAD_INITIAL_GAMMA : 48 interferograms, 1 master
+Directory is PATCH_2
+PS_LOAD_INITIAL_GAMMA : Loading data into matlab...
+########################################
+###   Step 2 · Estimate phase noise  ###
+########################################
+Directory is PATCH_1
+PS_EST_GAMMA_QUICK : iteration 1, Convergence change: 0.0412
+PS_EST_GAMMA_QUICK : iteration 2, Convergence change: 0.0091
+PS_EST_GAMMA_QUICK : iteration 3, Convergence change: 0.0043
+PS_EST_GAMMA_QUICK : missing amplitude values replaced: 0
+Directory is PATCH_2
+PS_EST_GAMMA_QUICK : iteration 1, Convergence change: 0.0387
+Warning: Gamma did not converge after 8 iterations in PATCH_2; using last estimate
+########################################
+###   Step 3 · Select PS              ###
+########################################
+Directory is PATCH_1
+PS_SELECT : 41 276 candidates, 0 errors in coherence threshold estimation
+PS_SELECT : 18 904 PS selected (random density 20)
+Directory is PATCH_2
+PS_SELECT : 39 802 candidates
+Directory is PATCH_3
+PS_SELECT : 40 115 candidates
+Error using ps_select (line 212)
+Out of memory. The likely cause is an infinite recursion within the program.
+PHASE StaMPS: processing failed in Step 3 (Select PS), PATCH_3

@@ -95,9 +95,6 @@
 .map-vertex.draft { pointer-events: none; fill: var(--phase-pink); stroke: #fff; }
 
 /* Run monitor */
-.run-card strong#run-phase { color: var(--text); font: 600 13px/18px var(--font-ui); }
-.run-metrics { justify-content: space-between; }
-.run-metrics strong { color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums; }
 .console { height: min(52vh, 460px); }
 
 /* Custom model: parameter table */

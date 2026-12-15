@@ -8,7 +8,7 @@
  * to the preview shell, so a UI change can be checked for unchanged events.
  *
  * Query parameters of the page URL:
- *   scenario  idle | dirty | running | error | done   (modules)
+ *   scenario  idle | dirty | running | error | done | stress   (modules)
  *             empty | project                         (hub home and nav)
  *   page      section id to open after start-up (e.g. run)
  *   view      nav | home                              (hub/index.html)
@@ -81,27 +81,59 @@
     "Unsaved settings stored in input_StaMPS.mat",
   ].map((message, index) => ({ time: `10:4${index}:0${index}`, message }));
 
-  function applyScenario(state) {
+  // "error" and "done" start as a run and change state after a moment,
+  // as MATLAB does, so the run monitor shows the transition.
+  const ENDS_RUN = ["error", "done"].includes(scenario);
+
+  function applyScenario(state, phase = ENDS_RUN ? "running" : scenario) {
     const s = { ...state };
-    if (scenario === "dirty") s.dirty = true;
-    if (scenario === "running") {
+    if (phase === "dirty") s.dirty = true;
+    if (phase === "stress") return stressState(s);
+    if (phase === "running") {
       Object.assign(s, { running: true, status: "running", statusDetail: "Processing" });
       if (module === "stamps") Object.assign(s, { liveLogUrl: "runtime_logs/stamps_run.txt", patchCount: 4 });
-      if (module === "preprocessing") s.runProgress = { percentage: 46, phase: "Interferogram formation · 11 of 24",
-        elapsedSeconds: 2710, etaSeconds: 3180, startedAt: "", indeterminate: false };
+      if (module === "preprocessing") s.runProgress = { percentage: 46, phase: "Coregistration and interferograms · slave 11 of 24 · S1A_IW_SLC__1SDV_20210317",
+        elapsedSeconds: 2710, etaSeconds: 3180, startedAt: "2026-12-15T09:12:40", indeterminate: false };
       if (module === "model") s.progress = { percentage: 38, phase: "Spatial covariance estimation" };
       s.logs = LOG;
     }
-    if (scenario === "error") {
+    if (phase === "error") {
       Object.assign(s, { status: "error", statusDetail: "Processing stopped with an error" });
+      if (module === "stamps") Object.assign(s, { liveLogUrl: "runtime_logs/stamps_run_error.txt", patchCount: 4 });
       s.logs = [...LOG, { time: "10:52:17", message: "Error using ps_unwrap (line 118): SNAPHU failed with exit status 1" }];
     }
-    if (scenario === "done") {
+    if (phase === "done") {
       Object.assign(s, { status: "success", statusDetail: "Completed" });
+      if (module === "stamps") Object.assign(s, { liveLogUrl: "runtime_logs/stamps_run_done.txt", patchCount: 4 });
+      if (module === "preprocessing") s.runProgress = { percentage: 100, phase: "Preprocessing completed",
+        elapsedSeconds: 6120, etaSeconds: -1, startedAt: "", indeterminate: false };
+      if (module === "model") s.progress = { percentage: 100, phase: "Model completed", elapsedSeconds: 842 };
       if (module === "stamps") s.pickerAvailable = true;
       s.logs = [...LOG, { time: "11:58:03", message: "Processing finished · exports published" }];
     }
     return s;
+  }
+
+  // Worst-case data (see the break-ui checklist): very long paths and names,
+  // a 4000-line log with unbroken tokens, many warnings, a long phase text.
+  const LONG_PATH = "/Volumes/Archivio_Progetti_Esterni_2026/Monitoraggio_Frane_Valtellina_e_Valchiavenna/PHASE_projects/" +
+    "Sentinel1_Descending_Track_168_Subswath_IW2_Burst_3-9_2017-2026_Reprocessing_v3/StaMPS/DSC_168_subarea_Chiesa_in_Valmalenco";
+  function stressState(s) {
+    const logs = [];
+    for (let i = 0; i < 4000; i += 1) {
+      const t = `${String(8 + Math.floor(i / 3600)).padStart(2, "0")}:${String(Math.floor(i / 60) % 60).padStart(2, "0")}:${String(i % 60).padStart(2, "0")}`;
+      let message = `PS_SELECT : patch ${1 + (i % 120)} of 120 · ${(41276 + i * 13).toLocaleString("en-US")} candidates evaluated`;
+      if (i % 250 === 0) message = `Warning: coherence below 0.25 in ${12 + (i % 7)} interferograms of PATCH_${1 + (i % 120)}`;
+      if (i % 997 === 0) message = `Reading ${LONG_PATH}/PATCH_${1 + (i % 120)}/pscands.1.ij_with_a_very_long_unbroken_file_name_${"x".repeat(80)}.mat`;
+      logs.push({ time: t, message });
+    }
+    return {
+      ...s, running: true, status: "running", statusDetail: "Processing", logs, liveLogUrl: "",
+      workDir: LONG_PATH, rootDir: LONG_PATH, patchCount: 120,
+      runProgress: { percentage: 63.4, phase: "Coregistration and interferograms · slave 187 of 312 · S1B_IW_SLC__1SDV_20210317T053012_20210317T053039_026045_031BE2_4F1A",
+        elapsedSeconds: 98765, etaSeconds: 60123, startedAt: "2026-12-14T06:41:00", indeterminate: false },
+      progress: { percentage: 63.4, phase: "Spatio-temporal stochastic covariance estimation for 1,248,902 persistent scatterers in 120 tiles", elapsedSeconds: 98765 },
+    };
   }
 
   const domReady = new Promise(resolve => {
@@ -116,5 +148,11 @@
     window.setup(component);
     const target = params.get("page");
     if (target && typeof window.switchPage === "function") window.switchPage(target);
+    if (ENDS_RUN && module !== "hub") {
+      window.setTimeout(async () => {
+        const response = await fetch(`/__preview/fixtures/${module}.json`, { cache: "no-store" });
+        component.receive("DataChanged", applyScenario(await response.json(), scenario));
+      }, 2500);
+    }
   }).catch(error => console.error("PHASE preview bridge:", error));
 })();

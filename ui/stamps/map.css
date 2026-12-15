@@ -40,8 +40,4 @@
 .map-vertex.draft { pointer-events: none; fill: var(--phase-pink); stroke: #fff; }
 
 /* PSI processing area: full area or sub-area */
-.psi-area-switch { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: var(--radius-full); background: var(--bg-sunken); }
-.psi-area-switch .button { min-height: var(--control-h-sm); padding: 0 var(--space-3); background: transparent; color: var(--text-secondary); font-size: 12px; }
-.psi-area-switch .button:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
-.psi-area-switch .button.selected { background: var(--bg-surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .06); }
 .psi-map-panel { margin: var(--space-4) 0; }

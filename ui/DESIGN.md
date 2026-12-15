@@ -184,14 +184,27 @@ States: hover (background shift, no movement), active (darker), focus-visible (r
 - Title states the decision; primary button names the action ("Delete coreg folder"), not "OK".
 
 ### Status, progress, logs, errors
-- **Status vocabulary** (same in all modules): Ready · Unsaved changes · Running · Completed · Completed with warnings · Failed · Cancelled.
-- **Progress**: determinate bar (solid blue) when a model exists, indeterminate otherwise; text always beside it: current operation, step x of n, elapsed time.
-- **Log**: monospace, timestamp column, level column (icon + colour), filter All / Warnings / Errors, search, copy, follow-tail toggle; level comes from the structured entry when available, keyword matching only as a strict fallback.
+- **Status vocabulary** (same in all modules): Ready · Unsaved changes · Running · Completed · Failed · Stopped.
+- **Run monitor** (`ui/shared/run-monitor.js`, used by all three modules). Each module keeps its own progress logic and passes the monitor what to show:
+  - *Status card*: progress ring with the percentage, a state badge, a title that names the current operation ("Step 3 of 7 · Select PS"), one detail line ("Patch 2 of 4"), elapsed / remaining / started, and the run setup on the right.
+  - *Callout* under the card when the run ends: the **first** error (with the MATLAB reason line after "Error using …"), or "Completed in 12m 03s" with the number of warnings to review.
+  - *Stages*: every stage of the run with done, active (with its detail), failed ("Stopped here"), pending or "Not in this run". Shown only when the module knows its stages (Preprocessing steps 1–6, StaMPS preparation + steps 1–8 + export; Model has none).
+  - *Log*: filter All / Warnings / Errors with counts; follows the end only while the reader is at the end ("Jump to latest" otherwise); shows the last 1,500 lines with "Show all".
+- **Log levels** come from keywords, checked in this order: decorated headings (`###`, `---`) are headings even when a step name contains "error"; counts such as "0 errors", "errors: 0", "replaced: 0" and mentions of the error log are not errors; then error, warning, heading, success.
 - **Errors**:
   - field-level: inline under the field;
-  - page-level: banner with `role="alert"`, a one-line cause, and actions (Open error log, Copy details);
+  - run-level: the callout above, with "Show errors" to filter the log;
   - transient confirmations: toast (4 s); instructions or failures are **never** toast-only.
 - **Empty states**: one sentence saying what is missing and what produces it ("Complete an unwrapped PSI run first."), plus the action if available.
+
+### Shell identity
+- The hub's top bar carries the PHASE logo once. Each module's sidebar shows only its own logo, a hairline divider and its number ("Module 1B").
+- The hub home uses the run-monitor language: a ring for the workflow (n of 3 steps), the next step as a callout with its action, and one card per step with done / suggested / not started marks.
+- The same status card, smaller, shows Sentinel-1 downloads in Preprocessing.
+- Tools that MATLAB draws over the page (the TS picker) open as soon as their page is shown, like the HTML tools; "Reload picker" stays as a fallback.
+
+### Choice switch
+- Two or three exclusive options inside a field card (`.choice-switch`): a sunken pill with the selected option raised. Used for PSI processing area and AOI source. Not for navigation or filters (those use `.segmented`).
 
 ### Maps
 - Floating glass toolbar top-left (draw, finish, clear, fit), legend bottom-left, attribution bottom-right, coordinate readout bottom-centre.
@@ -207,12 +220,22 @@ States: hover (background shift, no movement), active (darker), focus-visible (r
 | Token | Value | Use |
 |---|---|---|
 | `--dur-fast` | 120 ms | hover, press, focus |
-| `--dur-base` | 180 ms | expand/collapse, tab switch, toast in |
-| `--ease` | `cubic-bezier(.2, 0, 0, 1)` | everything |
+| `--dur-base` | 180 ms | expand/collapse, toast in |
+| `--ease` | `cubic-bezier(.2, 0, 0, 1)` | state changes on screen |
+| `--ease-out` | `cubic-bezier(.23, 1, .32, 1)` | things that appear (toast, progress ring) |
 
-- Animate only opacity, colour and transform for state changes. No hover lift, no decorative loops. The running status dot may pulse.
-- `@media (prefers-reduced-motion: reduce)` removes all transitions and the pulse.
+Rules, each with its reason:
+- **Animate by how often it is seen.** Page switches and anything repeated many times per session do not animate (a fade on every page made navigation feel slow). Toasts and run results, seen occasionally, may.
+- **Name the properties**: `transition: background 120ms`, never `all`, so layout never animates by accident.
+- **Press feedback** is `transform: scale(.98)` on `:active`, on press, not on release.
+- **No `ease-in`** for UI: it delays the first frames, the moment the eye is watching.
+- The only loops are status indicators (running dot, active stage, indeterminate ring).
+- `prefers-reduced-motion: reduce` removes transitions and loops; `prefers-reduced-transparency: reduce` makes glass surfaces solid; `prefers-contrast: more` makes surfaces solid, separators and borders darker and secondary text stronger.
 - No animation libraries: CSS covers every need above.
+
+## 7.1 Worst-case data
+
+Check every screen with the preview's **Worst-case data** scenario (`scenario=stress`): 200-character paths, 4,000-line logs with unbroken file names, 120 patches, a 27-hour run. Text wraps with `overflow-wrap: anywhere` or truncates with an ellipsis and a tooltip; nothing may push the page sideways; controls never disappear at narrow widths.
 
 ---
 

@@ -14,6 +14,7 @@ const ModelUI = {
   liveTimer: null,
   clockTimer: null,
   clockReceivedAt: Date.now(),
+  monitor: null,
   aoiMap: null,
   mapAoiSignature: "",
 };
@@ -249,10 +250,11 @@ function renderPage() {
       const source = document.createElement("div");
       source.className = "field-card wide";
       source.innerHTML = '<div class="field-label">AOI source</div>';
-      const row = document.createElement("div"); row.className = "control-row";
+      const row = document.createElement("div"); row.className = "choice-switch";
+      row.setAttribute("role","group"); row.setAttribute("aria-label","AOI source");
       [[false,"Load shapefile"],[true,"Draw on map"]].forEach(([value,label]) => {
         const button = document.createElement("button"); button.type = "button";
-        button.className = `button ${Boolean(ModelUI.config.flag_AOIbb) === value ? "primary" : "secondary"}`;
+        button.className = `button secondary${Boolean(ModelUI.config.flag_AOIbb) === value ? " selected" : ""}`;
         button.textContent = label;
         button.setAttribute("aria-pressed",String(Boolean(ModelUI.config.flag_AOIbb) === value));
         button.disabled = Boolean(ModelUI.state?.running);
@@ -900,11 +902,16 @@ function renderProgress() {
   if (ModelUI.state?.running) elapsed += (Date.now() - ModelUI.clockReceivedAt) / 1000;
   byId("sidebar-progress").style.width = `${percentage}%`;
   byId("sidebar-progress-label").textContent = progress.phase || "Model ready";
-  byId("run-progress").style.width = `${percentage}%`;
-  byId("run-percentage").textContent = `${Math.round(percentage)}%`;
-  byId("run-phase").textContent = progress.phase || "Ready";
-  byId("run-elapsed").textContent = formatDuration(elapsed);
-  byId("run-model-summary").textContent = `${processingLabel()} · ${ModelUI.config.projDim || "1D"}`;
+  byId("summary-processing").textContent = processingLabel() || "—";
+  byId("summary-dimension").textContent = ModelUI.config.projDim || "1D";
+  const status = ModelUI.state?.running ? "running" : (ModelUI.state?.status || "idle");
+  runMonitor()?.setStatus({
+    status,
+    title: status === "running" ? progress.phase || "Modelling" : undefined,
+    phase: status === "running" ? "" : (["error", "stopped"].includes(status) ? ModelUI.state?.statusDetail : ""),
+    percentage: status === "success" ? 100 : percentage,
+    elapsedSeconds: status === "idle" && !elapsed ? NaN : elapsed,
+  });
 }
 
 /** Readable name of the selected processing type. */
@@ -918,6 +925,12 @@ function processingLabel() {
   return labels[ModelUI.config.procType] || textValue(ModelUI.config.procType);
 }
 
+/** The shared run monitor of the run page (created on first use). */
+function runMonitor() {
+  if (!ModelUI.monitor) ModelUI.monitor = PhaseRunMonitor.attach(byId("run-page"));
+  return ModelUI.monitor;
+}
+
 /** Keep the last 800 log entries; redraw unless the live diary is shown. */
 function appendLog(entry) {
   if (!entry) return;
@@ -928,26 +941,7 @@ function appendLog(entry) {
 
 /** Rebuild the console from the live MATLAB diary, or from the app log. */
 function renderLogs() {
-  const consoleNode = byId("console");
-  consoleNode.innerHTML = "";
-  if (ModelUI.liveLines.length) {
-    ModelUI.liveLines.forEach(message => consoleNode.appendChild(logElement({ time: "", message })));
-  } else {
-    ModelUI.logs.forEach(entry => consoleNode.appendChild(logElement(entry)));
-  }
-  const count = ModelUI.liveLines.length || ModelUI.logs.length;
-  byId("log-count").textContent = `${count} message${count === 1 ? "" : "s"}`;
-  consoleNode.scrollTop = consoleNode.scrollHeight;
-}
-
-/** Console line with time and message. */
-function logElement(entry) {
-  const line = document.createElement("div");
-  line.className = "log-line";
-  const time = typeof entry === "string" ? "" : textValue(entry.time);
-  const message = typeof entry === "string" ? entry : textValue(entry.message);
-  line.innerHTML = `<span class="log-time">${escapeHtml(time)}</span><span>${escapeHtml(message)}</span>`;
-  return line;
+  runMonitor()?.setEntries(ModelUI.liveLines.length ? ModelUI.liveLines : ModelUI.logs);
 }
 
 /** Poll the MATLAB diary every 500 ms while running; read it once more at the end. */
@@ -1041,16 +1035,6 @@ function dateInputValue(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
   const compact = raw.replace(/[^0-9]/g, "");
   return compact.length === 8 ? `${compact.slice(0,4)}-${compact.slice(4,6)}-${compact.slice(6,8)}` : "";
-}
-/** Seconds as MM:SS or HH:MM:SS. */
-function formatDuration(value) {
-  const seconds = Math.max(0, Math.floor(Number(value) || 0));
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const rest = seconds % 60;
-  return hours > 0
-    ? `${String(hours).padStart(2,"0")}:${String(minutes).padStart(2,"0")}:${String(rest).padStart(2,"0")}`
-    : `${String(minutes).padStart(2,"0")}:${String(rest).padStart(2,"0")}`;
 }
 /**
  * VALUE as HTML-escaped text.

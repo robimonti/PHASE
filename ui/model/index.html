@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="phase.css">
   <link rel="stylesheet" href="styles.css">
   <script src="map.js"></script>
+  <script src="run-monitor.js"></script>
   <script src="app.js"></script>
 </head>
 <body>
@@ -27,12 +28,9 @@
 
     <aside class="sidebar">
       <div class="brand-wrap">
-        <img class="phase-logo" src="assets/PHASE_logo.png" alt="PHASE">
-        <span class="logo-divider"></span>
-        <div class="module-lockup">
-          <img class="module-logo" src="assets/PHASE_mod2.png" alt="PHASE Model">
-          <span>Module 2</span>
-        </div>
+        <img class="module-logo" src="assets/PHASE_mod2.png" alt="PHASE Model">
+        <span class="logo-divider" aria-hidden="true"></span>
+        <span class="module-name">Module 2</span>
       </div>
 
       <div class="status-card">
@@ -100,8 +98,8 @@
         </div>
       </section>
 
-      <section id="run-page" class="page">
-        <div class="page-heading">
+      <section id="run-page" class="page run-page" data-run-monitor>
+        <div class="page-heading run-heading">
           <div>
             <div class="eyebrow">Execution and diagnostics</div>
             <h1>Run monitor</h1>
@@ -112,26 +110,42 @@
             <button id="stop-button" class="button danger" type="button" disabled>Hard stop now</button>
           </div>
         </div>
-        <div class="run-card">
-          <div class="run-card-top">
-            <div>
-              <span class="run-caption">Current operation</span>
-              <strong id="run-phase">Ready</strong>
+        <div class="run-hero" data-run-hero data-state="idle">
+          <div class="run-ring" data-run-ring>
+            <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="26"></circle><circle class="ring-value" cx="32" cy="32" r="26"></circle></svg>
+            <span class="run-ring-label" data-run-percent>0%</span>
+          </div>
+          <div class="run-hero-main">
+            <span class="run-badge" data-run-badge>Ready</span>
+            <h2 class="run-title" data-run-title>Ready to start</h2>
+            <p class="run-phase" data-run-phase>Start modelling to follow it here.</p>
+            <div class="run-meta">
+              <div><span>Elapsed</span><strong data-run-elapsed>—</strong></div>
+              <div class="hidden" data-run-started-block><span>Started</span><strong data-run-started>—</strong></div>
             </div>
-            <strong id="run-percentage" class="run-percentage">0%</strong>
           </div>
-          <div class="run-track"><div id="run-progress" class="run-progress"></div></div>
-          <div class="run-metrics">
-            <span>Elapsed <strong id="run-elapsed">00:00</strong></span>
-            <span id="run-model-summary">—</span>
-          </div>
+          <dl class="run-setup">
+            <div><dt>Processing</dt><dd id="summary-processing">—</dd></div>
+            <div><dt>Dimension</dt><dd id="summary-dimension">—</dd></div>
+          </dl>
+          <div class="run-callout hidden" data-run-callout role="status"></div>
         </div>
-        <div class="console-wrap">
-          <div class="console-bar">
-            <span>Processing log</span>
-            <span id="log-count">0 messages</span>
+        <div class="run-body single">
+          <div class="run-stages-card hidden" data-run-stages-card><ol class="run-stages" data-run-stages></ol></div>
+          <div class="console-wrap">
+            <div class="console-bar">
+              <div class="console-title"><h2>Processing log</h2><span data-run-count>0 lines</span></div>
+              <div class="segmented log-filter" role="group" aria-label="Show messages">
+                <button type="button" data-run-filter="all" aria-pressed="true" class="active">All</button>
+                <button type="button" data-run-filter="warning" aria-pressed="false">Warnings <span class="filter-count" data-run-filter-count></span></button>
+                <button type="button" data-run-filter="error" aria-pressed="false">Errors <span class="filter-count" data-run-filter-count></span></button>
+              </div>
+            </div>
+            <div class="console-frame">
+              <div id="console" class="console" role="log" aria-live="polite" data-run-console></div>
+              <button class="console-jump hidden" type="button" data-run-jump>Jump to latest ↓</button>
+            </div>
           </div>
-          <div id="console" class="console" role="log" aria-live="polite"></div>
         </div>
       </section>
     </main>

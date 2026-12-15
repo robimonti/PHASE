@@ -22,6 +22,8 @@ const PhaseUI = {
     etaSeconds: NaN, startedAt: "", indeterminate: false,
   },
   runClock: null,
+  runReached: 0,
+  monitor: null,
   asfResultSignature: "",
   updateResultSignature: "",
   asfSortKey: "date",
@@ -159,6 +161,7 @@ function handleMapTilesReady(data) {
 function receiveState(state) {
   if (!state || state.kind !== "state") return;
   const completed = PhaseUI.state?.status === "running" && state.status === "success";
+  if (PhaseUI.state?.status !== "running" && state.status === "running") PhaseUI.runReached = 0;
   PhaseUI.state = state;
   PhaseUI.schema = state.schema || { groups: [], items: [] };
   PhaseUI.config = { ...(state.config || {}) };
@@ -497,7 +500,7 @@ function stepRangeLabel(first) {
 /** Settings summary on the run monitor. */
 function renderSummary() {
   byId("summary-constellation").textContent = PhaseUI.config.constellation || "—";
-  byId("summary-first").textContent = textValue(PhaseUI.config.first_step) || "—";
+  byId("summary-first").textContent = PhaseUI.config.first_step ? stepRangeLabel(Number(PhaseUI.config.first_step)) : "—";
   byId("summary-master").textContent = PhaseUI.config.auto_master ? "Automatic" : (PhaseUI.config.master_date || "Manual");
   byId("summary-epsg").textContent = PhaseUI.config.epsg_code ? `EPSG:${PhaseUI.config.epsg_code}` : "—";
 }
@@ -523,31 +526,57 @@ function tickRunClock() {
   renderRunProgress();
 }
 
-/** Progress bar, phase, elapsed time and estimated time left. */
-function renderRunProgress() {
-  const progress = PhaseUI.runProgress || {};
-  const percentage = Math.max(0,Math.min(100,Number(progress.percentage) || 0));
-  const bar = byId("processing-progress-bar");
-  if (!bar) return;
-  bar.style.width = `${percentage}%`;
-  bar.classList.toggle("indeterminate", Boolean(progress.indeterminate));
-  byId("processing-progress-percent").textContent = `${Math.round(percentage)}%`;
-  byId("processing-progress-phase").textContent = progress.phase || "Ready";
-  byId("processing-elapsed").textContent = formatDuration(progress.elapsedSeconds);
-  const eta = Number(progress.etaSeconds);
-  byId("processing-eta").textContent = Number.isFinite(eta) && eta >= 0
-    ? formatDuration(eta)
-    : (PhaseUI.state?.running ? "Estimating…" : "—");
+/** The shared run monitor of the run page (created on first use). */
+function runMonitor() {
+  if (!PhaseUI.monitor) PhaseUI.monitor = PhaseRunMonitor.attach(byId("run-page"));
+  return PhaseUI.monitor;
 }
 
-/** Seconds as "1h 02m 03s" or "2m 03s". */
-function formatDuration(rawSeconds) {
-  const total = Math.max(0,Math.round(Number(rawSeconds) || 0));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const seconds = total % 60;
-  if (hours) return `${hours}h ${String(minutes).padStart(2,"0")}m ${String(seconds).padStart(2,"0")}s`;
-  return `${minutes}m ${String(seconds).padStart(2,"0")}s`;
+/** Status card and stage list of the run monitor. */
+function renderRunProgress() {
+  const monitor = runMonitor();
+  if (!monitor) return;
+  const progress = PhaseUI.runProgress || {};
+  const state = PhaseUI.state || {};
+  const status = state.running ? "running" : (state.status || "idle");
+  const stages = preprocessingStages(status);
+  const current = stages.find(stage => stage.state === "active");
+  const eta = Number(progress.etaSeconds);
+  monitor.setStatus({
+    status,
+    title: status === "running" && current ? current.label : undefined,
+    phase: status === "running" ? (current ? current.detail || "" : progress.phase)
+      : (["error", "stopped"].includes(status) && progress.phase ? `Stopped during ${progress.phase}` : ""),
+    percentage: status === "success" ? 100 : progress.percentage,
+    indeterminate: progress.indeterminate,
+    elapsedSeconds: progress.elapsedSeconds,
+    etaSeconds: Number.isFinite(eta) && eta >= 0 ? eta : (status === "running" ? -1 : undefined),
+    startedAt: progress.startedAt || null,
+  });
+  monitor.setStages(stages);
+}
+
+/** Preprocessing steps 1-6 for this constellation, with the step reached so far. */
+function preprocessingStages(status) {
+  const labels = ["Prepare acquisitions",
+    constellationCode() === "CSK" ? "Subset slave images" : "Split slave images",
+    "Coregistration and interferograms", "Export StaMPS inputs", "Average intensity", "Terrain correction"];
+  const first = Number(PhaseUI.config.first_step || 1);
+  const phase = String(PhaseUI.runProgress?.phase || "");
+  const matched = labels.findIndex(label => phase.startsWith(label)) + 1;
+  if (status === "running" && matched) PhaseUI.runReached = Math.max(PhaseUI.runReached, matched);
+  const reached = PhaseUI.runReached;
+  const finishing = status === "running" && !matched && Number(PhaseUI.runProgress?.percentage) >= 92;
+  return labels.map((label, index) => {
+    const step = index + 1;
+    if (step < first) return { label, state: "skipped" };
+    let stageState = "pending";
+    if (status === "success" || finishing || (reached && step < reached)) stageState = "done";
+    else if (reached === step) stageState = status === "running" ? "active" : (["error", "stopped"].includes(status) ? "failed" : "pending");
+    const item = { label: `${step} · ${label}`, state: stageState };
+    if (stageState === "active" && phase.length > label.length) item.detail = phase.slice(label.length).replace(/^\s*·\s*/, "");
+    return item;
+  });
 }
 
 /** Images page: imported files and, for Sentinel-1, downloader and stack update. */
@@ -1006,8 +1035,8 @@ function renderTransferCard(prefix, transfer, matches) {
   const totalFiles = Number(transfer.totalFiles) || 0;
   const currentBytes = Number(transfer.currentBytes) || 0;
   const currentTotal = Number(transfer.currentTotalBytes) || 0;
-  byId(`${prefix}-transfer-percent`).textContent = `${percentage.toFixed(1)}%`;
-  byId(`${prefix}-transfer-progress`).style.width = `${percentage}%`;
+  byId(`${prefix}-transfer-percent`).textContent = `${percentage < 100 ? percentage.toFixed(1) : 100}%`;
+  byId(`${prefix}-transfer-progress`).style.strokeDashoffset = String(163.36 * (1 - percentage / 100));
   byId(`${prefix}-transfer-count`).textContent = `Image ${currentIndex} of ${totalFiles}`;
   byId(`${prefix}-transfer-bytes`).textContent = currentTotal
     ? `${formatBytes(currentBytes)} of ${formatBytes(currentTotal)}`
@@ -1022,44 +1051,24 @@ function renderTransferCard(prefix, transfer, matches) {
   const canRetry = !transfer.active && ["failed", "stopped"].includes(transfer.phase);
   retryButton.classList.toggle("hidden", !canRetry);
   retryButton.disabled = !canRetry;
-  card.classList.toggle("complete", transfer.phase === "completed");
-  card.classList.toggle("failed", transfer.phase === "failed");
-  card.classList.toggle("stopped", transfer.phase === "stopped");
+  const state = { completed: "success", failed: "error", stopped: "stopped" }[transfer.phase] || (transfer.active ? "running" : "idle");
+  card.dataset.state = state;
+  card.querySelector("[data-transfer-badge]").textContent =
+    { success: "Completed", error: "Failed", stopped: "Stopped", running: "Downloading", idle: "Ready" }[state];
 }
 
 /** Add one log line to the console. */
 function appendLog(entry) {
   if (!entry) return;
   PhaseUI.logs.push(entry);
-  const consoleNode = byId("console");
-  if (consoleNode) { consoleNode.appendChild(logElement(entry)); consoleNode.scrollTop = consoleNode.scrollHeight; updateLogCount(); }
+  runMonitor()?.append(entry);
 }
 
 /** Rebuild the console from PhaseUI.logs. */
 function renderLogs() {
-  const consoleNode = byId("console");
-  consoleNode.innerHTML = "";
-  PhaseUI.logs.forEach(entry => consoleNode.appendChild(logElement(entry)));
-  consoleNode.scrollTop = consoleNode.scrollHeight;
-  updateLogCount();
+  runMonitor()?.setEntries(PhaseUI.logs);
 }
 
-/** Console line, coloured as error, success or step heading. */
-function logElement(entry) {
-  const line = document.createElement("div");
-  line.className = "log-line";
-  const message = typeof entry === "string" ? entry : (entry.message || "");
-  const time = typeof entry === "string" ? "" : (entry.time || "");
-  let kind = "";
-  if (/error|failed|missing/i.test(message)) kind = "error";
-  else if (/finished|completed|success|ready/i.test(message)) kind = "success";
-  else if (/---+.*step/i.test(message)) kind = "step";
-  line.innerHTML = `<span class="log-time">${escapeHtml(time)}</span><span class="log-message ${kind}">${escapeHtml(message)}</span>`;
-  return line;
-}
-
-/** Number of console messages. */
-function updateLogCount() { byId("log-count").textContent = `${PhaseUI.logs.length} message${PhaseUI.logs.length === 1 ? "" : "s"}`; }
 /** Send the settings to MATLAB for saving. */
 function save() { collectVisibleForm(); send("Save", payload()); }
 /** Send the settings and start processing; show the run monitor. */
