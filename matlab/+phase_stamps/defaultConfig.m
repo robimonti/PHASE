@@ -63,9 +63,11 @@ cfg.unwrap_la_error_flag = 'y';
 cfg.unwrap_hold_good_values = 'y';
 cfg.subtr_tropo = 'y';
 cfg.tropo_method = 'a_gacos';
-cfg.atmosphere_comparison = true;
-cfg.atmosphere_estimation_polygon = zeros(0,2);
-cfg.atmosphere_validation_polygon = zeros(0,2);
+% Atmospheric assessment (7.5). The controlled comparison copies the
+% step-5 inputs and can re-run StaMPS 6-8: off unless the user asks for it.
+cfg.atmosphere_comparison = false;
+cfg.atmosphere_estimation_polygon = zeros(0,2); % [lon lat] vertices; empty = whole AOI
+cfg.atmosphere_validation_polygon = zeros(0,2); % [lon lat] vertices; empty = no evaluation
 cfg.era5_cache = ''; % Empty: per-user ERA5 cache, outside the project.
 
 cfg.select_reest_gamma_flag = 'y';

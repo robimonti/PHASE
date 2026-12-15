@@ -44,15 +44,19 @@ workDirCleanup = onCleanup(@() restoreWorkDir(app.WorkDir)); %#ok<NASGU>
 
         %% ------------------ IMPORT OF THE REQUIRED VARIABLES --------------------
 
-        atmosphereCfg=phase_stamps.loadConfig(app.WorkDir);
-        atmosphereFolder=fullfile(app.WorkDir,'files','atmosphere');
-        for atmosphereName={'current.mat','comparison.mat'}
-            atmosphereFile=fullfile(atmosphereFolder,atmosphereName{1});
-            if isfile(atmosphereFile),delete(atmosphereFile);end
+        % Atmospheric assessment: a new run invalidates the series saved by
+        % the previous one (files/atmosphere/current.mat, comparison.mat).
+        % The step-5 checkpoint is kept only when this run recreates it
+        % (controlled comparison on and start at step 5 or earlier).
+        atmosphereCfg = phase_stamps.loadConfig(app.WorkDir);
+        atmosphereFolder = fullfile(app.WorkDir,'files','atmosphere');
+        for atmosphereName = {'current.mat','comparison.mat'}
+            atmosphereFile = fullfile(atmosphereFolder,atmosphereName{1});
+            if isfile(atmosphereFile), delete(atmosphereFile); end
         end
-        if str2double(atmosphereCfg.stamps_first_step)>5 || ~atmosphereCfg.atmosphere_comparison
-            atmosphereFile=fullfile(atmosphereFolder,'checkpoint');
-            if isfolder(atmosphereFile),rmdir(atmosphereFile,'s');end
+        if str2double(atmosphereCfg.stamps_first_step) > 5 || ~atmosphereCfg.atmosphere_comparison
+            atmosphereFile = fullfile(atmosphereFolder,'checkpoint');
+            if isfolder(atmosphereFile), rmdir(atmosphereFile,'s'); end
         end
         load('input_StaMPS.mat', 'stamps_preparation', 'installation_folder', 'project_path', 'amplitude_threshold', 'master_date', 'export_name', 'time_span', 'weed_time_win', 'unwrap_time_win', 'scn_time_win', ...
             'year_0', 'month_0', 'day_0', 'utc_time', 'train_flag', 'stamps_first_step', 'stamps_last_step', ...
@@ -676,9 +680,16 @@ end % source all the softwares and prepare the data
                         end
                         clear psver_tmp
                     end
-                    % Freeze merged inputs before TRAIN can influence unwrapping.
-                    % Both branches start without previous-run atmospheric/SCLA caches.
-                    if stamps_first_step<=5
+                    % Sequence of a run with TRAIN (since 7.5):
+                    %   1. StaMPS up to step 5;
+                    %   2. optional checkpoint of the step-5 inputs, used by
+                    %      the controlled correction-off comparison;
+                    %   3. delete unwrapping/SCLA/tca caches of earlier runs;
+                    %   4. step 6 WITHOUT tropospheric correction: TRAIN
+                    %      linear and ERA5 need the unwrapped phase;
+                    %   5. prepare the correction (below), then step 7 and
+                    %      steps 6-last again with subtr_tropo as configured.
+                    if stamps_first_step <= 5
                         stamps(stamps_first_step,5);
                         if atmosphereCfg.atmosphere_comparison
                             phase_stamps.atmosphereCheckpoint(cd_fullpath,atmosphereCfg);
@@ -691,11 +702,8 @@ end % source all the softwares and prepare the data
                     stamps(6,6);
                     setparm('subtr_tropo',subtr_tropo);
 
-                    if contains(tropo_method, 'a_linear')
-
-                        phase_stamps.prepareAtmosphere(cd_fullpath,atmosphereCfg);
-
-                    elseif strcmp(tropo_method,'a_era5')
+                    if contains(tropo_method, 'a_linear') || strcmp(tropo_method,'a_era5')
+                        % TRAIN linear fit or ERA5 delays -> tca*.mat
                         phase_stamps.prepareAtmosphere(cd_fullpath,atmosphereCfg);
                     elseif contains(tropo_method, 'a_gacos')
                         phaseVersion=load(fullfile(cd_fullpath,'psver.mat'));

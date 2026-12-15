@@ -1,4 +1,5 @@
-"""Prepare and verify GeoTIFF support in the interpreter running PHASE."""
+"""Prepare and verify GeoTIFF support (and, with --era5, the optional ERA5
+packages) in the interpreter running PHASE."""
 import argparse
 import importlib
 import importlib.util
@@ -85,25 +86,43 @@ def ensure_geotiff(install=True):
                            f'in {sys.executable}: {exc}') from exc
 
 
+def check_era5():
+    """Import everything the ERA5 correction and the CDS token check use.
+
+    PyAPS is pinned to 0.3.7 because PHASE replaces only its GRIB reader with
+    the NetCDF adapter in python/atmosphere/era5_netcdf.py.
+    """
+    import cdsapi  # noqa: F401  (ERA5 downloads)
+    import ecmwf.datastores  # noqa: F401  (CDS authentication check)
+    import netCDF4  # noqa: F401  (NetCDF reader adapter)
+    import pyaps3  # noqa: F401  (delay integration)
+    from scipy.io import loadmat, savemat  # noqa: F401  (MATLAB exchange)
+    if importlib.metadata.version('pyaps3') != '0.3.7':
+        raise ImportError('Unsupported PyAPS version')
+
+
 def ensure_era5(install=True):
-    """Exercise the modern CDS/PyAPS imports, including the portable NetCDF reader."""
+    """Install the optional ERA5 packages on first use, then verify them.
+
+    Called only when a project selects ERA5 or the user saves/tests a CDS
+    token: the installers and the updater never install these packages.
+    """
     try:
-        import pyaps3
-        import cdsapi
-        import netCDF4
-        if importlib.metadata.version("pyaps3") != "0.3.7": raise ImportError("Unsupported PyAPS version")
-        from scipy.io import loadmat, savemat
+        check_era5()
+        return
     except (ImportError, OSError) as exc:
         if not install:
             raise RuntimeError('ERA5 requires PyAPS3, CDS API, SciPy and NetCDF4.') from exc
-        subprocess.run([sys.executable, '-m', 'pip', 'install',
-                        '--disable-pip-version-check', '--no-input',
-                        'cdsapi>=0.7.7,<0.8', 'scipy', 'netCDF4>=1.6,<2'], check=True)
-        # PyAPS metadata requires pygrib even though our NetCDF adapter never
-        # imports it. Install only PyAPS itself, with its actual deps above.
-        subprocess.run([sys.executable, '-m', 'pip', 'install', '--no-deps',
-                        '--disable-pip-version-check', '--no-input', 'pyaps3==0.3.7'], check=True)
-        subprocess.run([sys.executable, str(Path(__file__).resolve()), '--era5'], check=True)
+    subprocess.run([sys.executable, '-m', 'pip', 'install',
+                    '--disable-pip-version-check', '--no-input',
+                    'cdsapi>=0.7.7,<0.8', 'scipy', 'netCDF4>=1.6,<2'], check=True)
+    # PyAPS metadata requires pygrib even though our NetCDF adapter never
+    # imports it (and pygrib has no Windows wheels): install PyAPS alone,
+    # its real dependencies come from the line above.
+    subprocess.run([sys.executable, '-m', 'pip', 'install', '--no-deps',
+                    '--disable-pip-version-check', '--no-input', 'pyaps3==0.3.7'], check=True)
+    # Verify in a fresh interpreter: this one may have cached failed imports.
+    subprocess.run([sys.executable, str(Path(__file__).resolve()), '--era5'], check=True)
 
 
 if __name__ == '__main__':
@@ -113,7 +132,8 @@ if __name__ == '__main__':
     args = parser.parse_args()
     try:
         ensure_geotiff(install=args.ensure)
-        if args.era5: ensure_era5(install=args.ensure)
+        if args.era5:
+            ensure_era5(install=args.ensure)
     except (RuntimeError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'{exc}\n')
     extra = '; ERA5 PyAPS/CDS/NetCDF support verified' if args.era5 else ''

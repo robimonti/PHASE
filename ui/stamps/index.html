@@ -110,14 +110,8 @@
             <p id="atmosphere-legend" class="field-help"></p>
             <div id="atmosphere-series"></div>
             <p id="atmosphere-point" class="field-help">Click a PS to inspect its time series.</p>
-            <details><summary>Evaluation metrics by acquisition</summary><div class="atmosphere-table"><table><thead><tr><th>Date</th><th>Evaluation PS</th><th>Before MAD [mm]</th><th>After MAD [mm]</th><th>Before height correlation</th><th>After height correlation</th></tr></thead><tbody id="atmosphere-metrics"></tbody></table></div></details>
-            <p>Lower dispersion is evidence about the evaluation area, not proof that deformation was preserved. Changes between methods are sensitivity indicators, not one-sigma uncertainties.</p>
-            <details><summary>Independent GNSS check (optional)</summary>
-              <p>Click the SAR point nearest the station. Import CSV columns Date (YYYY-MM-DD) and LOSmm. GNSS must already be projected into the SAR LOS and share its spatial reference. No trend or scale is fitted; both series start at zero at their first common date.</p>
-              <label><input id="atmosphere-independent" type="checkbox"> GNSS was not used for calibration and already has compatible LOS and reference.</label>
-              <button id="atmosphere-gnss" class="button secondary">Compare independent LOS GNSS…</button>
-              <div id="atmosphere-gnss-series"></div>
-            </details>
+            <details><summary>Evaluation metrics by acquisition</summary><div class="atmosphere-table"><table><thead><tr><th>Date</th><th>Evaluation PS</th><th>Before MAD [mm]</th><th>After MAD [mm]</th><th>Before height correlation</th><th>After height correlation</th><th>Before height slope [mm/km]</th><th>After height slope [mm/km]</th></tr></thead><tbody id="atmosphere-metrics"></tbody></table></div></details>
+            <p>Lower dispersion is evidence about the evaluation area, not proof that deformation was preserved. A correlation with height can stay high when the remaining signal is tiny: the height slope gives the millimetres per kilometre of height that remain. Changes between methods are sensitivity indicators, not one-sigma uncertainties.</p>
           </div>
         </section>
       </div>

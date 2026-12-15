@@ -56,11 +56,13 @@ classdef App < handle
         TSPickerCleanup = []    % Function closing the picker
 
         % --- Maps ----------------------------------------------------------
-        AtmosphereBusy = false
-        AtmosphereCache = []
         MapTileBusy = false     % A satellite-tile download is in progress
         GridMapSource = []      % Cached radar-grid diagnostics
         GridMapBusy = false     % A radar-grid map operation is running
+
+        % --- Atmospheric assessment -----------------------------------------
+        AtmosphereBusy = false  % A load, comparison or export is running
+        AtmosphereCache = []    % Report of compareAtmosphere for this folder
 
         % --- Export tools (reference area, unwrapping check) -----------------
         SeriesCache = []        % Last export read (path, file date, series)
@@ -210,7 +212,13 @@ classdef App < handle
                 return
             end
 
-            if obj.AtmosphereBusy && ~strcmpi(name,'maptilesrequested'),return;end
+            % While an atmospheric comparison runs (it can take minutes and
+            % keeps MATLAB busy), other actions would race with it. Map tiles
+            % stay allowed; everything else gets a "please wait" answer.
+            if obj.AtmosphereBusy && ~strcmpi(name,'maptilesrequested')
+                obj.replyBusy(name);
+                return
+            end
             try
                 switch lower(name)
                     case 'ready'
@@ -222,23 +230,11 @@ classdef App < handle
                     case 'maptilesrequested'
                         obj.cachePsiTiles(payload);
                     case 'cdsopenlink'
-                        if strcmp(payload.page,'profile')
-                            web('https://cds.climate.copernicus.eu/profile','-browser');
-                        elseif strcmp(payload.page,'licence')
-                            web('https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels?tab=download','-browser');
-                        end
+                        obj.openCdsPage(payload);
                     case 'cdssetup'
-                        if obj.IsRunning,return;end
-                        action=char(string(payload.action));token='';
-                        if isfield(payload,'token'),token=payload.token;end
-                        try
-                            result=phase_stamps.cdsSetup(action,token);
-                        catch
-                            result=struct('ok',false,'message','CDS setup could not be completed. Check Python and user-profile permissions.');
-                        end
-                        token='';payload=[]; %#ok<NASGU>
-                        sendEventToHTMLSource(obj.HTML,'CdsSetupData',result);
-                    case {'atmosphereload','atmospherecompare','atmosphereexport','atmospheregnss'}
+                        if obj.IsRunning, return; end
+                        obj.cdsOperation(payload);
+                    case {'atmosphereload','atmospherecompare','atmosphereexport'}
                         obj.atmosphereOperation(lower(name),payload);
                     case 'refreshgridmap'
                         obj.updateGridMap(payload);
@@ -733,45 +729,64 @@ classdef App < handle
 
         %% Atmospheric correction
         function atmosphereOperation(obj,action,payload)
-            if obj.IsRunning||obj.AtmosphereBusy,return;end
-            obj.AtmosphereBusy=true;
+            %ATMOSPHEREOPERATION Load, compute or export the atmospheric assessment.
+            %   ACTION is atmosphereload, atmospherecompare or atmosphereexport.
+            %   Before a TRAIN run has produced files/atmosphere/current.mat the
+            %   page only gets the PS map, to draw the estimation/evaluation
+            %   areas. Afterwards the report of compareAtmosphere is cached for
+            %   this folder; "compare" recomputes it (re-running StaMPS from
+            %   step 6 without correction in a temporary copy of the step-5
+            %   checkpoint, see compareAtmosphere). PAYLOAD.layer, .epoch and
+            %   .point select what atmosphereView returns. Answers with
+            %   AtmosphereData.
+            %
+            %   See also phase_stamps.compareAtmosphere,
+            %   phase_stamps.atmosphereView, phase_stamps.exportAtmosphere.
+            if obj.IsRunning || obj.AtmosphereBusy, return; end
+            obj.AtmosphereBusy = true;
             try
                 obj.updateFromPayload(payload);
-                current=fullfile(obj.WorkDir,'files','atmosphere','current.mat');
+                current = fullfile(obj.WorkDir,'files','atmosphere','current.mat');
                 if ~isfile(current)
-                    data=phase_stamps.psiAreaMap(obj.Config);
-                    data.ok=true;data.available=false;
-                    data.message='Draw optional stable estimation and independent evaluation areas. Results become available after an unwrapped TRAIN run.';
+                    % No TRAIN run yet: show the PS so the areas can be drawn.
+                    data = phase_stamps.psiAreaMap(obj.Config);
+                    data.ok = true;
+                    data.available = false;
+                    data.message = ['Draw optional stable estimation and independent evaluation ' ...
+                        'areas. Results become available after an unwrapped TRAIN run.'];
                 else
-                    if strcmp(action,'atmospherecompare')
+                    compare = strcmp(action,'atmospherecompare');
+                    if compare
+                        % The comparison runs StaMPS: same runtime and live
+                        % log as a normal processing run.
                         phase_stamps.prepareRuntime(obj.Config);
                         phase_stamps.repairStaMPSCompatibility(obj.Config.installation_folder);
-                        obj.configureLiveLog();obj.beginLiveDiary();
-                        diaryCleanup=onCleanup(@()obj.endLiveDiary()); %#ok<NASGU>
-                        obj.sendState();drawnow;
+                        obj.configureLiveLog();
+                        obj.beginLiveDiary();
+                        diaryCleanup = onCleanup(@()obj.endLiveDiary()); %#ok<NASGU>
+                        obj.sendState();
+                        drawnow;
                     end
-                    if strcmp(action,'atmospherecompare') || isempty(obj.AtmosphereCache)
-                        obj.AtmosphereCache=phase_stamps.compareAtmosphere(obj.WorkDir,strcmp(action,'atmospherecompare'));
+                    if compare || isempty(obj.AtmosphereCache)
+                        obj.AtmosphereCache = phase_stamps.compareAtmosphere(obj.WorkDir,compare);
                     end
-                    report=obj.AtmosphereCache;
-                    layer='before';epoch=1;point=1;
-                    if isfield(payload,'layer'),layer=char(string(payload.layer));end
-                    if isfield(payload,'epoch'),epoch=payload.epoch;end
-                    if isfield(payload,'point'),point=payload.point;end
-                    data=phase_stamps.atmosphereView(report,layer,epoch,point);
-                    data.available=true;
+                    report = obj.AtmosphereCache;
+
+                    % View selection sent by the page (defaults: first epoch,
+                    % first PS, layer before correction).
+                    layer = 'before';
+                    epoch = 1;
+                    point = 1;
+                    if isfield(payload,'layer'), layer = char(string(payload.layer)); end
+                    if isfield(payload,'epoch'), epoch = payload.epoch; end
+                    if isfield(payload,'point'), point = payload.point; end
+                    data = phase_stamps.atmosphereView(report,layer,epoch,point);
+                    data.available = true;
+
                     if strcmp(action,'atmosphereexport')
-                        path=phase_stamps.exportAtmosphere(obj.WorkDir,report);
-                        data.message=['Saved comparison and metrics to ' path '; figures are in EXPORT/figures.'];
-                    elseif strcmp(action,'atmospheregnss')
-                        if ~isfield(payload,'independent')||~payload.independent
-                            error('PHASE:AtmosphereGnssIndependence','Confirm that GNSS was not used for calibration and already shares the SAR LOS sign and spatial reference.');
-                        end
-                        [file,path]=uigetfile('*.csv','Independent LOS GNSS: Date, LOSmm');
-                        if ~isequal(file,0)
-                            data.gnss=phase_stamps.compareAtmosphereGnss(report,fullfile(path,file),data.point);
-                            data.message=sprintf('GNSS: %d dates; RMSE before %.2f mm, after %.2f mm. Series translated at the first common date.',data.gnss.count,data.gnss.beforeRMSEmm,data.gnss.afterRMSEmm);
-                        end
+                        path = phase_stamps.exportAtmosphere(obj.WorkDir,report);
+                        data.message = ['Saved comparison and metrics to ' path ...
+                            '; figures are in EXPORT/figures.'];
                     end
                 end
                 sendEventToHTMLSource(obj.HTML,'AtmosphereData',data);
@@ -779,8 +794,63 @@ classdef App < handle
                 obj.appendLog(['Atmospheric assessment: ' ME.message]);
                 sendEventToHTMLSource(obj.HTML,'AtmosphereData',struct('ok',false,'message',ME.message));
             end
-            obj.AtmosphereBusy=false;
+            obj.AtmosphereBusy = false;
             obj.sendState();
+        end
+
+        function cdsOperation(obj,payload)
+            %CDSOPERATION Save, test or report the Copernicus CDS token.
+            %   PAYLOAD.action is status, save or test; PAYLOAD.token is the
+            %   token typed by the user (save only). The token goes to Python
+            %   through stdin and is never logged. Answers with CdsSetupData.
+            %
+            %   See also phase_stamps.cdsSetup.
+            action = char(string(payload.action));
+            token = '';
+            if isfield(payload,'token'), token = payload.token; end
+            try
+                result = phase_stamps.cdsSetup(action,token);
+            catch ME
+                % Errors raised here never contain the token. A failed
+                % package installation goes to the log in full (pip output);
+                % anything else gets a generic hint.
+                if strcmp(ME.identifier,'PHASE:ERA5Dependencies')
+                    obj.appendLog(ME.message);
+                    message = 'The ERA5 Python packages could not be installed: see the log.';
+                else
+                    message = 'CDS setup could not be completed. Check Python and user-profile permissions.';
+                end
+                result = struct('ok',false,'message',message);
+            end
+            clear token payload
+            sendEventToHTMLSource(obj.HTML,'CdsSetupData',result);
+        end
+
+        function openCdsPage(~,payload)
+            %OPENCDSPAGE Open the CDS profile or the ERA5 licence page in the browser.
+            pages = struct( ...
+                'profile','https://cds.climate.copernicus.eu/profile', ...
+                'licence','https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels?tab=download');
+            page = char(string(payload.page));
+            if isfield(pages,page)
+                web(pages.(page),'-browser');
+            end
+        end
+
+        function replyBusy(obj,name)
+            %REPLYBUSY Tell the page that an atmospheric comparison is running.
+            %   Only events whose page waits for an answer get one; the others
+            %   (state changes, field edits) are simply dropped, as the buttons
+            %   are disabled while state.atmosphereBusy is true.
+            message = 'An atmospheric comparison is running: wait for it to finish.';
+            switch lower(name)
+                case {'atmosphereload','atmospherecompare','atmosphereexport'}
+                    sendEventToHTMLSource(obj.HTML,'AtmosphereData',struct('ok',false,'message',message));
+                case 'cdssetup'
+                    sendEventToHTMLSource(obj.HTML,'CdsSetupData',struct('ok',false,'message',message));
+                otherwise
+                    obj.appendLog(message);
+            end
         end
 
         %% Interface state and logs
@@ -789,7 +859,7 @@ classdef App < handle
             if isempty(obj.HTML) || ~isvalid(obj.HTML), return; end
             state = struct();
             state.kind = 'state';
-            state.atmosphereBusy=obj.AtmosphereBusy;
+            state.atmosphereBusy = obj.AtmosphereBusy;
             state.version = phase_project.displayVersion(obj.InstallRoot);
             state.workDir = obj.WorkDir;
             state.configPath = fullfile(obj.WorkDir, 'input_StaMPS.mat');

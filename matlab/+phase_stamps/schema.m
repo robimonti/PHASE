@@ -89,7 +89,7 @@ items(end+1) = item('unwrap_hold_good_values', 'Hold good values', 'step6', 'cho
 items(end+1) = item('subtr_tropo', 'Subtract troposphere', 'atmosphere', 'choice', '', '', {'y','n'}, false);
 items(end+1) = item('tropo_method', 'Tropospheric method', 'atmosphere', 'choice', '', '', {'a_gacos','a_linear','a_era5'}, false);
 items(end+1) = item('atmosphere_comparison', 'Keep a controlled comparison', 'atmosphere', 'toggle', '', ...
-    'Save a checkpoint before Step 6. Build an independent correction-off branch on demand; this needs extra processing time and disk space.', {}, false);
+    'Off by default. Saves a copy of the Step 5 inputs before Step 6, so that an independent correction-off branch can be built on demand; this needs extra processing time and disk space.', {}, false);
 items(end+1) = item('era5_cache', 'ERA5 cache folder (optional)', 'atmosphere', 'path', '', ...
     'Empty uses your user cache. Configure CDS access in the guided setup below; credentials stay in your user profile, outside projects.', {}, false);
 items(end+1) = item('select_reest_gamma_flag', 'Re-estimate gamma', 'step7', 'choice', '', '', {'y','n'}, true);

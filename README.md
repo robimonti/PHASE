@@ -132,8 +132,15 @@ Neither polygon changes the displacement reference. The two areas must not
 share PS. Leaving the estimation polygon empty retains the whole-AOI linear
 fit; leaving evaluation empty reports insufficient evidence.
 
-With **Keep a controlled comparison**, a run starting at Step 5 or earlier
-saves merged inputs before unwrapping. **Build correction-off comparison**
+Every TRAIN run now unwraps first without correction (Step 6 with
+`subtr_tropo = n`), prepares the correction from that unwrapped phase, then
+runs Step 7 and Steps 6 to the last step with the configured setting. The
+unwrapping, SCLA, SCN and `tca` files of earlier runs are deleted before the
+first unwrapping, so a rerun never reuses a correction computed with other
+settings. Results of reruns can therefore differ slightly from v7.4.
+
+**Keep a controlled comparison** is off by default. When on, a run starting
+at Step 5 or earlier saves merged inputs before unwrapping. **Build correction-off comparison**
 processes a separate branch from those inputs without TRAIN. The original
 run, export and selected PS are preserved. Before that branch is built, the
 page explicitly labels its comparison as export subtraction only: its
@@ -142,11 +149,11 @@ a separate SCN filter and is not included in the atmosphere subtraction.
 
 The map and PS time series show before/after, the actual export subtraction,
 and total pipeline change separately. Evaluation dispersion, height
-correlation and changes in velocities/annual amplitudes are diagnostics,
-not proof of physical correctness or one-sigma uncertainties. An optional
-independent LOS GNSS CSV (`Date`, `LOSmm`) can be compared at the selected PS.
-It must already share the SAR LOS convention and spatial reference and
-must not have been used for calibration. No trend or scale is fitted.
+correlation, slope with height (mm/km) and changes in velocities/annual
+amplitudes are diagnostics, not proof of physical correctness or one-sigma
+uncertainties. The slope matters when the remaining height signal is small:
+a correlation can stay high while only a fraction of a millimetre per
+kilometre is left.
 
 **Export assessment** writes full-resolution arrays, per-acquisition metrics
 and provenance under `EXPORT/files/atmosphere`; editable FIG and PNG plots
@@ -154,7 +161,9 @@ go under `EXPORT/figures`. These products are also copied into the project's
 exports. Runtime checkpoints remain in the processing dataset.
 
 ERA5 requires a CDS account, acceptance of the ERA5 pressure-level licence,
-and a personal access token. Use **Set up ERA5 access** in the Atmospheric correction page: paste the token, then **Verify and save token**. Authentication is checked before the saved token is replaced; **Test saved connection** rechecks it without a weather download. The licence link opens the CDS page for manual acceptance. PHASE stores credentials outside projects in `~/.phase/cds.json` (Windows DPAPI encryption; user-only permissions on macOS/Linux). Existing `~/.cdsapirc` or CDSAPI environment settings are still supported when no PHASE token is saved. The standard legacy file configuration
+and a personal access token. Its Python packages (PyAPS 0.3.7, CDS API,
+NetCDF4, SciPy) are not installed with PHASE: they are installed in the
+PHASE Python the first time a token is saved or tested, or an ERA5 run starts. Use **Set up ERA5 access** in the Atmospheric correction page: paste the token, then **Verify and save token**. Authentication is checked before the saved token is replaced; **Test saved connection** rechecks it without a weather download. The licence link opens the CDS page for manual acceptance. PHASE stores credentials outside projects in `~/.phase/cds.json` (Windows DPAPI encryption; user-only permissions on macOS/Linux). Existing `~/.cdsapirc` or CDSAPI environment settings are still supported when no PHASE token is saved. The standard legacy file configuration
 is `url: https://cds.climate.copernicus.eu/api` and `key: <personal token>`.
 Do not put credentials in the project. PHASE caches verified pressure-level
 NetCDF files per user, interpolates the two UTC hours around each acquisition,

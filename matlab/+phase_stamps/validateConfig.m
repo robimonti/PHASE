@@ -59,17 +59,25 @@ elseif strcmp(cfg.export_atmosphere,'corrected')
             'v-dao; Step 8 is computed but not additionally subtracted.'];
     end
 end
+% Atmospheric correction: method, areas drawn on the map, and a warning
+% when the linear fit would use every PS (height-correlated deformation
+% would be removed with the atmosphere).
 if ~any(strcmp(cfg.tropo_method,{'a_linear','a_gacos','a_era5'}))
-    errors{end+1}='Unsupported TRAIN tropospheric method.';
+    errors{end+1} = 'Unsupported TRAIN tropospheric method.';
 end
-for name={'atmosphere_estimation_polygon','atmosphere_validation_polygon'}
+for name = {'atmosphere_estimation_polygon','atmosphere_validation_polygon'}
     if ~isempty(cfg.(name{1}))
-        try,phase_stamps.validatePsiPolygon(cfg.(name{1}));
-        catch ME,errors{end+1}=ME.message;end
+        try
+            phase_stamps.validatePsiPolygon(cfg.(name{1}));
+        catch ME
+            errors{end+1} = ME.message; %#ok<AGROW>
+        end
     end
 end
-if cfg.train_flag==0 && strcmpi(cfg.subtr_tropo,'y') && strcmp(cfg.tropo_method,'a_linear') && isempty(cfg.atmosphere_estimation_polygon)
-    warnings{end+1}='Linear correction uses the entire AOI. A known stable estimation area is recommended to protect height-correlated deformation.';
+if cfg.train_flag == 0 && strcmpi(cfg.subtr_tropo,'y') && strcmp(cfg.tropo_method,'a_linear') ...
+        && isempty(cfg.atmosphere_estimation_polygon)
+    warnings{end+1} = ['Linear correction uses the entire AOI. A known stable estimation area ' ...
+        'is recommended to protect height-correlated deformation.'];
 end
 selectionMethod = upper(strtrim(char(string(cfg.select_method))));
 if ~any(strcmp(selectionMethod,{'PERCENT','DENSITY'}))

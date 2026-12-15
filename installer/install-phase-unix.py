@@ -28,7 +28,7 @@ import venv
 PHASE_REPO = "https://github.com/robimonti/PHASE.git"
 STAMPS_COMMIT = "7cabf05eddf8ebe8694e5346fe0f9d48aaef4962"
 TRAIN_COMMIT = "6d0273ae67d2a9f07a696b6a14298ef2c31607d8"
-PYTHON_PACKAGES = ("openpyxl", "Pillow", "requests", "asf_search", "shapely", "certifi", "rasterio", "cdsapi>=0.7.7,<0.8", "scipy", "netCDF4>=1.6,<2")
+PYTHON_PACKAGES = ("openpyxl", "Pillow", "requests", "asf_search", "shapely", "certifi", "rasterio")
 MACOS_PSI_TOOLS = (
     "bin/calamp", "bin/cpxsum", "bin/pscphase", "bin/pscdem",
     "bin/psclonlat", "bin/selpsc_patch", "bin/selsbc_patch",
@@ -57,6 +57,7 @@ REQUIRED_FILES = (
     "python/atmosphere/era5_netcdf.py",
     "matlab/+phase_stamps/prepareAtmosphere.m",
     "matlab/+phase_stamps/compareAtmosphere.m",
+    "matlab/+phase_stamps/ensureEra5Dependencies.m",
     "ui/model/index.html",
     "matlab/+phase_hub/App.m",
     "matlab/+phase_project/open.m",
@@ -499,12 +500,10 @@ def install(args: argparse.Namespace) -> dict[str, str]:
                 str(staged_python), "-m", "pip", "install", "--disable-pip-version-check",
                 "--no-input", *PYTHON_PACKAGES
             ], check=True)
-            subprocess.run([str(staged_python), "-m", "pip", "install", "--no-deps",
-                            "--no-input", "pyaps3==0.3.7"], check=True)
             subprocess.run([str(staged_python),
                 str(stage / "engine" / "python" / "scripts" / "reportDependencies.py")], check=True)
             subprocess.run([str(staged_python), str(stage / "engine" /
-                "python/snap2stamps/bin/phase_python_dependencies.py"), "--era5"], check=True)
+                "python/snap2stamps/bin/phase_python_dependencies.py")], check=True)
             installed_python = prefix / "venv" / "bin" / "python"
         write_launcher(stage / "launch-phase.sh", prefix, matlab, gpt, installed_python)
         if system == "macos":

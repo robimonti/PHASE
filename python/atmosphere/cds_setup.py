@@ -1,4 +1,16 @@
-"""Private CDS setup for PHASE. Tokens travel only on stdin and stay per user."""
+"""Copernicus CDS token setup for the ERA5 correction of PHASE.
+
+Called by matlab/+phase_stamps/cdsSetup.m as
+
+    python cds_setup.py status|save|test
+
+and prints one JSON line {ok, message, configured?, source?}. For 'save' the
+token is read from stdin as {"token": ...}: it never appears on a command
+line, in a project or in a log. It is stored in ~/.phase/cds.json, protected
+with Windows DPAPI or readable only by the user elsewhere, and only after the
+CDS server accepted it. An existing CDS setup (CDSAPI_KEY or ~/.cdsapirc) is
+used when PHASE has no token of its own; it is never modified.
+"""
 import argparse
 import base64
 import contextlib
@@ -13,6 +25,7 @@ CDS_URL = 'https://cds.climate.copernicus.eu/api'
 
 
 def config_path():
+    """PHASE's own CDS configuration, in the user profile."""
     return Path.home() / '.phase' / 'cds.json'
 
 
@@ -36,6 +49,7 @@ def protect(data, decrypt=False):
 
 
 def saved_token():
+    """Token saved by PHASE for this user and system, or None."""
     path = config_path()
     if not path.is_file():
         return None
@@ -71,6 +85,7 @@ def store_token(token):
 
 
 def resolved_token():
+    """PHASE's token, else the one of the existing CDS configuration."""
     token = saved_token()
     if token:
         return token
@@ -98,14 +113,25 @@ def authenticate(token=None):
 
 
 def status():
+    """Say whether a token is configured, without contacting CDS."""
     own = config_path().is_file()
-    external = bool(os.environ.get('CDSAPI_KEY')) or Path(os.environ.get('CDSAPI_RC', str(Path.home()/'.cdsapirc'))).is_file()
-    return {'ok': True, 'configured': own or external,
-            'source': 'PHASE user profile' if own else ('Existing CDS configuration' if external else 'Not configured'),
-            'message': 'A configuration is present; test the connection to verify authentication.' if own or external else 'Paste your CDS personal access token to configure ERA5.'}
+    rc_file = Path(os.environ.get('CDSAPI_RC', str(Path.home() / '.cdsapirc')))
+    external = bool(os.environ.get('CDSAPI_KEY')) or rc_file.is_file()
+    if own:
+        source = 'PHASE user profile'
+    elif external:
+        source = 'Existing CDS configuration'
+    else:
+        source = 'Not configured'
+    if own or external:
+        message = 'A configuration is present; test the connection to verify authentication.'
+    else:
+        message = 'Paste your CDS personal access token to configure ERA5.'
+    return {'ok': True, 'configured': own or external, 'source': source, 'message': message}
 
 
 def run(action, token=None):
+    """Perform ACTION ('status', 'save' or 'test') and return the JSON answer."""
     if action == 'status':
         return status()
     if action == 'save':

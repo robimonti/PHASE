@@ -1,7 +1,8 @@
 function destination = publishExports(workDir)
 %PUBLISHEXPORTS Copy the StaMPS exports into the project exports folder.
 %   DESTINATION = phase_stamps.publishExports(WORKDIR) copies the
-%   files of WORKDIR/EXPORT (and psi_area.json, if any) to
+%   files of WORKDIR/EXPORT, its files/ and figures/ sub-folders (atmospheric
+%   assessment) and psi_area.json, if any, to
 %   <project exports>/<dataset name> and returns that folder. Outside a
 %   PHASE project nothing is copied and DESTINATION is ''.
 %
@@ -29,8 +30,9 @@ for k = 1:numel(files)
             'Could not publish %s: %s',files(k).name,message);
     end
 end
-for name={'files','figures'}
-    folder=fullfile(source,name{1});
+% Sub-folders written by the atmospheric assessment (exportAtmosphere).
+for name = {'files','figures'}
+    folder = fullfile(source,name{1});
     if isfolder(folder)
         copyfile(folder,fullfile(destination,name{1}),'f');
     end

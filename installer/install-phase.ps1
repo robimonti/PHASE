@@ -470,7 +470,7 @@ function Install-PythonPackages {
         [Parameter(Mandatory)] [scriptblock]$StatusCallback
     )
     # Existing Python installations need the same dependency check as new ones.
-    $probeCode = 'import openpyxl; import PIL.Image; import requests; import asf_search; import shapely; import certifi; import rasterio; import pyaps3; import cdsapi; import netCDF4'
+    $probeCode = 'import openpyxl; import PIL.Image; import requests; import asf_search; import shapely; import certifi; import rasterio'
     $probe = Start-Process -FilePath $PythonExe -ArgumentList '-c', ('"' + $probeCode + '"') -Wait -PassThru -NoNewWindow
     if ($probe.ExitCode -eq 0) {
         & $StatusCallback '[OK] Python packages, including Pillow for Excel images, are available.'
@@ -481,13 +481,10 @@ function Install-PythonPackages {
     #   requests    -> download HTTP
     #   asf_search  -> ricerca e download dati SAR da ASF (Sentinel-1)
     #   shapely     -> geometrie / footprint AOI
-    $packages = @('openpyxl', 'Pillow', 'requests', 'asf_search', 'shapely', 'certifi', 'rasterio', 'cdsapi>=0.7.7,<0.8', 'scipy', 'netCDF4>=1.6,<2', 'pyaps3==0.3.7')
+    $packages = @('openpyxl', 'Pillow', 'requests', 'asf_search', 'shapely', 'certifi', 'rasterio')
     foreach ($pkg in $packages) {
         & $StatusCallback "pip install $pkg..."
-        $pipArgs = @('-m', 'pip', 'install', '--disable-pip-version-check', '--no-input')
-        if ($pkg -like 'pyaps3*') { $pipArgs += '--no-deps' }
-        $pipArgs += $pkg
-        $proc = Start-Process -FilePath $PythonExe -ArgumentList $pipArgs -Wait -PassThru -NoNewWindow
+        $proc = Start-Process -FilePath $PythonExe -ArgumentList '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', $pkg -Wait -PassThru -NoNewWindow
         if ($proc.ExitCode -ne 0) {
             throw "pip install $pkg fallito con exit code $($proc.ExitCode)"
         }
@@ -2606,6 +2603,7 @@ function Assert-PhaseStandaloneRuntime {
         'ui\stamps\atmosphere.js',
         'matlab\+phase_stamps\prepareAtmosphere.m',
         'matlab\+phase_stamps\compareAtmosphere.m',
+        'matlab\+phase_stamps\ensureEra5Dependencies.m',
         'python\snap2stamps\java\PhaseCskGeometry.class',
         'python\snap2stamps\java\PhaseCskGeometry.java',
         'python\snap2stamps\java\PhaseCskGeometry.build.json',
@@ -2699,7 +2697,7 @@ function Invoke-FullSetup {
     $probe = Start-Process -FilePath $Script:State.PythonExe -ArgumentList ('"' + $reportProbe + '"'), '--ensure' -Wait -PassThru -NoNewWindow
     if ($probe.ExitCode -ne 0) { throw 'Python cannot embed Excel report images. Check the selected interpreter and dependency installation.' }
     $qualityProbe = Join-Path $phaseDir 'python\snap2stamps\bin\phase_python_dependencies.py'
-    $probe = Start-Process -FilePath $Script:State.PythonExe -ArgumentList ('"' + $qualityProbe + '"'), '--ensure', '--era5' -Wait -PassThru -NoNewWindow
+    $probe = Start-Process -FilePath $Script:State.PythonExe -ArgumentList ('"' + $qualityProbe + '"'), '--ensure' -Wait -PassThru -NoNewWindow
     if ($probe.ExitCode -ne 0) { throw 'Python cannot write GeoTIFF quality maps. Check the selected interpreter and dependency installation.' }
     Update-Task -Key 'clone-phase' -Status 'done'
     Add-SetupLog "[OK] PHASE cloned at $phaseDir"

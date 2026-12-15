@@ -2,12 +2,31 @@
 
 ## v7.5.0 — Unreleased
 
-- Added guided CDS token setup, authentication testing and per-user credential storage; tokens are passed to Python over stdin and are never saved in project configuration, exports or command arguments.
-
-- Added controlled PSI atmospheric comparisons from frozen merged Step 5 inputs, with an isolated correction-off StaMPS branch.
-- Added separate linear estimation and independent evaluation polygons, map/time-series inspection, optional independent LOS GNSS checks and explicit assessment export.
-- Added optional ERA5 CDS/PyAPS provider with hourly interpolation, per-point incidence, verified NetCDF cache and acquisition/provenance checks; dependencies are prepared by installers, updater and feature preflight.
-- Fixed the inverted stable-area exclusion mask in the pinned TRAIN linear estimator; retained the original least-squares model and an original-source backup.
+- Changed the TRAIN processing sequence: every run with tropospheric
+  correction now unwraps first without correction (Step 6 with
+  `subtr_tropo = n`), prepares the correction, then runs Step 7 and Steps 6
+  to the last step as configured. Unwrapping, SCLA, SCN and `tca` files of
+  earlier runs are deleted before the first unwrapping, so reruns may differ
+  slightly from v7.4.
+- Added separate linear estimation and independent evaluation polygons, with
+  map and time-series inspection and an explicit assessment export.
+- Added an optional controlled comparison (off by default): Step 5 inputs are
+  saved before unwrapping and an isolated correction-off StaMPS branch can be
+  built on demand.
+- Added per-acquisition evaluation metrics: dispersion, correlation and slope
+  with height (mm/km), removed RMS; per-PS velocity and annual-amplitude
+  changes as sensitivity indicators.
+- Added the optional ERA5 provider (CDS / PyAPS) with hourly interpolation,
+  per-PS incidence, a verified NetCDF cache, parallel CDS requests and
+  acquisition-time provenance. Its Python packages are installed on first use,
+  not by the installers or the updater. ERA5 errors name the cause (e.g. the
+  dataset licence not accepted) without echoing CDS messages.
+- Added guided CDS token setup, authentication testing and per-user
+  credential storage; tokens are passed to Python over stdin and are never
+  saved in project configuration, exports or command arguments.
+- Fixed the inverted stable-area exclusion mask in the pinned TRAIN linear
+  estimator; retained the original least-squares model and an original-source
+  backup.
 - Updated application and installer development version labels to v7.5.0.
 
 ## v7.4.1 — 2026-12-15

@@ -22,6 +22,7 @@ tests = {
     'phase_stamps.seriesExportSelfTest'
     'phase_stamps.rereferenceSelfTest'
     'phase_stamps.unwrapJumpsSelfTest'
+    'phase_stamps.atmosphereSelfTest'
     'phase_model.selfTest'
     'phase_model.geoSplinterSelfTest'
     'phase_model.scientificSelfTest'

@@ -25,6 +25,9 @@ const PhaseUI = {
   atmosphereView: null,
 };
 
+/** Names shown for the TRAIN tropospheric methods (tropo_method). */
+const TROPO_METHOD_LABELS = {a_linear: "Linear height–phase", a_gacos: "GACOS", a_era5: "ERA5 (CDS / PyAPS)"};
+
 /** uihtml entry point: connect the MATLAB bridge and request the first state. */
 function setup(htmlComponent) {
   PhaseUI.bridge = htmlComponent;
@@ -100,13 +103,14 @@ function wireStaticControls() {
 function receiveState(state) {
   if (!state || state.kind !== "state") return;
   const wasRunning = Boolean(PhaseUI.state?.running);
-  const wasAtmosphereBusy=Boolean(PhaseUI.state?.atmosphereBusy);
+  const wasAtmosphereBusy = Boolean(PhaseUI.state?.atmosphereBusy);
   PhaseUI.state = state;
   PhaseUI.schema = state.schema || { groups: [], items: [] };
   PhaseUI.config = { ...(state.config || {}) };
   PhaseUI.localDirty = Boolean(state.dirty);
   PhaseUI.detected = new Set(asArray(state.detectedFields));
   PhaseUI.logs = asArray(state.logs);
+  // An atmospheric comparison runs StaMPS too: its log starts like a run's.
   if ((!wasRunning && state.running) || (!wasAtmosphereBusy && state.atmosphereBusy)) {
     PhaseUI.liveRaw = "";
     PhaseUI.liveLines = [];
@@ -185,7 +189,7 @@ function switchPage(id) {
 
 /** Show the active page: settings form, run monitor or one of the tool pages. */
 function renderPage() {
-  byId("atmosphere-panel").classList.add("hidden");
+  byId("atmosphere-panel").classList.add("hidden"); // shown below on the atmosphere group only
   ["form-page", "run-page", "ts-page", "grid-page", "reference-page", "unwrap-page"].forEach(id => byId(id).classList.remove("active"));
   if (PhaseUI.active === "grid") { byId("grid-page").classList.add("active"); PhaseUI.gridView?.show(); return; }
   if (PhaseUI.active === "reference") { byId("reference-page").classList.add("active"); PhaseUI.referenceView?.show(); return; }
@@ -206,9 +210,11 @@ function renderPage() {
   const areaControls = byId("area-controls"); areaControls.innerHTML = "";
   items.forEach(item => (item.type === "area" ? areaControls : grid).appendChild(createField(item)));
   renderAreaMap(group.id);
-  byId("atmosphere-panel").classList.toggle("hidden", group.id!=="atmosphere");
-  if(group.id==="atmosphere") {
-    byId("form-page").insertBefore(byId("atmosphere-panel"),byId("form-page").querySelector(".page-controls"));
+  // The Atmospheric correction group adds the areas map, the CDS setup and
+  // the controlled comparison below its settings.
+  byId("atmosphere-panel").classList.toggle("hidden", group.id !== "atmosphere");
+  if (group.id === "atmosphere") {
+    byId("form-page").insertBefore(byId("atmosphere-panel"), byId("form-page").querySelector(".page-controls"));
     PhaseUI.atmosphereView?.show();
   }
   const index = PhaseUI.schema.groups.findIndex(candidate => candidate.id === group.id);
@@ -248,7 +254,7 @@ function createField(item) {
       element.value = String(option);
       element.textContent = item.id === "export_atmosphere"
         ? (option === "corrected" ? "Corrected (TRAIN or Step 8)" : "Standard (v-do)")
-        : (item.id==="tropo_method" ? ({a_linear:"Linear height–phase",a_gacos:"GACOS",a_era5:"ERA5 (CDS / PyAPS)"}[option]||String(option)) : String(option));
+        : (item.id === "tropo_method" ? (TROPO_METHOD_LABELS[option] || String(option)) : String(option));
       control.appendChild(element);
     });
     control.value = textValue(PhaseUI.config[item.id]);
@@ -283,7 +289,7 @@ function createField(item) {
   control.addEventListener("input", markDirty);
   control.addEventListener("change", () => {
     markDirty();
-    if (["select_method","tropo_method","train_enabled"].includes(item.id)) renderPage();
+    if (["select_method", "tropo_method", "train_enabled"].includes(item.id)) renderPage();
   });
 
   if (item.type === "path") {
@@ -327,7 +333,7 @@ function markDirty() {
 
 /** Hide the random-selection field that does not apply to the selection method. */
 function isItemVisible(item) {
-  if(item.id==="era5_cache") return PhaseUI.config.tropo_method==="a_era5";
+  if (item.id === "era5_cache") return PhaseUI.config.tropo_method === "a_era5";
   if (item.id === "percent_rand") {
     return textValue(PhaseUI.config.select_method).toUpperCase() !== "DENSITY";
   }
@@ -600,7 +606,7 @@ function updateAreaMessage() {
 
 /** False (with a notice) while a PSI polygon is still being drawn. */
 function areaDrawingFinished() {
-  if(PhaseUI.atmosphereView?.map.drawing){toast("Finish or cancel the atmospheric area polygon before saving or starting.");return false;}
+  if (PhaseUI.atmosphereView?.map.drawing) { toast("Finish or cancel the atmospheric area polygon before saving or starting."); return false; }
   if (PhaseUI.areaMap?.drawing) { toast("Finish or cancel the PSI polygon before saving or starting."); return false; }
   return true;
 }

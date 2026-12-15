@@ -10,16 +10,18 @@ if nargin < 2 || isempty(base)
     base = phase_stamps.defaultConfig();
 end
 cfg = base;
+% Atmospheric areas: [lon lat] vertex lists drawn on the map (a JSON
+% array of pairs arrives as a cell array).
 for name = {'atmosphere_estimation_polygon','atmosphere_validation_polygon'}
     if isfield(ui,name{1})
-        value=ui.(name{1});
-        if iscell(value),value=cell2mat(value);end
-        if isempty(value),value=zeros(0,2);end
-        cfg.(name{1})=double(value);
+        value = ui.(name{1});
+        if iscell(value), value = cell2mat(value); end
+        if isempty(value), value = zeros(0,2); end
+        cfg.(name{1}) = double(value);
     end
 end
 if isfield(ui,'atmosphere_comparison')
-    cfg.atmosphere_comparison=logicalValue(ui,'atmosphere_comparison');
+    cfg.atmosphere_comparison = logicalValue(ui,'atmosphere_comparison');
 end
 if isfield(ui,'psi_polygon')
     value=ui.psi_polygon;
