@@ -2,6 +2,7 @@
 import argparse
 import importlib
 import importlib.util
+import importlib.metadata
 import os
 from pathlib import Path
 import subprocess
@@ -84,12 +85,36 @@ def ensure_geotiff(install=True):
                            f'in {sys.executable}: {exc}') from exc
 
 
+def ensure_era5(install=True):
+    """Exercise the modern CDS/PyAPS imports, including the portable NetCDF reader."""
+    try:
+        import pyaps3
+        import cdsapi
+        import netCDF4
+        if importlib.metadata.version("pyaps3") != "0.3.7": raise ImportError("Unsupported PyAPS version")
+        from scipy.io import loadmat, savemat
+    except (ImportError, OSError) as exc:
+        if not install:
+            raise RuntimeError('ERA5 requires PyAPS3, CDS API, SciPy and NetCDF4.') from exc
+        subprocess.run([sys.executable, '-m', 'pip', 'install',
+                        '--disable-pip-version-check', '--no-input',
+                        'cdsapi>=0.7.7,<0.8', 'scipy', 'netCDF4>=1.6,<2'], check=True)
+        # PyAPS metadata requires pygrib even though our NetCDF adapter never
+        # imports it. Install only PyAPS itself, with its actual deps above.
+        subprocess.run([sys.executable, '-m', 'pip', 'install', '--no-deps',
+                        '--disable-pip-version-check', '--no-input', 'pyaps3==0.3.7'], check=True)
+        subprocess.run([sys.executable, str(Path(__file__).resolve()), '--era5'], check=True)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--ensure', action='store_true')
+    parser.add_argument('--era5', action='store_true', help='Check optional ERA5 support')
     args = parser.parse_args()
     try:
         ensure_geotiff(install=args.ensure)
-    except RuntimeError as exc:
+        if args.era5: ensure_era5(install=args.ensure)
+    except (RuntimeError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f'{exc}\n')
-    print(f'GeoTIFF support ready: Rasterio/NumPy write and read verified ({sys.executable}).')
+    extra = '; ERA5 PyAPS/CDS/NetCDF support verified' if args.era5 else ''
+    print(f'GeoTIFF support ready: Rasterio/NumPy write and read verified{extra} ({sys.executable}).')

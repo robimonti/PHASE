@@ -10,6 +10,17 @@ if nargin < 2 || isempty(base)
     base = phase_stamps.defaultConfig();
 end
 cfg = base;
+for name = {'atmosphere_estimation_polygon','atmosphere_validation_polygon'}
+    if isfield(ui,name{1})
+        value=ui.(name{1});
+        if iscell(value),value=cell2mat(value);end
+        if isempty(value),value=zeros(0,2);end
+        cfg.(name{1})=double(value);
+    end
+end
+if isfield(ui,'atmosphere_comparison')
+    cfg.atmosphere_comparison=logicalValue(ui,'atmosphere_comparison');
+end
 if isfield(ui,'psi_polygon')
     value=ui.psi_polygon;
     if iscell(value),value=cell2mat(value);end
@@ -26,7 +37,7 @@ textFields = {'installation_folder','project_path','master_date','export_name', 
     'unwrap_spatial_cost_func_flag','unwrap_prefilter_flag','unwrap_patch_phase', ...
     'unwrap_la_error_flag','unwrap_hold_good_values','subtr_tropo','tropo_method', ...
     'select_reest_gamma_flag','scla_deramp','scla_method','scn_kriging_flag', ...
-    'ph_output','stamps_first_step','stamps_last_step','export_atmosphere','psi_area_mode'};
+    'ph_output','stamps_first_step','stamps_last_step','export_atmosphere','psi_area_mode','era5_cache'};
 for k = 1:numel(textFields)
     name = textFields{k};
     if isfield(ui, name)

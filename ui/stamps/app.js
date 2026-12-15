@@ -22,6 +22,7 @@ const PhaseUI = {
   gridView: null,
   referenceView: null,
   unwrapView: null,
+  atmosphereView: null,
 };
 
 /** uihtml entry point: connect the MATLAB bridge and request the first state. */
@@ -40,7 +41,9 @@ function setup(htmlComponent) {
     PhaseUI.gridView?.map.retryTiles(asArray(event.Data.keys));
     PhaseUI.referenceView?.map.retryTiles(asArray(event.Data.keys));
     PhaseUI.unwrapView?.map.retryTiles(asArray(event.Data.keys));
+    PhaseUI.atmosphereView?.map.retryTiles(asArray(event.Data.keys));
   });
+  htmlComponent.addEventListener("AtmosphereData", event => PhaseUI.atmosphereView?.receive(event.Data));
   htmlComponent.addEventListener("RadarGridMap", event => PhaseUI.gridView?.receive(event.Data));
   htmlComponent.addEventListener("RadarGridExport", event => PhaseUI.gridView?.exported(event.Data));
   htmlComponent.addEventListener("ReferenceData", event => PhaseUI.referenceView?.receive(event.Data));
@@ -79,6 +82,7 @@ function wireStaticControls() {
   PhaseUI.gridView = new PhaseRadarGridView(send);
   PhaseUI.referenceView = new PhaseReferenceView(send);
   PhaseUI.unwrapView = new PhaseUnwrapView(send);
+  PhaseUI.atmosphereView = new PhaseAtmosphereView(send);
   byId("psi-draw").addEventListener("click", () => PhaseUI.areaMap.startDrawing());
   byId("psi-finish").addEventListener("click", () => PhaseUI.areaMap.finishDrawing());
   byId("psi-clear").addEventListener("click", () => {
@@ -95,13 +99,14 @@ function wireStaticControls() {
 function receiveState(state) {
   if (!state || state.kind !== "state") return;
   const wasRunning = Boolean(PhaseUI.state?.running);
+  const wasAtmosphereBusy=Boolean(PhaseUI.state?.atmosphereBusy);
   PhaseUI.state = state;
   PhaseUI.schema = state.schema || { groups: [], items: [] };
   PhaseUI.config = { ...(state.config || {}) };
   PhaseUI.localDirty = Boolean(state.dirty);
   PhaseUI.detected = new Set(asArray(state.detectedFields));
   PhaseUI.logs = asArray(state.logs);
-  if (!wasRunning && state.running) {
+  if ((!wasRunning && state.running) || (!wasAtmosphereBusy && state.atmosphereBusy)) {
     PhaseUI.liveRaw = "";
     PhaseUI.liveLines = [];
     PhaseUI.runStartedAt = Date.now();
@@ -117,6 +122,7 @@ function receiveState(state) {
   PhaseUI.gridView?.setState(state);
   PhaseUI.referenceView?.setState(state);
   PhaseUI.unwrapView?.setState(state);
+  PhaseUI.atmosphereView?.setState(state);
   renderAll();
   syncLiveLogPolling();
 }
@@ -178,6 +184,7 @@ function switchPage(id) {
 
 /** Show the active page: settings form, run monitor or one of the tool pages. */
 function renderPage() {
+  byId("atmosphere-panel").classList.add("hidden");
   ["form-page", "run-page", "ts-page", "grid-page", "reference-page", "unwrap-page"].forEach(id => byId(id).classList.remove("active"));
   if (PhaseUI.active === "grid") { byId("grid-page").classList.add("active"); PhaseUI.gridView?.show(); return; }
   if (PhaseUI.active === "reference") { byId("reference-page").classList.add("active"); PhaseUI.referenceView?.show(); return; }
@@ -198,6 +205,11 @@ function renderPage() {
   const areaControls = byId("area-controls"); areaControls.innerHTML = "";
   items.forEach(item => (item.type === "area" ? areaControls : grid).appendChild(createField(item)));
   renderAreaMap(group.id);
+  byId("atmosphere-panel").classList.toggle("hidden", group.id!=="atmosphere");
+  if(group.id==="atmosphere") {
+    byId("form-page").insertBefore(byId("atmosphere-panel"),byId("form-page").querySelector(".page-controls"));
+    PhaseUI.atmosphereView?.show();
+  }
   const index = PhaseUI.schema.groups.findIndex(candidate => candidate.id === group.id);
   byId("previous-section").disabled = index <= 0;
   byId("next-section").disabled = index >= PhaseUI.schema.groups.length - 1;
@@ -235,7 +247,7 @@ function createField(item) {
       element.value = String(option);
       element.textContent = item.id === "export_atmosphere"
         ? (option === "corrected" ? "Corrected (TRAIN or Step 8)" : "Standard (v-do)")
-        : String(option);
+        : (item.id==="tropo_method" ? ({a_linear:"Linear height–phase",a_gacos:"GACOS",a_era5:"ERA5 (CDS / PyAPS)"}[option]||String(option)) : String(option));
       control.appendChild(element);
     });
     control.value = textValue(PhaseUI.config[item.id]);
@@ -270,7 +282,7 @@ function createField(item) {
   control.addEventListener("input", markDirty);
   control.addEventListener("change", () => {
     markDirty();
-    if (item.id === "select_method") renderPage();
+    if (["select_method","tropo_method","train_enabled"].includes(item.id)) renderPage();
   });
 
   if (item.type === "path") {
@@ -314,6 +326,7 @@ function markDirty() {
 
 /** Hide the random-selection field that does not apply to the selection method. */
 function isItemVisible(item) {
+  if(item.id==="era5_cache") return PhaseUI.config.tropo_method==="a_era5";
   if (item.id === "percent_rand") {
     return textValue(PhaseUI.config.select_method).toUpperCase() !== "DENSITY";
   }
@@ -332,9 +345,9 @@ function renderStatus() {
   byId("status-title").textContent = dirty && status !== "running" ? "Unsaved" : status;
   byId("status-detail").textContent = dirty && status !== "running" ? "Changes will be saved on Start" : detail;
   byId("dirty-banner").classList.toggle("hidden", !dirty || PhaseUI.state?.running);
-  byId("start-button").disabled = Boolean(PhaseUI.state?.running);
-  byId("save-button").disabled = PhaseUI.state?.running;
-  byId("load-button").disabled = PhaseUI.state?.running;
+  byId("start-button").disabled = Boolean(PhaseUI.state?.running || PhaseUI.state?.atmosphereBusy);
+  byId("save-button").disabled = PhaseUI.state?.running || PhaseUI.state?.atmosphereBusy;
+  byId("load-button").disabled = PhaseUI.state?.running || PhaseUI.state?.atmosphereBusy;
   const first = Number(PhaseUI.config.stamps_first_step || 1);
   const last = Number(PhaseUI.config.stamps_last_step || 7);
   const width = Math.max(0, Math.min(100, ((last - first + 1) / 8) * 100));
@@ -403,7 +416,7 @@ function updateLogCount(count = null) {
 function syncLiveLogPolling() {
   const url = PhaseUI.state?.liveLogUrl;
   if (!url) return;
-  if (PhaseUI.state?.running) {
+  if (PhaseUI.state?.running || PhaseUI.state?.atmosphereBusy) {
     if (!PhaseUI.liveTimer) {
       pollLiveLog();
       PhaseUI.liveTimer = window.setInterval(pollLiveLog, 500);
@@ -586,6 +599,7 @@ function updateAreaMessage() {
 
 /** False (with a notice) while a PSI polygon is still being drawn. */
 function areaDrawingFinished() {
+  if(PhaseUI.atmosphereView?.map.drawing){toast("Finish or cancel the atmospheric area polygon before saving or starting.");return false;}
   if (PhaseUI.areaMap?.drawing) { toast("Finish or cancel the PSI polygon before saving or starting."); return false; }
   return true;
 }

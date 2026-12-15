@@ -28,3 +28,19 @@ downloads the pinned forks and runtime dependencies during installation.
 PHASE's free release does not grant a commercial-use licence for Triangle or
 the restricted portions of SNAPHU. Consult their original licence files
 before redistributing or using those programs commercially.
+
+### Optional ERA5 atmosphere provider
+
+PHASE uses [PyAPS 0.3.7](https://github.com/insarlab/PyAPS) (GPL-3.0-or-later)
+for pressure-to-height interpolation and hydrostatic/wet propagation delays;
+see Jolivet et al. (2011), DOI: 10.1029/2011GL048757. PyAPS is installed from
+PyPI, separately from the PHASE source. A process-local NetCDF input adapter
+uses the PyAPS reader interface; it leaves the physical operators unchanged.
+PyAPS is installed with `--no-deps`, with its used dependencies installed
+explicitly, because PHASE reads CDS NetCDF and does not use PyAPS' pygrib
+reader (which lacks Windows pip wheels). This adapter requires PyAPS 0.3.7.
+
+ERA5 is obtained from the Copernicus Climate Data Store through `cdsapi`.
+Users must accept the [dataset licence](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels)
+and configure their own CDS account. Weather-data licences and attribution
+requirements remain applicable to downloaded and derived products.

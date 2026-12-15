@@ -1,5 +1,13 @@
 # Changelog
 
+## v7.5.0 — Unreleased
+
+- Added controlled PSI atmospheric comparisons from frozen merged Step 5 inputs, with an isolated correction-off StaMPS branch.
+- Added separate linear estimation and independent evaluation polygons, map/time-series inspection, optional independent LOS GNSS checks and explicit assessment export.
+- Added optional ERA5 CDS/PyAPS provider with hourly interpolation, per-point incidence, verified NetCDF cache and acquisition/provenance checks; dependencies are prepared by installers, updater and feature preflight.
+- Fixed the inverted stable-area exclusion mask in the pinned TRAIN linear estimator; retained the original least-squares model and an original-source backup.
+- Updated application and installer development version labels to v7.5.0.
+
 ## v7.4.1 — 2026-12-15
 
 - Route the 1D covariance choices to STC1D Automatic and Custom, and retain

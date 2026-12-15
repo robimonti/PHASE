@@ -44,6 +44,16 @@ workDirCleanup = onCleanup(@() restoreWorkDir(app.WorkDir)); %#ok<NASGU>
 
         %% ------------------ IMPORT OF THE REQUIRED VARIABLES --------------------
 
+        atmosphereCfg=phase_stamps.loadConfig(app.WorkDir);
+        atmosphereFolder=fullfile(app.WorkDir,'files','atmosphere');
+        for atmosphereName={'current.mat','comparison.mat'}
+            atmosphereFile=fullfile(atmosphereFolder,atmosphereName{1});
+            if isfile(atmosphereFile),delete(atmosphereFile);end
+        end
+        if str2double(atmosphereCfg.stamps_first_step)>5 || ~atmosphereCfg.atmosphere_comparison
+            atmosphereFile=fullfile(atmosphereFolder,'checkpoint');
+            if isfolder(atmosphereFile),rmdir(atmosphereFile,'s');end
+        end
         load('input_StaMPS.mat', 'stamps_preparation', 'installation_folder', 'project_path', 'amplitude_threshold', 'master_date', 'export_name', 'time_span', 'weed_time_win', 'unwrap_time_win', 'scn_time_win', ...
             'year_0', 'month_0', 'day_0', 'utc_time', 'train_flag', 'stamps_first_step', 'stamps_last_step', ...
             'n_cores', 'heading', 'lambda', 'max_topo_err', 'filter_grid_size', 'filter_weighting', ...
@@ -666,14 +676,30 @@ end % source all the softwares and prepare the data
                         end
                         clear psver_tmp
                     end
-                    stamps(stamps_first_step,6); % execute StaMPS steps from first step to 6
+                    % Freeze merged inputs before TRAIN can influence unwrapping.
+                    % Both branches start without previous-run atmospheric/SCLA caches.
+                    if stamps_first_step<=5
+                        stamps(stamps_first_step,5);
+                        if atmosphereCfg.atmosphere_comparison
+                            phase_stamps.atmosphereCheckpoint(cd_fullpath,atmosphereCfg);
+                        end
+                    elseif atmosphereCfg.atmosphere_comparison
+                        updateOutput(app,'Controlled comparison: restart at Step 5 or earlier to create a fresh pre-unwrapping checkpoint.');
+                    end
+                    phase_stamps.resetAtmosphereProducts(cd_fullpath);
+                    setparm('subtr_tropo','n');
+                    stamps(6,6);
+                    setparm('subtr_tropo',subtr_tropo);
 
                     if contains(tropo_method, 'a_linear')
 
-                        aps_linear; % to apply the TRAIN tropospheric correction
+                        phase_stamps.prepareAtmosphere(cd_fullpath,atmosphereCfg);
 
+                    elseif strcmp(tropo_method,'a_era5')
+                        phase_stamps.prepareAtmosphere(cd_fullpath,atmosphereCfg);
                     elseif contains(tropo_method, 'a_gacos')
-
+                        phaseVersion=load(fullfile(cd_fullpath,'psver.mat'));
+                        phase_stamps.configureTrain(cd_fullpath,atmosphereCfg,phaseVersion.psver);
                         mkdir(strcat(cd, '/GACOS'));
                         setparm_aps('gacos_datapath', strcat(cd, '/GACOS'));
                         setparm_aps('UTC_sat', utc_time);
@@ -832,6 +858,9 @@ end % source all the softwares and prepare the data
                     end
                     tca_path = fullfile(cd_fullpath, tca_name);
                     tca_field = ['ph_tropo_' regexprep(strtrim(tropo_method), '^a_', '')];
+                    if any(strcmp(tropo_method,{'a_linear','a_era5'}))
+                        phase_stamps.prepareAtmosphere(cd_fullpath,atmosphereCfg);
+                    end
                     tca_vars = {};
                     if exist(tca_path, 'file') == 2
                         tca_vars = who('-file', tca_path);
@@ -848,6 +877,7 @@ end % source all the softwares and prepare the data
                                  tca_path, gacosFolder);
                         end
                         updateOutput(app, ['Rebuilding missing GACOS correction before StaMPS step 7: ' tca_path]);
+                        phase_stamps.configureTrain(cd_fullpath,atmosphereCfg,psver_tca.psver);
                         setparm_aps('gacos_datapath', gacosFolder);
                         setparm_aps('UTC_sat', utc_time);
                         setparm_aps('lambda', lambda, 1);
@@ -949,6 +979,9 @@ end % source all the softwares and prepare the data
                 new_days_name = 'day_var';
                 eval([new_days_name ' = loaded_ps_ts.day;']);
                 load(['ps_plot_ts_' exportValueType '.mat'], 'bperp', 'ifg_list', 'lambda', 'lonlat', 'master_day', 'n_ps', 'ph_mm', 'ref_ps', 'unwrap_ifg_index');
+            end
+            if tropo_correction_enabled
+                phase_stamps.recordAtmosphere(cd_fullpath,atmosphereCfg);
             end
             % Include all PS (was: ismember against user-clicked lon2/lat2)
             if size(ph_mm,1) ~= size(lonlat,1) || numel(ph_disp) ~= size(lonlat,1)

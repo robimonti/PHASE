@@ -63,6 +63,11 @@ cfg.unwrap_la_error_flag = 'y';
 cfg.unwrap_hold_good_values = 'y';
 cfg.subtr_tropo = 'y';
 cfg.tropo_method = 'a_gacos';
+cfg.atmosphere_comparison = true;
+cfg.atmosphere_estimation_polygon = zeros(0,2);
+cfg.atmosphere_validation_polygon = zeros(0,2);
+cfg.era5_cache = ''; % Empty: per-user ERA5 cache, outside the project.
+
 cfg.select_reest_gamma_flag = 'y';
 cfg.drop_ifg_index = '[]';
 cfg.scla_deramp = 'y';

@@ -260,7 +260,7 @@ def prepare(prefix: Path, installed: dict) -> dict:
         ) if candidate.is_file()), None)
         if probe is not None:
             try:
-                result = subprocess.run([sys.executable, str(probe), "--ensure"],
+                result = subprocess.run([sys.executable, str(probe), "--ensure", "--era5"],
                                         capture_output=True, text=True, timeout=300)
                 if result.returncode:
                     dependency_warning = (result.stdout + result.stderr)[-4000:]

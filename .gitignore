@@ -1,6 +1,6 @@
 # Runtime dependencies installed next to the engine (not PHASE source)
-StaMPS/
-TRAIN/
+/StaMPS/
+/TRAIN/
 
 # Operating-system and editor files
 .DS_Store

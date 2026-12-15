@@ -51,6 +51,9 @@ if ~isempty(trainRoot)
     if isfolder(trainMatlab)
         addpath(trainRoot); % APS_CONFIG.sh lives at the TRAIN root.
         addpath(genpath(trainMatlab));
+        if phase_stamps.repairTrainCompatibility(trainRoot)
+            messages{end+1}='Corrected TRAIN stable-area mask (original retained as .phase-original).';
+        end
         messages{end+1} = ['TRAIN runtime ready: ' trainRoot];
     end
 elseif cfg.train_flag == 0 && strcmpi(strtrim(cfg.subtr_tropo),'y')

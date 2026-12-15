@@ -29,6 +29,12 @@ for k = 1:numel(files)
             'Could not publish %s: %s',files(k).name,message);
     end
 end
+for name={'files','figures'}
+    folder=fullfile(source,name{1});
+    if isfolder(folder)
+        copyfile(folder,fullfile(destination,name{1}),'f');
+    end
+end
 % Keep the geographic selection with the delivered results, without copying
 % the full radar mask or source rasters into the user-facing export folder.
 areaMetadata=fullfile(workDir,'psi_area.json');

@@ -456,3 +456,18 @@ button { color: inherit; }
 .unwrap-group-label i { display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px; }
 .unwrap-group-label span { display:block;color:var(--muted);font-size:12px;margin-top:2px; }
 #unwrap-message.warning { color:var(--red); }
+
+/* Atmospheric assessment follows the hub's existing form cards and maps. */
+.atmosphere-card { margin-top: 24px; padding: 28px; border: 1px solid var(--border, #e1e7f0); border-radius: 22px; background: white; }
+.atmosphere-card h2 { margin: 0 0 12px; font-size: 23px; }
+.atmosphere-card p { color: #64748b; line-height: 1.55; }
+.atmosphere-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 18px 0; }
+.atmosphere-actions label { display: grid; gap: 8px; color: #475569; }
+.atmosphere-actions select { min-height: 44px; padding: 8px 12px; border: 1px solid #d5deed; border-radius: 12px; background: #f8faff; color: #334155; }
+.atmosphere-chart { display: block; width: 100%; min-height: 190px; margin-top: 14px; border: 1px solid #edf0f5; border-radius: 12px; }
+.atmosphere-chart text { font: 13px system-ui, sans-serif; }
+.atmosphere-table { overflow: auto; max-height: 360px; margin-top: 16px; }
+.atmosphere-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.atmosphere-table td, .atmosphere-table th { padding: 10px; text-align: left; border-bottom: 1px solid #e8edf5; }
+.atmosphere-card details { margin-top: 18px; }
+.atmosphere-card summary { cursor: pointer; color: #355a94; font-weight: 600; }

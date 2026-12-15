@@ -12,6 +12,7 @@
   <script src="point-map.js"></script>
   <script src="reference.js"></script>
   <script src="unwrap.js"></script>
+  <script src="atmosphere.js"></script>
   <script src="app.js"></script>
 </head>
 <body>
@@ -65,6 +66,50 @@
         <button id="banner-save" type="button">Save now</button>
       </div>
       <div id="error-banner" class="banner error hidden"></div>
+
+      <div id="atmosphere-panel" class="hidden">
+        <section class="form-card atmosphere-card">
+          <h2>Estimation and evaluation areas</h2>
+          <p>These are separate from the displacement reference. Use an externally known stable area to estimate the linear correction. Keep the evaluation area independent. Changes apply to the next run.</p>
+          <div class="atmosphere-actions">
+            <label>Area to edit <select id="atmosphere-role"><option value="estimation">Linear estimation area</option><option value="validation">Independent evaluation area</option></select></label>
+            <button id="atmosphere-draw" class="button secondary">Draw area</button>
+            <button id="atmosphere-finish" class="button primary hidden">Finish polygon</button>
+            <button id="atmosphere-clear" class="button ghost">Clear selected area</button>
+            <button id="atmosphere-load" class="button secondary">Refresh map</button>
+            <button id="atmosphere-fit" class="button ghost">Fit area</button>
+          </div>
+          <div id="atmosphere-map" class="phase-map" tabindex="0" aria-label="Atmospheric estimation and evaluation map"><svg role="img" aria-label="Areas and persistent scatterers"></svg><div class="map-tooltip hidden"></div><div class="map-coordinate">Scroll to zoom · drag to pan</div><div class="map-attribution">Esri World Imagery · PHASE atmosphere</div></div>
+          <p id="atmosphere-area-note" class="field-help"></p>
+          <p id="atmosphere-era5-help" class="field-help hidden">ERA5 needs a CDS account, acceptance of the ERA5 pressure-level licence and a personal access token in ~/.cdsapirc (or CDSAPI environment variables). Credentials are never saved in the project. Bracketing UTC hours are interpolated; the native weather grid is 0.25°, regardless of map zoom.</p>
+        </section>
+        <section class="form-card atmosphere-card">
+          <h2>Controlled comparison</h2>
+          <p>Independent branches share the same retained PS, acquisitions, processing settings and spatial reference. Step 8 remains a separate spatially correlated noise filter.</p><p>The removed component is the direct export subtraction within the correction-on run. Total pipeline change also includes differences introduced during unwrapping and SCLA estimation.</p>
+          <div class="atmosphere-actions">
+            <button id="atmosphere-compare" class="button primary">Build correction-off comparison</button>
+            <button id="atmosphere-export" class="button secondary">Export assessment</button>
+          </div>
+          <p id="atmosphere-message" role="status">Complete an unwrapped TRAIN run to inspect its correction.</p>
+          <div id="atmosphere-results" class="hidden">
+            <div class="atmosphere-actions">
+              <label>Map layer <select id="atmosphere-layer"><option value="before">Before correction</option><option value="after">After correction</option><option value="removed">Removed component (export subtraction)</option><option value="pipeline">Total pipeline change</option></select></label>
+              <label>Acquisition <select id="atmosphere-epoch"></select></label>
+            </div>
+            <p id="atmosphere-legend" class="field-help"></p>
+            <div id="atmosphere-series"></div>
+            <p id="atmosphere-point" class="field-help">Click a PS to inspect its time series.</p>
+            <details><summary>Evaluation metrics by acquisition</summary><div class="atmosphere-table"><table><thead><tr><th>Date</th><th>Evaluation PS</th><th>Before MAD [mm]</th><th>After MAD [mm]</th><th>Before height correlation</th><th>After height correlation</th></tr></thead><tbody id="atmosphere-metrics"></tbody></table></div></details>
+            <p>Lower dispersion is evidence about the evaluation area, not proof that deformation was preserved. Changes between methods are sensitivity indicators, not one-sigma uncertainties.</p>
+            <details><summary>Independent GNSS check (optional)</summary>
+              <p>Click the SAR point nearest the station. Import CSV columns Date (YYYY-MM-DD) and LOSmm. GNSS must already be projected into the SAR LOS and share its spatial reference. No trend or scale is fitted; both series start at zero at their first common date.</p>
+              <label><input id="atmosphere-independent" type="checkbox"> GNSS was not used for calibration and already has compatible LOS and reference.</label>
+              <button id="atmosphere-gnss" class="button secondary">Compare independent LOS GNSS…</button>
+              <div id="atmosphere-gnss-series"></div>
+            </details>
+          </div>
+        </section>
+      </div>
 
       <section id="form-page" class="page active">
         <div class="page-heading">

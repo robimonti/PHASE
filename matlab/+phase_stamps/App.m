@@ -56,6 +56,8 @@ classdef App < handle
         TSPickerCleanup = []    % Function closing the picker
 
         % --- Maps ----------------------------------------------------------
+        AtmosphereBusy = false
+        AtmosphereCache = []
         MapTileBusy = false     % A satellite-tile download is in progress
         GridMapSource = []      % Cached radar-grid diagnostics
         GridMapBusy = false     % A radar-grid map operation is running
@@ -208,6 +210,7 @@ classdef App < handle
                 return
             end
 
+            if obj.AtmosphereBusy && ~strcmpi(name,'maptilesrequested'),return;end
             try
                 switch lower(name)
                     case 'ready'
@@ -218,6 +221,8 @@ classdef App < handle
                         obj.refreshPsiMap();
                     case 'maptilesrequested'
                         obj.cachePsiTiles(payload);
+                    case {'atmosphereload','atmospherecompare','atmosphereexport','atmospheregnss'}
+                        obj.atmosphereOperation(lower(name),payload);
                     case 'refreshgridmap'
                         obj.updateGridMap(payload);
                     case 'exportgridmap'
@@ -332,7 +337,7 @@ classdef App < handle
                 error('PHASE_StaMPS:missingBrowseField', 'Browse action has no target field.');
             end
             fieldName = char(string(payload.field));
-            if ~any(strcmp(fieldName, {'installation_folder','project_path'}))
+            if ~any(strcmp(fieldName, {'installation_folder','project_path','era5_cache'}))
                 error('PHASE_StaMPS:invalidBrowseField', 'Unsupported path field: %s', fieldName);
             end
             startFolder = obj.WorkDir;
@@ -375,6 +380,7 @@ classdef App < handle
             if ~isfolder(target),mkdir(target);end
             obj.WorkDir=target;
             obj.GridMapSource=[];
+            obj.AtmosphereCache=[];
             obj.SavedConfig=[];obj.IsDirty=true;
             obj.configureLiveLog();
             obj.appendLog(['PSI dataset selected: ' target]);
@@ -389,6 +395,7 @@ classdef App < handle
             %   After a successful run the exports are copied to the project and the
             %   next stage is offered.
             if obj.IsRunning, return; end
+            obj.AtmosphereCache=[];
             candidate = obj.configFromPayload(payload);
             [errors, warnings] = phase_stamps.validateConfig(candidate, true);
             if ~isempty(errors)
@@ -430,6 +437,7 @@ classdef App < handle
 
             adapter = phase_stamps.ProcessingContext(obj, candidate);
             obj.GridMapSource=[];
+            obj.AtmosphereCache=[];
             try
                 result = phase_stamps.runProcessing(adapter);
             catch ME
@@ -706,12 +714,65 @@ classdef App < handle
             obj.MapTileBusy=false;
         end
 
+        %% Atmospheric correction
+        function atmosphereOperation(obj,action,payload)
+            if obj.IsRunning||obj.AtmosphereBusy,return;end
+            obj.AtmosphereBusy=true;
+            try
+                obj.updateFromPayload(payload);
+                current=fullfile(obj.WorkDir,'files','atmosphere','current.mat');
+                if ~isfile(current)
+                    data=phase_stamps.psiAreaMap(obj.Config);
+                    data.ok=true;data.available=false;
+                    data.message='Draw optional stable estimation and independent evaluation areas. Results become available after an unwrapped TRAIN run.';
+                else
+                    if strcmp(action,'atmospherecompare')
+                        phase_stamps.prepareRuntime(obj.Config);
+                        phase_stamps.repairStaMPSCompatibility(obj.Config.installation_folder);
+                        obj.configureLiveLog();obj.beginLiveDiary();
+                        diaryCleanup=onCleanup(@()obj.endLiveDiary()); %#ok<NASGU>
+                        obj.sendState();drawnow;
+                    end
+                    if strcmp(action,'atmospherecompare') || isempty(obj.AtmosphereCache)
+                        obj.AtmosphereCache=phase_stamps.compareAtmosphere(obj.WorkDir,strcmp(action,'atmospherecompare'));
+                    end
+                    report=obj.AtmosphereCache;
+                    layer='before';epoch=1;point=1;
+                    if isfield(payload,'layer'),layer=char(string(payload.layer));end
+                    if isfield(payload,'epoch'),epoch=payload.epoch;end
+                    if isfield(payload,'point'),point=payload.point;end
+                    data=phase_stamps.atmosphereView(report,layer,epoch,point);
+                    data.available=true;
+                    if strcmp(action,'atmosphereexport')
+                        path=phase_stamps.exportAtmosphere(obj.WorkDir,report);
+                        data.message=['Saved comparison and metrics to ' path '; figures are in EXPORT/figures.'];
+                    elseif strcmp(action,'atmospheregnss')
+                        if ~isfield(payload,'independent')||~payload.independent
+                            error('PHASE:AtmosphereGnssIndependence','Confirm that GNSS was not used for calibration and already shares the SAR LOS sign and spatial reference.');
+                        end
+                        [file,path]=uigetfile('*.csv','Independent LOS GNSS: Date, LOSmm');
+                        if ~isequal(file,0)
+                            data.gnss=phase_stamps.compareAtmosphereGnss(report,fullfile(path,file),data.point);
+                            data.message=sprintf('GNSS: %d dates; RMSE before %.2f mm, after %.2f mm. Series translated at the first common date.',data.gnss.count,data.gnss.beforeRMSEmm,data.gnss.afterRMSEmm);
+                        end
+                    end
+                end
+                sendEventToHTMLSource(obj.HTML,'AtmosphereData',data);
+            catch ME
+                obj.appendLog(['Atmospheric assessment: ' ME.message]);
+                sendEventToHTMLSource(obj.HTML,'AtmosphereData',struct('ok',false,'message',ME.message));
+            end
+            obj.AtmosphereBusy=false;
+            obj.sendState();
+        end
+
         %% Interface state and logs
         function sendState(obj)
             %SENDSTATE Send the complete state to the page.
             if isempty(obj.HTML) || ~isvalid(obj.HTML), return; end
             state = struct();
             state.kind = 'state';
+            state.atmosphereBusy=obj.AtmosphereBusy;
             state.version = phase_project.displayVersion(obj.InstallRoot);
             state.workDir = obj.WorkDir;
             state.configPath = fullfile(obj.WorkDir, 'input_StaMPS.mat');

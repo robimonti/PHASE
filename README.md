@@ -122,3 +122,48 @@ they remain available in the git history and in the PHASE 6 releases.
 The MATLAB packages (`+` folders) are found through the `matlab/` folder,
 which `PHASE_Hub` adds to the MATLAB path. Every module keeps its data in the
 project folder; the installation is read-only at run time.
+
+### Atmospheric correction and assessment (v7.5 development)
+
+The PSI **Atmospheric correction** page provides Linear height–phase, GACOS
+and optional ERA5 (CDS / PyAPS). The linear method can be fitted on an
+externally known stable polygon, with a separate stable evaluation polygon.
+Neither polygon changes the displacement reference. The two areas must not
+share PS. Leaving the estimation polygon empty retains the whole-AOI linear
+fit; leaving evaluation empty reports insufficient evidence.
+
+With **Keep a controlled comparison**, a run starting at Step 5 or earlier
+saves merged inputs before unwrapping. **Build correction-off comparison**
+processes a separate branch from those inputs without TRAIN. The original
+run, export and selected PS are preserved. Before that branch is built, the
+page explicitly labels its comparison as export subtraction only: its
+standard series shares the correction-on processing history. Step 8 remains
+a separate SCN filter and is not included in the atmosphere subtraction.
+
+The map and PS time series show before/after, the actual export subtraction,
+and total pipeline change separately. Evaluation dispersion, height
+correlation and changes in velocities/annual amplitudes are diagnostics,
+not proof of physical correctness or one-sigma uncertainties. An optional
+independent LOS GNSS CSV (`Date`, `LOSmm`) can be compared at the selected PS.
+It must already share the SAR LOS convention and spatial reference and
+must not have been used for calibration. No trend or scale is fitted.
+
+**Export assessment** writes full-resolution arrays, per-acquisition metrics
+and provenance under `EXPORT/files/atmosphere`; editable FIG and PNG plots
+go under `EXPORT/figures`. These products are also copied into the project's
+exports. Runtime checkpoints remain in the processing dataset.
+
+ERA5 requires a CDS account, acceptance of the ERA5 pressure-level licence,
+and `~/.cdsapirc` (or CDSAPI environment settings). The standard configuration
+is `url: https://cds.climate.copernicus.eu/api` and `key: <personal token>`.
+Do not put credentials in the project. PHASE caches verified pressure-level
+NetCDF files per user, interpolates the two UTC hours around each acquisition,
+and records the source of each acquisition time. If per-date SNAP metadata
+is unavailable, the configured satellite UTC is used and explicitly reported.
+Missing weather data, geometry or coverage stops ERA5; no zero-valued
+correction or automatic provider fallback is substituted. ERA5's 0.25-degree
+weather grid does not resolve village-scale turbulence simply by resampling.
+
+Stable-area selection remains scientifically important: height-correlated
+deformation within the linear fit area is not identifiable from stratified
+atmosphere by phase–height regression alone.
