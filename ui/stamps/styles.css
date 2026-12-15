@@ -471,3 +471,8 @@ button { color: inherit; }
 .atmosphere-table td, .atmosphere-table th { padding: 10px; text-align: left; border-bottom: 1px solid #e8edf5; }
 .atmosphere-card details { margin-top: 18px; }
 .atmosphere-card summary { cursor: pointer; color: #355a94; font-weight: 600; }
+
+.cds-token { display:block; width:100%; min-height:44px; margin-top:10px; padding:10px 12px; border:1px solid #d5deed; border-radius:12px; font:inherit; }
+
+#atmosphere-era5-help a { color:#3565cf; }
+#atmosphere-era5-help li { margin:8px 0; color:#475569; }

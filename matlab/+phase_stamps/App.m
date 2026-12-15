@@ -221,6 +221,23 @@ classdef App < handle
                         obj.refreshPsiMap();
                     case 'maptilesrequested'
                         obj.cachePsiTiles(payload);
+                    case 'cdsopenlink'
+                        if strcmp(payload.page,'profile')
+                            web('https://cds.climate.copernicus.eu/profile','-browser');
+                        elseif strcmp(payload.page,'licence')
+                            web('https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels?tab=download','-browser');
+                        end
+                    case 'cdssetup'
+                        if obj.IsRunning,return;end
+                        action=char(string(payload.action));token='';
+                        if isfield(payload,'token'),token=payload.token;end
+                        try
+                            result=phase_stamps.cdsSetup(action,token);
+                        catch
+                            result=struct('ok',false,'message','CDS setup could not be completed. Check Python and user-profile permissions.');
+                        end
+                        token='';payload=[]; %#ok<NASGU>
+                        sendEventToHTMLSource(obj.HTML,'CdsSetupData',result);
                     case {'atmosphereload','atmospherecompare','atmosphereexport','atmospheregnss'}
                         obj.atmosphereOperation(lower(name),payload);
                     case 'refreshgridmap'

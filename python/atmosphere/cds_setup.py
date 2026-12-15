@@ -1,0 +1,145 @@
+"""Private CDS setup for PHASE. Tokens travel only on stdin and stay per user."""
+import argparse
+import base64
+import contextlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+
+CDS_URL = 'https://cds.climate.copernicus.eu/api'
+
+
+def config_path():
+    return Path.home() / '.phase' / 'cds.json'
+
+
+def protect(data, decrypt=False):
+    """Windows DPAPI, bound to the current user's logon credentials."""
+    import ctypes
+    from ctypes import wintypes
+    class Blob(ctypes.Structure):
+        _fields_ = [('size', wintypes.DWORD), ('data', ctypes.POINTER(ctypes.c_ubyte))]
+    buffer = ctypes.create_string_buffer(data)
+    source = Blob(len(data), ctypes.cast(buffer, ctypes.POINTER(ctypes.c_ubyte)))
+    output = Blob()
+    function = (ctypes.windll.crypt32.CryptUnprotectData if decrypt
+                else ctypes.windll.crypt32.CryptProtectData)
+    if not function(ctypes.byref(source), None, None, None, None, 1, ctypes.byref(output)):
+        raise OSError('Windows credential protection failed.')
+    try:
+        return ctypes.string_at(output.data, output.size)
+    finally:
+        ctypes.windll.kernel32.LocalFree(output.data)
+
+
+def saved_token():
+    path = config_path()
+    if not path.is_file():
+        return None
+    if os.name != 'nt' and path.stat().st_mode & 0o077:
+        raise ValueError('PHASE CDS configuration has unsafe permissions.')
+    value = json.loads(path.read_text(encoding='utf-8'))
+    if value.get('storage') == 'windows-dpapi' and os.name == 'nt':
+        return protect(base64.b64decode(value['secret']), decrypt=True).decode('utf-8')
+    if value.get('storage') == 'user-only-file' and os.name != 'nt':
+        return value['secret']
+    raise ValueError('CDS credentials belong to another user or operating system.')
+
+
+def store_token(token):
+    """Atomically replace only PHASE's configuration, never ~/.cdsapirc."""
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if os.name == 'nt':
+        value = {'storage': 'windows-dpapi', 'secret': base64.b64encode(protect(token.encode())).decode()}
+    else:
+        value = {'storage': 'user-only-file', 'secret': token}
+    fd, temporary = tempfile.mkstemp(prefix='.cds-', dir=path.parent)
+    try:
+        if os.name != 'nt':
+            os.fchmod(fd, 0o600)
+        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
+            json.dump(value, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def resolved_token():
+    token = saved_token()
+    if token:
+        return token
+    from cdsapi.api import get_url_key_verify
+    return get_url_key_verify(CDS_URL, None, True)[1]
+
+
+def create_client():
+    """Same credential selection for actual ERA5 downloads and GUI checks."""
+    import cdsapi
+    return cdsapi.Client(url=CDS_URL, key=resolved_token(), verify=True, quiet=True, debug=False)
+
+
+def authenticate(token=None):
+    """Read-only official authentication check; no data job or licence acceptance."""
+    from ecmwf.datastores import Client
+    if token is None:
+        token = resolved_token()
+    kwargs = dict(url=CDS_URL, timeout=(5, 15), maximum_tries=1,
+                  retry_after=0, progress=False)
+    if token:
+        kwargs['key'] = token
+    client = Client(**kwargs)
+    client.check_authentication()
+
+
+def status():
+    own = config_path().is_file()
+    external = bool(os.environ.get('CDSAPI_KEY')) or Path(os.environ.get('CDSAPI_RC', str(Path.home()/'.cdsapirc'))).is_file()
+    return {'ok': True, 'configured': own or external,
+            'source': 'PHASE user profile' if own else ('Existing CDS configuration' if external else 'Not configured'),
+            'message': 'A configuration is present; test the connection to verify authentication.' if own or external else 'Paste your CDS personal access token to configure ERA5.'}
+
+
+def run(action, token=None):
+    if action == 'status':
+        return status()
+    if action == 'save':
+        token = (token or '').strip()
+        if not re.fullmatch(r'[A-Za-z0-9._~+/=-]{16,1024}', token):
+            return {'ok': False, 'message': 'Paste only the current personal access token, without key:, spaces or the old UID:KEY format.'}
+    try:
+        # Third-party exceptions/logs may carry headers or account information.
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            authenticate(token if action == 'save' else None)
+        if action == 'save':
+            store_token(token)
+        return {'ok': True, 'configured': True, 'message':
+                'CDS authentication verified' + (' and token saved in your user profile.' if action == 'save' else '.') +
+                ' Dataset licence acceptance is a separate manual step; this check does not download ERA5 data.'}
+    except Exception as exc:
+        code = getattr(getattr(exc, 'response', None), 'status_code', None)
+        if code in (401, 403):
+            message = 'CDS rejected authentication. Check your current personal access token and account.'
+        elif isinstance(exc, (OSError, ValueError)):
+            message = 'CDS configuration or connection could not be verified. Check your token, network and user-profile permissions.'
+        else:
+            message = 'CDS connection could not be verified. Check internet access, CDS service availability and Python dependencies.'
+        return {'ok': False, 'message': message + ' Existing saved credentials were not replaced.'}
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('action', choices=['status', 'save', 'test'])
+    args = parser.parse_args()
+    try:
+        import sys
+        payload = json.loads(sys.stdin.read(8192) or '{}') if args.action == 'save' else {}
+        result = run(args.action, payload.get('token'))
+    except Exception:
+        result = {'ok': False, 'message': 'CDS setup could not be completed. Check Python dependencies and user-profile permissions.'}
+    print(json.dumps(result))

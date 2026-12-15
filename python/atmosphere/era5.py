@@ -1,7 +1,7 @@
 """ERA5 pressure-level delays at PSI points, using CDS and PyAPS.
 
-Input/output MAT files are an internal PHASE interface. Credentials are read by
-cdsapi from the user environment; they never enter a request or result file.
+Input/output MAT files are an internal PHASE interface. Credentials are resolved from the PHASE user profile or existing CDS settings;
+they never enter a project request or result file.
 Positive excess path gives positive master-minus-slave interferometric phase,
 as in TRAIN. ps_plot converts that phase to negative LOS displacement.
 """
@@ -55,7 +55,8 @@ def weather_file(hour, bounds, cache):
     temporary = path.with_suffix(f'.{uuid4().hex}.part')
     try:
         print(f'ERA5: requesting {hour:%Y-%m-%d %H:00} UTC', flush=True)
-        client = cdsapi.Client(quiet=True, debug=False)
+        from cds_setup import create_client
+        client = create_client()
         client.retrieve('reanalysis-era5-pressure-levels', request, str(temporary))
         # CDS may bundle the variables into separate NetCDF files.
         with temporary.open('rb') as stream:

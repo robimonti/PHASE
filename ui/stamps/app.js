@@ -43,6 +43,7 @@ function setup(htmlComponent) {
     PhaseUI.unwrapView?.map.retryTiles(asArray(event.Data.keys));
     PhaseUI.atmosphereView?.map.retryTiles(asArray(event.Data.keys));
   });
+  htmlComponent.addEventListener("CdsSetupData", event => PhaseUI.atmosphereView?.cdsReceive(event.Data));
   htmlComponent.addEventListener("AtmosphereData", event => PhaseUI.atmosphereView?.receive(event.Data));
   htmlComponent.addEventListener("RadarGridMap", event => PhaseUI.gridView?.receive(event.Data));
   htmlComponent.addEventListener("RadarGridExport", event => PhaseUI.gridView?.exported(event.Data));

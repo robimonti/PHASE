@@ -154,7 +154,7 @@ go under `EXPORT/figures`. These products are also copied into the project's
 exports. Runtime checkpoints remain in the processing dataset.
 
 ERA5 requires a CDS account, acceptance of the ERA5 pressure-level licence,
-and `~/.cdsapirc` (or CDSAPI environment settings). The standard configuration
+and a personal access token. Use **Set up ERA5 access** in the Atmospheric correction page: paste the token, then **Verify and save token**. Authentication is checked before the saved token is replaced; **Test saved connection** rechecks it without a weather download. The licence link opens the CDS page for manual acceptance. PHASE stores credentials outside projects in `~/.phase/cds.json` (Windows DPAPI encryption; user-only permissions on macOS/Linux). Existing `~/.cdsapirc` or CDSAPI environment settings are still supported when no PHASE token is saved. The standard legacy file configuration
 is `url: https://cds.climate.copernicus.eu/api` and `key: <personal token>`.
 Do not put credentials in the project. PHASE caches verified pressure-level
 NetCDF files per user, interpolates the two UTC hours around each acquisition,

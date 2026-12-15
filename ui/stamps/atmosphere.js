@@ -17,6 +17,10 @@ class PhaseAtmosphereView {
     });
     const click=this.map.mapClick.bind(this.map);
     this.map.mapClick=event=>{if(event.target.closest?.(".map-vertex"))return;this.map.drawing ? PhaseMap.prototype.mapClick.call(this.map,event) : click(event);};
+    this.cdsBusy=false;this.cdsChecked=false;
+    this.el("era5-help").querySelectorAll("a").forEach((link,i)=>link.addEventListener("click",event=>{event.preventDefault();this.send("CdsOpenLink",{page:i===0?"profile":"licence"});}));
+    this.el("cds-save").onclick=()=>this.cdsRequest("save");
+    this.el("cds-test").onclick=()=>this.cdsRequest("test");
     this.el("role").onchange=()=>{this.map.cancelDrawing();this.drawAreas();};
     this.el("draw").onclick=()=>this.map.startDrawing();
     this.el("finish").onclick=()=>this.map.finishDrawing();
@@ -31,6 +35,14 @@ class PhaseAtmosphereView {
     this.el("layer").onchange=()=>this.request("AtmosphereLoad");
     this.el("gnss").onclick=()=>this.request("AtmosphereGnss",{independent:this.el("independent").checked});
   }
+  cdsRequest(action){
+    if(this.cdsBusy||this.busy||this.running)return;
+    const token=this.el("cds-token").value;this.el("cds-token").value="";
+    if(action==="save"&&!token.trim()){this.el("cds-status").textContent="Paste your personal access token first.";return;}
+    this.cdsBusy=true;this.controls();this.el("cds-status").textContent=action==="status"?"Checking configuration…":"Verifying CDS authentication…";
+    this.send("CdsSetup",action==="save"?{action,token}:{action});
+  }
+  cdsReceive(data){this.cdsBusy=false;this.cdsChecked=true;this.el("cds-token").value="";this.el("cds-status").textContent=data?.message||"CDS setup unavailable.";this.controls();}
   areaField() {return `atmosphere_${this.el("role").value}_polygon`;}
   setState(state) {
     if(this.workDir!==state.workDir || state.running) {this.loaded=false;this.available=false;this.map.points=[];this.gnssPoint=null;this.el("gnss-series").replaceChildren();}
@@ -38,6 +50,7 @@ class PhaseAtmosphereView {
   }
   show() {
     this.el("era5-help").classList.toggle("hidden",PhaseUI.config.tropo_method!=="a_era5");
+    if(PhaseUI.config.tropo_method==="a_era5"&&!this.cdsChecked&&!this.cdsBusy)this.cdsRequest("status");
     this.drawAreas();this.map.render();
     if(!this.loaded&&!this.busy&&!this.running)this.request("AtmosphereLoad");
   }
@@ -65,7 +78,8 @@ class PhaseAtmosphereView {
     this.send(name,{...payload(),layer:this.el("layer").value,epoch:Number(this.el("epoch").value)||1,point:this.point,...extra});
   }
   controls() {
-    const idle=!this.busy&&!this.running;
+    const idle=!this.busy&&!this.running&&!this.cdsBusy;
+    for(const name of ["cds-token","cds-save","cds-test"])this.el(name).disabled=!idle;
     for(const name of ["draw","finish","clear","load","role"])this.el(name).disabled=!idle;
     for(const name of ["compare","export","epoch","layer","gnss"])this.el(name).disabled=!idle||!this.available||this.map.drawing;
     for(const id of ["start-button","save-button","load-button"])document.getElementById(id).disabled=!idle;

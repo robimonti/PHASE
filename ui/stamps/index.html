@@ -68,6 +68,17 @@
       <div id="error-banner" class="banner error hidden"></div>
 
       <div id="atmosphere-panel" class="hidden">
+          <section id="atmosphere-era5-help" class="form-card atmosphere-card hidden">
+            <h2>Set up ERA5 access</h2>
+            <ol><li><a href="https://cds.climate.copernicus.eu/profile" target="_blank" rel="noopener noreferrer">Open your CDS account</a> and copy your personal access token.</li>
+            <li><a href="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels?tab=download" target="_blank" rel="noopener noreferrer">Accept the ERA5 pressure-level dataset licence</a> in the CDS download form.</li>
+            <li>Paste the token below, then verify and save it.</li></ol>
+            <label for="atmosphere-cds-token">CDS personal access token</label>
+            <input id="atmosphere-cds-token" type="password" maxlength="1024" autocomplete="off" spellcheck="false" placeholder="Paste token (never stored in the project)" class="cds-token">
+            <div class="atmosphere-actions"><button id="atmosphere-cds-save" class="button primary">Verify and save token</button><button id="atmosphere-cds-test" class="button secondary">Test saved connection</button></div>
+            <p id="atmosphere-cds-status" role="status">Checking configuration…</p>
+            <p class="field-help">Credentials are saved only for your user account, outside projects and exports. An existing CDS configuration is also supported. Connection testing verifies authentication, not dataset licence acceptance or download completion.</p>
+          </section>
         <section class="form-card atmosphere-card">
           <h2>Estimation and evaluation areas</h2>
           <p>These are separate from the displacement reference. Use an externally known stable area to estimate the linear correction. Keep the evaluation area independent. Changes apply to the next run.</p>
@@ -81,7 +92,7 @@
           </div>
           <div id="atmosphere-map" class="phase-map" tabindex="0" aria-label="Atmospheric estimation and evaluation map"><svg role="img" aria-label="Areas and persistent scatterers"></svg><div class="map-tooltip hidden"></div><div class="map-coordinate">Scroll to zoom · drag to pan</div><div class="map-attribution">Esri World Imagery · PHASE atmosphere</div></div>
           <p id="atmosphere-area-note" class="field-help"></p>
-          <p id="atmosphere-era5-help" class="field-help hidden">ERA5 needs a CDS account, acceptance of the ERA5 pressure-level licence and a personal access token in ~/.cdsapirc (or CDSAPI environment variables). Credentials are never saved in the project. Bracketing UTC hours are interpolated; the native weather grid is 0.25°, regardless of map zoom.</p>
+
         </section>
         <section class="form-card atmosphere-card">
           <h2>Controlled comparison</h2>

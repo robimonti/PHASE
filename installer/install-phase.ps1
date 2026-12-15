@@ -2600,6 +2600,8 @@ function Assert-PhaseStandaloneRuntime {
         'python\snap2stamps\bin\phase_psi_quality.py',
         'python\snap2stamps\bin\phase_python_dependencies.py',
         'python\atmosphere\era5.py',
+        'python\atmosphere\cds_setup.py',
+        'matlab\+phase_stamps\cdsSetup.m',
         'python\atmosphere\era5_netcdf.py',
         'ui\stamps\atmosphere.js',
         'matlab\+phase_stamps\prepareAtmosphere.m',

@@ -2,6 +2,8 @@
 
 ## v7.5.0 — Unreleased
 
+- Added guided CDS token setup, authentication testing and per-user credential storage; tokens are passed to Python over stdin and are never saved in project configuration, exports or command arguments.
+
 - Added controlled PSI atmospheric comparisons from frozen merged Step 5 inputs, with an isolated correction-off StaMPS branch.
 - Added separate linear estimation and independent evaluation polygons, map/time-series inspection, optional independent LOS GNSS checks and explicit assessment export.
 - Added optional ERA5 CDS/PyAPS provider with hourly interpolation, per-point incidence, verified NetCDF cache and acquisition/provenance checks; dependencies are prepared by installers, updater and feature preflight.

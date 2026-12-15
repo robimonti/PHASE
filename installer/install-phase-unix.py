@@ -52,6 +52,8 @@ REQUIRED_FILES = (
     "ui/stamps/index.html",
     "ui/stamps/atmosphere.js",
     "python/atmosphere/era5.py",
+    "python/atmosphere/cds_setup.py",
+    "matlab/+phase_stamps/cdsSetup.m",
     "python/atmosphere/era5_netcdf.py",
     "matlab/+phase_stamps/prepareAtmosphere.m",
     "matlab/+phase_stamps/compareAtmosphere.m",
