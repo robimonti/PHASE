@@ -91,7 +91,7 @@ items(end+1) = item('tropo_method', 'Tropospheric method', 'atmosphere', 'choice
 items(end+1) = item('atmosphere_comparison', 'Keep a controlled comparison', 'atmosphere', 'toggle', '', ...
     'Save a checkpoint before Step 6. Build an independent correction-off branch on demand; this needs extra processing time and disk space.', {}, false);
 items(end+1) = item('era5_cache', 'ERA5 cache folder (optional)', 'atmosphere', 'path', '', ...
-    'Empty uses your user cache. CDS credentials stay in ~/.cdsapirc or CDSAPI environment variables, never in the project.', {}, false);
+    'Empty uses your user cache. Configure CDS access in the guided setup below; credentials stay in your user profile, outside projects.', {}, false);
 items(end+1) = item('select_reest_gamma_flag', 'Re-estimate gamma', 'step7', 'choice', '', '', {'y','n'}, true);
 items(end+1) = item('drop_ifg_index', 'Drop IFG indices', 'step7', 'vector', '', '[] or a space-separated list such as 1 3.', {}, true);
 items(end+1) = item('scla_deramp', 'SCLA deramp', 'step7', 'choice', '', '', {'y','n'}, false);
