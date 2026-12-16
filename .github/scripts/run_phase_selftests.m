@@ -11,6 +11,7 @@ addpath(phaseRoot, fullfile(phaseRoot,'matlab'), fullfile(phaseRoot,'matlab','to
 tests = {
     'phase_project.selfTest'
     'phase_project.workflowStatusSelfTest'
+    'phase_project.geometrySelfTest'
     'phase_preprocessing.selfTest'
     'phase_preprocessing.projectPathsSelfTest'
     'phase_preprocessing.cskBaselinesSelfTest'

@@ -379,6 +379,11 @@ classdef ProcessingEngine < dynamicprops
                 PSidIN = seriesIN.pointId;
                 lonlatIN = [seriesIN.lon, seriesIN.lat];
 
+                % Line-of-sight geometry of the input PS (incidence and
+                % heading), carried to the outputs; never required.
+                geometryIN = phase_project.readSeriesGeometry(filepathIN, seriesIN);
+                fprintf('%s\n', geometryIN.message);
+
 
                 % - 2.2) Import the shapefile of the AOI
                 % Loaded later by phase_model.readAoiShapefile so the
@@ -1329,6 +1334,29 @@ classdef ProcessingEngine < dynamicprops
                                    'AnomPeak', num2cell(anomaly.peakContrast), ... % AOI-relative contrast
                                    'AnomClass', anomaly.class);         % Model anomaly
 
+                % Line-of-sight geometry at the output points (NaN when the
+                % input export has none): incidence, heading and the unit
+                % vector from the ground to the satellite.
+                if geometryIN.available
+                    incidenceFIN = phase_project.pointGeometry(lonlatIN(:,1), lonlatIN(:,2), ...
+                        geometryIN.incidenceDeg, lonlatIN_AOI_FIN(:,1), lonlatIN_AOI_FIN(:,2));
+                    headingFIN = repmat(geometryIN.headingDeg, size(incidenceFIN));
+                    losFIN = phase_project.losVector(incidenceFIN, geometryIN.headingDeg);
+                else
+                    incidenceFIN = NaN(size(lonlatIN_AOI_FIN,1),1);
+                    headingFIN = incidenceFIN;
+                    losFIN = NaN(numel(incidenceFIN),3);
+                end
+                [PHASEresults.IncAngle] = deal(0); [PHASEresults.Heading] = deal(0);
+                [PHASEresults.LOS_E] = deal(0); [PHASEresults.LOS_N] = deal(0); [PHASEresults.LOS_U] = deal(0);
+                for i = 1:numel(PHASEresults)
+                    PHASEresults(i).IncAngle = incidenceFIN(i);
+                    PHASEresults(i).Heading = headingFIN(i);
+                    PHASEresults(i).LOS_E = losFIN(i,1);
+                    PHASEresults(i).LOS_N = losFIN(i,2);
+                    PHASEresults(i).LOS_U = losFIN(i,3);
+                end
+
                 % Create a FieldNameMap for .dbf field names
                 FieldNameMap = containers.Map;
                 FieldNameMap('PSid') = 'ID_new';
@@ -1337,6 +1365,7 @@ classdef ProcessingEngine < dynamicprops
                 FieldNameMap('AvgVel') = 'Avg_Vel';
                 FieldNameMap('AvgStd') = 'Avg_Std';
                 FieldNameMap('AnomPeak') = 'Anom_Peak';
+                FieldNameMap('IncAngle') = 'Inc_Angle';
 
                 % Add displacement fields for each date
                 for j = 1:size(displAOI_FIN, 2)
@@ -1378,6 +1407,17 @@ classdef ProcessingEngine < dynamicprops
 
                 % - 7.10) Export the .mat file with the same structure as shapefile
                 save(fullfile(filesDir, 'mat', 'PHASEresults.mat'), 'PHASEresults');
+
+                % - 7.10b) Line-of-sight geometry of the output points, the
+                % input of a later ascending/descending combination
+                if geometryIN.available
+                    geometry_table = table(PSidIN_FIN(:), lonlatIN_AOI_FIN(:,1), lonlatIN_AOI_FIN(:,2), ...
+                        xyIN_AOI_FIN(:,1), xyIN_AOI_FIN(:,2), incidenceFIN, headingFIN, ...
+                        losFIN(:,1), losFIN(:,2), losFIN(:,3), ...
+                        'VariableNames', {'point','lon','lat','x_utm','y_utm','incidence_deg', ...
+                        'heading_deg','los_east','los_north','los_up'});
+                    writetable(geometry_table, fullfile(filesDir, strcat(filenameOUT, '_los_geometry.csv')));
+                end
 
 
                 % - 7.11) Export multi-band GeoTIFF for 2D gridded models
@@ -1427,6 +1467,12 @@ classdef ProcessingEngine < dynamicprops
                         'CoordRefSysCode',epsgCode);
                     geotiffwrite(filenameOUT_tiff_std,tiff_matrix_std,R, ...
                         'CoordRefSysCode',epsgCode);
+                    if geometryIN.available
+                        temp_slice_inc = NaN(n_rows, n_cols);
+                        temp_slice_inc(inAOI_xy) = incidenceFIN;
+                        geotiffwrite(fullfile(filesDir, strcat(filenameOUT, '_incidence.tif')), ...
+                            flip(temp_slice_inc, 1), R, 'CoordRefSysCode', epsgCode);
+                    end
                     fprintf('GeoTIFFs exported with EPSG:%d.\n',epsgCode);
                     end
 
@@ -1560,7 +1606,22 @@ classdef ProcessingEngine < dynamicprops
                     'Project time span', '';
                     ['Observation Period: ', OUTobsPeriod], '';        % observation period
                     ['Observation Length: ', OUTdays], '';             % length in days
+                    '', '';                                            % blank row
+                    'Line-of-sight geometry', '';
                 };
+                if geometryIN.available
+                    knownInc = geometryIN.incidenceDeg(isfinite(geometryIN.incidenceDeg));
+                    dataSheet1 = [dataSheet1; {
+                        ['Orbit: ', geometryIN.orbit, ' (right-looking)'], '';
+                        sprintf('Heading [deg]: %.2f', geometryIN.headingDeg), '';
+                        sprintf('Incidence angle [deg]: %.2f - %.2f (mean %.2f)', ...
+                            min(knownInc), max(knownInc), mean(knownInc)), '';
+                        'Displacement sign: positive towards the satellite', '';
+                        sprintf('Per-point geometry: files/%s_los_geometry.csv', filenameOUT), '';
+                        }];
+                else
+                    dataSheet1 = [dataSheet1; {'Not available: the input export has no geometry file and its StaMPS folder was not found.', ''}];
+                end
 
                 % handle StaMPS parameters if available
                 if OUTstampsParamsAvailable

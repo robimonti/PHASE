@@ -1,5 +1,27 @@
 # Changelog
 
+## v7.6.0 — Unreleased
+
+- Line-of-sight geometry in the exports, the first step towards combining
+  ascending and descending datasets:
+  - StaMPS PSI writes `<export>_geometry.csv` next to each displacement
+    export: incidence angle (from the ellipsoid vertical, as StaMPS computes
+    it for SNAP data) and heading of every PS, and the unit vector from the
+    ground to the satellite. `_series.json` adds a `geometry` summary: orbit
+    direction, heading, incidence range, sign convention (positive towards
+    the satellite). The displacement CSV/XLSX are unchanged, and a missing
+    geometry never stops the export. Re-referenced and unwrap-corrected
+    exports keep the geometry of their source.
+  - Displacement Modeling carries the geometry to its results:
+    `files/<name>_los_geometry.csv` (every output point: PS, grid or
+    centerline nodes), the `IncAngle`, `Heading`, `LOS_E`, `LOS_N` and
+    `LOS_U` fields of the shapefile and `PHASEresults.mat`, an
+    `_incidence.tif` beside the 2D GeoTIFFs and a "Line-of-sight geometry"
+    block in the General sheet. Exports of earlier versions take the geometry
+    from their StaMPS folder, when it still exists. At grid and centerline
+    nodes the incidence comes from a plane fitted to the PS (about 0.001°
+    from the StaMPS values on the test dataset).
+
 ## v7.5.1 — 2026-12-16
 
 - Fixed the version shown on Windows: the installer wrote `install.json`
