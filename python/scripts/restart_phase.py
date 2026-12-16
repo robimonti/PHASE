@@ -83,7 +83,7 @@ def launcher_command(prefix):
     if os.name == 'nt':
         launcher = prefix / 'launch-phase.ps1'
         command = [str(Path(os.environ['SystemRoot']) / 'System32/WindowsPowerShell/v1.0/powershell.exe'),
-                   '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', str(launcher)]
+                   '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(launcher)]
     else:
         launcher = prefix / 'launch-phase.sh'
         command = ['/bin/sh', str(launcher)]
@@ -155,9 +155,13 @@ def prepare(prefix, parent_pid, project):
 
 def launch(prefix, log):
     """Start PHASE with the installed launcher and retain its diagnostic output."""
+    print('Starting the installed PHASE launcher.', flush=True)
+    options = ({'creationflags': subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+               if os.name == 'nt' else detached_options())
     with Path(log).open('ab') as stream:
         child = subprocess.Popen(launcher_command(prefix), cwd=prefix, stdin=subprocess.DEVNULL,
-                                 stdout=stream, stderr=stream, **detached_options())
+                                 stdout=stream, stderr=stream, **options)
+    print('PHASE launcher started: PID ' + str(child.pid), flush=True)
     time.sleep(1)
     status = child.poll()
     if status not in (None, 0):
