@@ -67,6 +67,7 @@ function wireStaticControls() {
     else ModelUI.aoiMap.fitToFootprints();
   });
   listen("map-rectangle", "click", useCoordinateRectangle);
+  setupResults();
   if (!ModelUI.clockTimer) {
     ModelUI.clockTimer = window.setInterval(() => {
       if (ModelUI.state?.running) renderProgress();
@@ -114,6 +115,7 @@ function renderAll() {
   renderStatus();
   renderProgress();
   renderLogs();
+  renderResults();
   renderMap();
   byId("root-button").textContent = ModelUI.state?.rootDir || "PHASE project";
   byId("version").textContent = `PHASE Model ${ModelUI.state?.version || ""}`.trim();
@@ -1057,3 +1059,62 @@ window.addEventListener("error", event => {
   banner.textContent = `Interface error: ${event.message}`;
   banner.classList.remove("hidden");
 });
+
+/**
+ * Figures of the last successful run as a grid of cards; a card opens the
+ * viewer, which steps through the figures with the arrow keys. MATLAB
+ * copies the figures beside the page (phase_model.resultPreviews).
+ */
+function renderResults() {
+  const results = asArray(ModelUI.state?.results);
+  const section = byId("results");
+  section.classList.toggle("hidden", !results.length || Boolean(ModelUI.state?.running));
+  const key = results.map(item => item.url).join("|");
+  if (ModelUI.resultsKey === key) return;
+  ModelUI.resultsKey = key;
+  byId("results-count").textContent = results.length === 1 ? "1 figure" : `${results.length} figures`;
+  const grid = byId("results-grid");
+  grid.replaceChildren();
+  results.forEach((item, index) => {
+    const card = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button"; button.className = "result-card"; button.title = item.file;
+    const frame = document.createElement("span"); frame.className = "result-thumb";
+    const image = document.createElement("img"); image.src = item.url; image.alt = ""; image.loading = "lazy"; image.decoding = "async";
+    frame.appendChild(image);
+    const title = document.createElement("strong"); title.textContent = item.title;
+    const file = document.createElement("span"); file.className = "result-file"; file.textContent = item.file;
+    button.append(frame, title, file);
+    button.addEventListener("click", () => openResultViewer(index));
+    card.appendChild(button); grid.appendChild(card);
+  });
+}
+
+function openResultViewer(index) {
+  const results = asArray(ModelUI.state?.results);
+  if (!results.length) return;
+  ModelUI.resultIndex = (index + results.length) % results.length;
+  const item = results[ModelUI.resultIndex];
+  byId("result-viewer-title").textContent = item.title;
+  byId("result-viewer-file").textContent = item.file;
+  byId("result-viewer-position").textContent = `${ModelUI.resultIndex + 1} of ${results.length}`;
+  const image = byId("result-viewer-image"); image.src = item.url; image.alt = item.title;
+  byId("result-previous").disabled = byId("result-next").disabled = results.length < 2;
+  const viewer = byId("result-viewer");
+  if (!viewer.open) viewer.showModal();
+}
+
+/** Bind the results section and its viewer once. */
+function setupResults() {
+  listen("results-folder", "click", () => send("OpenResult", {}));
+  listen("result-open", "click", () => send("OpenResult", { index: (ModelUI.resultIndex || 0) + 1 }));
+  listen("result-close", "click", () => byId("result-viewer").close());
+  listen("result-previous", "click", () => openResultViewer((ModelUI.resultIndex || 0) - 1));
+  listen("result-next", "click", () => openResultViewer((ModelUI.resultIndex || 0) + 1));
+  const viewer = byId("result-viewer");
+  viewer.addEventListener("keydown", event => {
+    if (event.key === "ArrowLeft") { event.preventDefault(); openResultViewer((ModelUI.resultIndex || 0) - 1); }
+    if (event.key === "ArrowRight") { event.preventDefault(); openResultViewer((ModelUI.resultIndex || 0) + 1); }
+  });
+  viewer.addEventListener("click", event => { if (event.target === viewer) viewer.close(); });
+}

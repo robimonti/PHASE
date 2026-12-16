@@ -12,6 +12,7 @@
   <script src="quality.js"></script>
   <script src="radar-grid.js"></script>
   <script src="point-map.js"></script>
+  <script src="rate-histogram.js"></script>
   <script src="reference.js"></script>
   <script src="unwrap.js"></script>
   <script src="ts-picker.js"></script>
@@ -264,6 +265,7 @@
               <div class="map-coordinate">Drag to pan · scroll to zoom · click to centre the new reference</div>
               <div class="map-attribution">Esri World Imagery · PHASE PSI export</div>
             </div>
+            <div id="reference-histogram" class="rate-histogram map-histogram hidden"></div>
             <p id="reference-legend" class="radar-note"></p>
           </div>
           <div class="reference-panel">
@@ -329,7 +331,7 @@
               <div id="ts-hint" class="map-coordinate">Click near a scatterer to add it</div>
               <div class="map-attribution">Esri World Imagery · StaMPS time series</div>
             </div>
-            <div class="ts-legend"><span>LOS rate [mm/yr]</span><span id="ts-legend-min">−1.0</span><i aria-hidden="true"></i><span id="ts-legend-max">+1.0</span><span class="ts-legend-note">Circles show each point's search radius.</span></div>
+            <div class="ts-legend"><div id="ts-histogram" class="rate-histogram hidden"></div><span class="ts-legend-note">Circles show each point's search radius.</span></div>
           </div>
           <div class="ts-panel">
             <div class="ts-panel-head">

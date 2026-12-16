@@ -100,7 +100,8 @@ class PhaseReferenceView {
       this.loaded=true; this.map.points=matrixRows(data.points); this.candidates=[];
       this.limit=Number(data.velocityLimit)||1; this.current=data.current;
       this.el("reference-candidates").replaceChildren(); this.el("reference-summary").replaceChildren();
-      this.el("reference-legend").textContent=`Velocity of ${data.source}: blue −${this.limit.toFixed(1)} → white 0 → red +${this.limit.toFixed(1)} mm/year. Click the map to centre the new reference.`;
+      renderRateHistogram(this.el("reference-histogram"), this.map.points.map(row=>row[2]), this.limit);
+      this.el("reference-legend").textContent=`Velocity of ${data.source}: blue away from the satellite, red towards it. Click the map to centre the new reference.`;
       this.fit(); this.drawCircles();
     }
     if (data.action==="candidates") { this.candidates=asArray(data.candidates); this.renderCandidates(data.sensitivity); this.drawCircles(); }

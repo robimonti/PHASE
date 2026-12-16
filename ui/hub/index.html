@@ -35,6 +35,7 @@
         <div><span>Export files</span><strong id="exports">—</strong></div>
       </div>
     </div>
+    <figure id="aoi-thumb" class="aoi-thumb hidden" aria-label="Area of interest"></figure>
     <div class="hero-actions">
       <button class="action primary" data-action="new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>New project</button>
       <button class="action soft" data-action="open"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v11H3zM3 7V5h7l2 2"/></svg>Open project</button>
@@ -161,6 +162,59 @@ function setup(htmlComponent) {
       item.className = done.includes(item.dataset.rail) ? 'done' : item.dataset.rail === next ? 'next' : '';
     });
     renderRecent(data.recent);
+    const thumb = document.getElementById('aoi-thumb');
+    const hasAoi = open && drawAoi(thumb, data.aoi, 176, 120);
+    thumb.classList.toggle('hidden', !hasAoi);
+    hero.classList.toggle('has-aoi', hasAoi);
+  }
+  /**
+   * The AOI outline over the cached satellite tiles (Web Mercator), or over
+   * a quiet grid when no tiles are cached. Returns false without an AOI.
+   */
+  function drawAoi(container, aoi, width, height) {
+    container.replaceChildren();
+    const rows = !aoi || !aoi.polygon ? [] : Array.isArray(aoi.polygon[0]) ? aoi.polygon : [aoi.polygon];
+    const polygon = rows.map(row => [Number(row[0]), Number(row[1])]).filter(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat));
+    if (polygon.length < 3) return false;
+    const zoom = Number(aoi.zoom) || 0, scale = 256 * 2 ** (zoom || 12);
+    const project = ([lon, lat]) => [(lon + 180) / 360 * scale,
+      (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * scale];
+    const points = polygon.map(project);
+    const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+    let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    let w = Math.max((x1 - x0) * 1.5, 1e-6), h = Math.max((y1 - y0) * 1.5, 1e-6);
+    if (w / h > width / height) h = w * height / width; else w = h * width / height;
+    x0 = cx - w / 2; y0 = cy - h / 2;
+    const ns = 'http://www.w3.org/2000/svg';
+    const node = (name, attributes) => { const el = document.createElementNS(ns, name); Object.entries(attributes).forEach(([k, v]) => el.setAttribute(k, v)); return el; };
+    const svg = node('svg', {viewBox: `${x0} ${y0} ${w} ${h}`, width, height, preserveAspectRatio: 'xMidYMid slice', role: 'img'});
+    const tiles = !aoi.tiles ? [] : Array.isArray(aoi.tiles) ? aoi.tiles : [aoi.tiles];
+    if (zoom && tiles.length) {
+      // HTML images under the SVG: uihtml loads local files through <img>.
+      const k = width / w;
+      tiles.forEach(tile => {
+        const image = document.createElement('img');
+        image.className = 'aoi-tile'; image.alt = ''; image.src = tile.url;
+        Object.assign(image.style, {left: `${(tile.x * 256 - x0) * k}px`, top: `${(tile.y * 256 - y0) * k}px`,
+          width: `${256 * k + .5}px`, height: `${256 * k + .5}px`});
+        container.appendChild(image);
+      });
+    } else {
+      container.classList.add('no-tiles');
+      const step = w / 6;
+      for (let k = Math.floor(x0 / step); k * step < x0 + w; k += 1) svg.appendChild(node('line', {x1: k * step, x2: k * step, y1: y0, y2: y0 + h, class: 'grid'}));
+      for (let k = Math.floor(y0 / step); k * step < y0 + h; k += 1) svg.appendChild(node('line', {y1: k * step, y2: k * step, x1: x0, x2: x0 + w, class: 'grid'}));
+    }
+    if (zoom && tiles.length) container.classList.remove('no-tiles');
+    svg.appendChild(node('polygon', {points: points.map(p => p.join(',')).join(' '), class: 'aoi', 'vector-effect': 'non-scaling-stroke'}));
+    const lons = polygon.map(p => p[0]), lats = polygon.map(p => p[1]);
+    const lat = (Math.min(...lats) + Math.max(...lats)) / 2, lon = (Math.min(...lons) + Math.max(...lons)) / 2;
+    const label = `${Math.abs(lat).toFixed(2)}° ${lat < 0 ? 'S' : 'N'} · ${Math.abs(lon).toFixed(2)}° ${lon < 0 ? 'W' : 'E'}`;
+    svg.setAttribute('aria-label', `Area of interest around ${label}`);
+    const caption = document.createElement('figcaption'); caption.textContent = label;
+    container.append(svg, caption);
+    return true;
   }
   /** "today", "yesterday", "3 days ago" or the date, from an ISO time. */
   function openedText(value) {
@@ -183,10 +237,12 @@ function setup(htmlComponent) {
       const row = document.createElement('li');
       const button = document.createElement('button');
       button.type = 'button'; button.className = 'recent-item'; button.title = `Open ${item.path}`;
+      const thumb = document.createElement('span'); thumb.className = 'recent-thumb';
+      button.classList.toggle('with-thumb', drawAoi(thumb, item.aoi, 64, 44));
       const name = document.createElement('strong'); name.textContent = item.name || 'Untitled project';
       const path = document.createElement('span'); path.className = 'recent-path'; path.textContent = `\u200E${item.path}\u200E`;
       const opened = document.createElement('span'); opened.className = 'recent-opened'; opened.textContent = openedText(item.opened);
-      button.append(name, path, opened);
+      button.append(thumb, name, path, opened);
       button.addEventListener('click', () => { htmlComponent.Data = {action: 'recent', path: item.path, nonce: Date.now()}; });
       row.appendChild(button); list.appendChild(row);
     });

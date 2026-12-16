@@ -89,9 +89,19 @@
 .ts-map-actions .button { min-height: var(--control-h-sm); padding: 0 var(--space-3); font-size: 12px; }
 #ts-map { height: min(64vh, 620px); min-height: 380px; border-radius: 0; cursor: crosshair; }
 #ts-map.busy { cursor: progress; }
-.ts-legend { display: flex; padding: var(--space-2) var(--space-4); align-items: center; gap: var(--space-2); flex-wrap: wrap; color: var(--text-secondary); font: var(--type-caption); font-variant-numeric: tabular-nums; }
-.ts-legend i { width: 120px; height: 6px; border-radius: var(--radius-full); background: linear-gradient(90deg, hsl(214,78%,50%), hsl(214,78%,96%) 50%, hsl(4,78%,96%) 50%, hsl(4,78%,50%)); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.12); }
+.ts-legend { display: flex; padding: var(--space-2) var(--space-4) var(--space-3); align-items: flex-end; gap: var(--space-4); flex-wrap: wrap; color: var(--text-secondary); font: var(--type-caption); font-variant-numeric: tabular-nums; }
 .ts-legend-note { margin-left: auto; color: var(--text-tertiary); }
+/* LOS rate histogram: the colour legend of the map, with the distribution */
+.rate-histogram { display: grid; width: min(100%, 420px); gap: 2px; }
+.map-histogram { padding: var(--space-2) var(--space-4) 0; }
+.rate-histogram-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.rate-histogram-svg .bar { stroke: rgba(0, 0, 0, .14); stroke-width: .5; }
+.rate-histogram-svg .bar:hover { stroke: rgba(0, 0, 0, .6); }
+.rate-histogram-svg .base { stroke: rgba(0, 0, 0, .18); }
+.rate-histogram-svg .median { stroke: var(--text); stroke-width: 1; stroke-dasharray: 2 2; }
+.rate-histogram-svg .tick, .rate-histogram-svg .outside { fill: var(--text-tertiary); font: 400 9px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+.rate-histogram-caption { margin: 0; color: var(--text-secondary); font: var(--type-caption); font-variant-numeric: tabular-nums; }
+.rate-histogram-caption strong { margin-right: 6px; color: var(--text); font-weight: 600; }
 
 .ts-panel { display: flex; padding: var(--space-4); flex-direction: column; gap: var(--space-3); }
 .ts-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
@@ -138,6 +148,20 @@
 .ts-chart-head h3 { margin: 0; color: var(--text); font: 600 12px/16px var(--font-ui); }
 .ts-chart-head span { min-width: 0; color: var(--text-tertiary); font: 400 11px/15px var(--font-ui); font-variant-numeric: tabular-nums; text-align: right; }
 .ts-chart.empty { height: 40px; }
+.ts-chart { position: relative; border-radius: var(--radius-sm); outline: none; }
+.ts-chart:focus-visible { box-shadow: var(--focus-ring); }
+/* Cursor: rule, dots and a readout above the plot */
+.ts-chart-svg .cursor.hidden, .ts-chart-svg .hidden { display: none; }
+.ts-chart-svg .cursor-rule { stroke: rgba(0, 0, 0, .35); stroke-width: 1; }
+.ts-chart-svg .cursor-dot { stroke: #fff; stroke-width: 1.5; }
+.ts-chart-svg .cursor-dot.series { fill: var(--phase-blue); }
+.ts-chart-svg .cursor-dot.mean { fill: var(--phase-pink); }
+.ts-readout { position: absolute; z-index: 2; top: -6px; display: grid; padding: 5px 8px; gap: 1px; border-radius: 7px; background: rgba(29, 29, 31, .9); box-shadow: 0 4px 14px rgba(0, 0, 0, .18); color: #fff; font: 400 11px/15px var(--font-ui); font-variant-numeric: tabular-nums; white-space: nowrap; transform: translate(-50%, -100%); pointer-events: none; }
+.ts-readout.hidden { display: none; }
+.ts-readout strong { font-weight: 600; }
+.ts-readout-row::before { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; vertical-align: 0; content: ""; }
+.ts-readout-row.series::before { background: #7FA6F0; }
+.ts-readout-row.mean::before { background: var(--phase-pink); }
 .ts-chart-svg { display: block; width: 100%; height: auto; }
 .ts-chart-svg .grid { stroke: rgba(0, 0, 0, .07); }
 .ts-chart-svg .zero { stroke: rgba(0, 0, 0, .25); stroke-dasharray: 3 3; }

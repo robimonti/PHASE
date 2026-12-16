@@ -51,6 +51,7 @@
   const PROJECT = {
     projectName: "Demo · Milano ASC 117", projectPath: "/Users/demo/PHASE_projects/Demo",
     inputCount: 48, datasetCount: 2, exportCount: 14,
+    aoi: { polygon: [[9.6588, 45.1883], [9.7287, 45.0685], [9.9385, 45.1319], [9.8286, 45.1812]], zoom: 0, tiles: [] },
   };
 
   async function initialData() {
@@ -75,7 +76,8 @@
     }
     const ago = days => new Date(Date.now() - days * 864e5).toISOString().slice(0, 19);
     const recent = [
-      { name: "Venezia lagoon DSC 95", path: "/Users/demo/PHASE_projects/Venezia_DSC_095", opened: ago(1) },
+      { name: "Venezia lagoon DSC 95", path: "/Users/demo/PHASE_projects/Venezia_DSC_095", opened: ago(1),
+        aoi: { polygon: [[12.18, 45.25], [12.52, 45.25], [12.60, 45.52], [12.22, 45.55]], zoom: 0, tiles: [] } },
       { name: "Ancona landslide monitoring 2018–2024", path: "/Volumes/Data/InSAR/very/long/folder/structure/Ancona_landslide_ASC_015", opened: ago(4) },
       { name: "Test PHASE 7", path: "/Users/demo/Documents/Test_PHASE7", opened: ago(30) },
     ];
@@ -118,11 +120,37 @@
       if (module === "stamps") Object.assign(s, { liveLogUrl: "runtime_logs/stamps_run_done.txt", patchCount: 4 });
       if (module === "preprocessing") s.runProgress = { percentage: 100, phase: "Preprocessing completed",
         elapsedSeconds: 6120, etaSeconds: -1, startedAt: "", indeterminate: false };
-      if (module === "model") s.progress = { percentage: 100, phase: "Model completed", elapsedSeconds: 842 };
+      if (module === "model") Object.assign(s, { progress: { percentage: 100, phase: "Model completed", elapsedSeconds: 842 },
+        results: modelFigures(), resultsDir: "/Users/demo/PHASE_projects/Demo/30_RESULTS/MODEL/run_20261216_115803" });
       if (module === "stamps") s.pickerAvailable = true;
       s.logs = [...LOG, { time: "11:58:03", message: "Processing finished · exports published" }];
     }
     return s;
+  }
+
+  // Stand-ins for the PNG figures of a Model run: a coloured field with axes.
+  function modelFigures() {
+    const figure = (title, hueA, hueB, seed) => {
+      let dots = "";
+      for (let i = 0; i < 160; i += 1) {
+        const x = 60 + ((i * 97 + seed * 31) % 520), y = 40 + ((i * 57 + seed * 13) % 300);
+        const t = Math.sin(x / 90 + seed) * Math.cos(y / 70);
+        dots += `<circle cx="${x}" cy="${y}" r="4" fill="hsl(${t < 0 ? hueA : hueB},70%,${92 - Math.abs(t) * 45}%)"/>`;
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400"><rect width="640" height="400" fill="#fff"/>` +
+        `<rect x="50" y="30" width="540" height="320" fill="#f4f5f7" stroke="#999"/>${dots}` +
+        `<text x="320" y="385" font-family="Helvetica" font-size="16" text-anchor="middle">${title}</text></svg>`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    };
+    return [
+      ["PS in the area of interest", "AOI_PS.png", 214, 4],
+      ["Area of interest in context", "AOI_context.png", 140, 30],
+      ["Mean displacement (raw)", "AOI_meanDispl_RAW.png", 214, 4],
+      ["Average velocity", "AOI_AvgVelocity.png", 214, 4],
+      ["Uncertainty", "AOI_uncertainty.png", 40, 280],
+      ["Displacement at P01", "ExtrDispl_P01.png", 214, 4],
+    ].map(([title, file, a, b], i) => ({ title, file, url: figure(title, a, b, i + 1),
+      path: `/Users/demo/PHASE_projects/Demo/30_RESULTS/MODEL/run_20261216_115803/figures/${file}` }));
   }
 
   // Worst-case data (see the break-ui checklist): very long paths and names,

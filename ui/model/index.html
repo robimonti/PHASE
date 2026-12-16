@@ -130,6 +130,24 @@
           </dl>
           <div class="run-callout hidden" data-run-callout role="status"></div>
         </div>
+        <section id="results" class="results hidden" aria-labelledby="results-title">
+          <div class="results-head">
+            <div><h2 id="results-title">Results</h2><span id="results-count"></span></div>
+            <button id="results-folder" class="button ghost" type="button">Open output folder</button>
+          </div>
+          <ul id="results-grid" class="results-grid"></ul>
+        </section>
+        <dialog id="result-viewer" class="result-viewer" aria-labelledby="result-viewer-title">
+          <div class="result-viewer-bar">
+            <div><h2 id="result-viewer-title"></h2><span id="result-viewer-file"></span></div>
+            <span id="result-viewer-position" class="result-viewer-position"></span>
+            <button id="result-previous" class="button ghost" type="button" aria-label="Previous figure">←</button>
+            <button id="result-next" class="button ghost" type="button" aria-label="Next figure">→</button>
+            <button id="result-open" class="button secondary" type="button">Open file</button>
+            <button id="result-close" class="button ghost" type="button" aria-label="Close">Close</button>
+          </div>
+          <div class="result-viewer-frame"><img id="result-viewer-image" alt=""></div>
+        </dialog>
         <div class="run-body single">
           <div class="run-stages-card hidden" data-run-stages-card><ol class="run-stages" data-run-stages></ol></div>
           <div class="console-wrap">

@@ -47,6 +47,8 @@ classdef App < handle
         LiveLogFile = ''        % Command-window diary of the current run
         LiveLogUrl = ''         % Same file, relative to the HTML page
         DiaryActive = false     % The diary is recording
+        Results = struct('title',{},'file',{},'url',{},'path',{}) % Figures of the last run
+        ResultsDir = ''         % Output folder of the last successful run
 
         % --- Map ------------------------------------------------------------
         MapBase                 % Coastline vectors for the map background
@@ -216,6 +218,8 @@ classdef App < handle
                         obj.cacheMapTiles(payload);
                     case 'openroot'
                         openFolder(obj.ProjectDir);
+                    case 'openresult'
+                        obj.openResult(payload);
                     case 'clearlog'
                         obj.Logs = {};
                         obj.sendState();
@@ -386,6 +390,8 @@ classdef App < handle
             obj.Config = candidate;
             obj.IsDirty = false;
             obj.IsRunning = true;
+            obj.Results = struct('title',{},'file',{},'url',{},'path',{});
+            obj.ResultsDir = '';
             obj.StopRequested = false;
             obj.Engine.StopRequested = false;
             obj.Status = 'running';
@@ -409,6 +415,13 @@ classdef App < handle
                 end
                 obj.Progress.percentage = 100;
                 obj.Progress.phase = 'Processing complete';
+                obj.ResultsDir = char(string(obj.Engine.outputDir));
+                try
+                    obj.Results = phase_model.resultPreviews(obj.ResultsDir,obj.UiDir);
+                catch MEpreview
+                    obj.Results = struct('title',{},'file',{},'url',{},'path',{});
+                    obj.appendLog(['NOTICE: figure previews unavailable: ' MEpreview.message]);
+                end
                 obj.Progress.elapsedSeconds = elapsedSeconds(obj.RunStartedAt);
                 obj.appendLog(obj.StatusDetail);
             catch ME
@@ -671,7 +684,9 @@ classdef App < handle
                 'progress',obj.Progress, ...
                 'map',mapState, ...
                 'logs',{obj.Logs}, ...
-                'liveLogUrl',obj.LiveLogUrl);
+                'liveLogUrl',obj.LiveLogUrl, ...
+                'results',{obj.Results}, ...
+                'resultsDir',obj.ResultsDir);
             try, obj.HTML.Data = state; drawnow limitrate; catch, end
         end
 
@@ -696,6 +711,21 @@ classdef App < handle
             try
                 uialert(obj.UIFigure,message,titleText,'Icon','error');
             catch
+            end
+        end
+
+        %% Results
+        function openResult(obj,payload)
+            %OPENRESULT Open a figure of the last run, or its folder.
+            %   PAYLOAD.index is a 1-based index into Results; without it
+            %   the output folder of the run is opened.
+            index = 0;
+            if isstruct(payload) && isfield(payload,'index'), index = double(payload.index); end
+            if index >= 1 && index <= numel(obj.Results) && index == round(index)
+                pathValue = obj.Results(index).path;
+                if isfile(pathValue), openFolder(pathValue); end
+            elseif isfolder(obj.ResultsDir)
+                openFolder(obj.ResultsDir);
             end
         end
 

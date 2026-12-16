@@ -247,14 +247,18 @@ class PhaseTsPickerView {
     const x=v=>L+v/Math.max(t1,1e-6)*(W-L-R), y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
     const svg=svgNode("svg",{viewBox:`0 0 ${W} ${H}`, class:"ts-chart-svg", role:"img",
       "aria-label":single ? `Displacement of ${items[0].point.id}` : `Displacement of ${items.length} points and their mean`});
-    [y0, 0, y1].filter((v,i,a)=>a.indexOf(v)===i).forEach(v=>{
+    // Zero, the lowest and the highest value; labels closer than 12 px to zero are dropped.
+    [0, y0, y1].filter((v,i,a)=>a.indexOf(v)===i && (v===0 || Math.abs(y(v)-y(0))>=12)).forEach(v=>{
       svg.appendChild(svgNode("line",{x1:L, x2:W-R, y1:y(v), y2:y(v), class:v===0 ? "zero" : "grid"}));
-      const label=svgNode("text",{x:L-5, y:y(v)+3.5, class:"tick", "text-anchor":"end"}); label.textContent=v.toFixed(0); svg.appendChild(label);
+      const label=svgNode("text",{x:L-5, y:y(v)+3.5, class:"tick", "text-anchor":"end"});
+      label.textContent=`${v<0 ? "−" : ""}${Math.abs(v).toFixed(0)}`; svg.appendChild(label);
     });
-    const start=new Date(`${this.series.firstDate}T00:00:00Z`), end=new Date(start.getTime()+t1*864e5);
-    [[L,"start",start],[W-R,"end",end]].forEach(([px,anchor,date])=>{
-      const label=svgNode("text",{x:px, y:H-6, class:"tick", "text-anchor":anchor});
-      label.textContent=date.toISOString().slice(0,10); svg.appendChild(label);
+    const start=new Date(`${this.series.firstDate}T00:00:00Z`);
+    const dateAt=d=>new Date(start.getTime()+d*864e5);
+    timeTicks(start, dateAt(t1)).forEach(tick=>{
+      const d=(tick.date-start)/864e5, px=x(d);
+      svg.appendChild(svgNode("line",{x1:px, x2:px, y1:T, y2:H-B, class:"grid"}));
+      const label=svgNode("text",{x:px, y:H-6, class:"tick", "text-anchor":"middle"}); label.textContent=tick.label; svg.appendChild(label);
     });
     const line=(v, cls, dots)=>{
       const path=days.map((d,t)=>Number.isFinite(v[t]) ? `${x(d).toFixed(1)},${y(v[t]).toFixed(1)}` : null).filter(Boolean);
@@ -275,6 +279,11 @@ class PhaseTsPickerView {
       if (highlighted>=0) line(values[highlighted], "series", false);
     }
     holder.appendChild(svg);
+    this.attachCursor(holder, svg, {days, dateAt, x, y, T, B, H, L, R, W,
+      rows:single
+        ? [{label:items[0].point.id, cls:"series", values:values[0], band}]
+        : [{label:`Mean of ${items.length}`, cls:"mean", values:mean},
+           ...(highlighted>=0 ? [{label:items[highlighted].point.id, cls:"series", values:values[highlighted], band}] : [])]});
     const key=(cls, text)=>{ const item=document.createElement("span"); item.className=`ts-key ${cls}`; item.textContent=text; legend.appendChild(item); };
     if (single) key("series", `${items[0].point.id}`);
     else {
@@ -283,6 +292,58 @@ class PhaseTsPickerView {
       if (highlighted>=0) key("series", items[highlighted].point.id);
     }
     if (band) key("band", `Range of its ${items[banded].s.count} PS`);
+  }
+
+  /**
+   * Cursor on the chart: the mouse or the arrow keys pick the nearest date;
+   * a rule, a dot per row and a readout show the values at that date.
+   */
+  attachCursor(holder, svg, c) {
+    const rule=svgNode("line",{y1:c.T, y2:c.H-c.B, class:"cursor-rule"});
+    const dots=c.rows.map(row=>svgNode("circle",{r:3.2, class:`cursor-dot ${row.cls}`}));
+    const group=svgNode("g",{class:"cursor hidden"}); group.append(rule, ...dots); svg.appendChild(group);
+    const readout=document.createElement("div"); readout.className="ts-readout hidden"; readout.setAttribute("aria-hidden","true");
+    holder.appendChild(readout);
+    const mm=v=>Number.isFinite(v) ? `${v<0 ? "−" : ""}${Math.abs(v).toFixed(1)} mm` : "—";
+    let index=-1;
+    const show=t=>{
+      index=Math.max(0, Math.min(c.days.length-1, t));
+      const px=c.x(c.days[index]);
+      rule.setAttribute("x1",px); rule.setAttribute("x2",px);
+      c.rows.forEach((row,k)=>{
+        const v=row.values[index], ok=Number.isFinite(v);
+        dots[k].classList.toggle("hidden", !ok);
+        if (ok) { dots[k].setAttribute("cx",px); dots[k].setAttribute("cy",c.y(v)); }
+      });
+      readout.replaceChildren();
+      const date=document.createElement("strong"); date.textContent=c.dateAt(c.days[index]).toISOString().slice(0,10); readout.appendChild(date);
+      c.rows.forEach(row=>{
+        const line=document.createElement("span"); line.className=`ts-readout-row ${row.cls}`;
+        const range=row.band && Number.isFinite(row.band.low[index]) ? ` · ${mm(row.band.low[index])} to ${mm(row.band.high[index])}` : "";
+        line.textContent=`${row.label} ${mm(row.values[index])}${range}`; readout.appendChild(line);
+      });
+      group.classList.remove("hidden"); readout.classList.remove("hidden");
+      const scale=holder.clientWidth/c.W, left=px*scale;
+      readout.style.left=`${Math.min(Math.max(left, readout.offsetWidth/2+2), holder.clientWidth-readout.offsetWidth/2-2)}px`;
+      holder.setAttribute("aria-label", `${date.textContent}: ${[...readout.querySelectorAll("span")].map(n=>n.textContent).join(", ")}`);
+    };
+    const hide=()=>{ index=-1; group.classList.add("hidden"); readout.classList.add("hidden"); };
+    const nearest=clientX=>{
+      const box=svg.getBoundingClientRect(), vx=(clientX-box.left)/box.width*c.W;
+      let best=0; c.days.forEach((d,t)=>{ if (Math.abs(c.x(d)-vx)<Math.abs(c.x(c.days[best])-vx)) best=t; });
+      return best;
+    };
+    svg.addEventListener("pointermove", event=>show(nearest(event.clientX)));
+    svg.addEventListener("pointerleave", hide);
+    holder.tabIndex=0; holder.setAttribute("role","group");
+    holder.onkeydown=event=>{
+      const step={ArrowLeft:-1, ArrowRight:1}[event.key];
+      if (event.key==="Escape") { hide(); return; }
+      if (event.key==="Home" || event.key==="End") { event.preventDefault(); show(event.key==="Home" ? 0 : c.days.length-1); return; }
+      if (!step) return;
+      event.preventDefault(); show(index<0 ? (step>0 ? 0 : c.days.length-1) : index+step);
+    };
+    holder.onblur=hide;
   }
 
   /** Handle the TsPickerData event sent by MATLAB. */
@@ -295,8 +356,7 @@ class PhaseTsPickerView {
         this.loaded=true; this.map.points=matrixRows(data.points); this.limit=Number(data.rateLimit)||1;
         this.points=asArray(data.list).map(p=>this.payloadPoint(p));
         this.selected=-1;
-        this.el("ts-legend-min").textContent=`−${this.limit.toFixed(1)}`;
-        this.el("ts-legend-max").textContent=`+${this.limit.toFixed(1)}`;
+        renderRateHistogram(this.el("ts-histogram"), this.map.points.map(row=>row[2]), this.limit, {total:Number(data.pointCount)});
         this.el("ts-summary").textContent=`${Number(data.pointCount).toLocaleString("en-US")} PS · ${data.dateCount} dates · ${data.firstDate} → ${data.lastDate} · ${data.valueType}`;
         this.fit(); this.listChanged();
       }
@@ -324,3 +384,24 @@ class PhaseTsPickerView {
 
 /** LOS rate as signed text with one decimal, e.g. "−3.2". */
 function formatRate(value) { const text=Math.abs(value).toFixed(1); return value<0 && text!=="0.0" ? `−${text}` : text; }
+
+/**
+ * Date ticks between START and END: years when the series spans more than
+ * about 18 months, otherwise months; at most six, evenly thinned.
+ */
+function timeTicks(start, end) {
+  const ticks=[], months=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const spanMonths=(end-start)/(864e5*30.44);
+  if (spanMonths>18) {
+    for (let year=start.getUTCFullYear()+1; year<=end.getUTCFullYear(); year+=1) ticks.push({date:new Date(Date.UTC(year,0,1)), label:String(year)});
+  } else {
+    const every=spanMonths>8 ? 3 : 1;
+    let cursor=new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth()+1, 1));
+    while (cursor<=end) {
+      if (cursor.getUTCMonth()%every===0) ticks.push({date:cursor, label:cursor.getUTCMonth()===0 ? String(cursor.getUTCFullYear()) : months[cursor.getUTCMonth()]});
+      cursor=new Date(Date.UTC(cursor.getUTCFullYear(), cursor.getUTCMonth()+1, 1));
+    }
+  }
+  const step=Math.ceil(ticks.length/6);
+  return ticks.filter((_,i)=>i%step===0);
+}

@@ -370,12 +370,17 @@ classdef App < handle
                 'datasetCount','—','exportCount','—', ...
                 'preprocessingComplete',false,'stampsComplete',false, ...
                 'modelComplete',false,'recommended','preprocessing', ...
-                'recent',struct('name',{},'path',{},'opened',{}));
+                'recent',struct('name',{},'path',{},'opened',{},'aoi',{}), ...
+                'aoi',[]);
             try
                 recent = phase_hub.recentProjects();
-                state.recent = recent(~strcmp({recent.path},obj.ProjectRoot));
+                recent = recent(~strcmp({recent.path},obj.ProjectRoot));
+                for k = 1:numel(recent)
+                    recent(k).aoi = phase_hub.aoiPreview(recent(k).path,obj.UiDir);
+                end
+                if ~isempty(recent), state.recent = recent; end
             catch
-                % Unreadable preference: show no recent projects.
+                % Unreadable preference or AOI: show no recent projects.
             end
             if ~isempty(obj.ProjectRoot)
                 p = phase_project.paths(obj.ProjectRoot);
@@ -392,6 +397,11 @@ classdef App < handle
                 state.stampsComplete = progress.stamps;
                 state.modelComplete = progress.model;
                 state.recommended = progress.recommended;
+                try
+                    state.aoi = phase_hub.aoiPreview(obj.ProjectRoot,obj.UiDir);
+                catch
+                    % The thumbnail is optional.
+                end
             end
             obj.HomeView.Data = state;
             obj.Navigation.Data = struct('view','nav', ...
