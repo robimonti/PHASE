@@ -5,13 +5,14 @@ function series = readSeriesExport(pathValue)
 %   one row with the epochs in days from column 5, then one PS per row with
 %   point number, lon, lat, velocity (mm/year) and displacements (mm).
 %
-%   The export written by PHASE StaMPS has two header rows:
-%     XLSX  row 1: names of the epoch columns; row 2: point, lon, lat, vel
-%           and the epochs.
-%     CSV   (made by readtable/writetable from the XLSX) row 1: Var1..Var4
-%           and the epoch column names; row 2: NaN x 4 and the epochs.
-%   The PS rows are the rows whose first four cells are numbers; the epoch
-%   row is the one just above the first of them. Every cell is read as a
+%   The export written by PHASE StaMPS has two header rows: since 7.6.0
+%   row 1 holds the column names (point, lon, lat, velocity_mm_per_year and
+%   the dates) and row 2 "days" and the epochs; earlier exports have
+%   Var1..Var4 or the epoch names in row 1. The PS rows are the rows whose
+%   first four cells are numbers; the epoch row is the one just above the
+%   first of them. A wrapped phase export (_phW, see
+%   phase_stamps.exportWrappedPhase) has the same layout without velocity
+%   and is refused. Every cell is read as a
 %   number with no automatic header detection: readmatrix with its default
 %   options drops the header rows of the CSV, and its comma decimal
 %   separator (used by PHASE Model before 7.4.0) breaks comma-delimited
@@ -27,7 +28,12 @@ function series = readSeriesExport(pathValue)
 if ~isfile(pathValue)
     error('PHASE:SeriesExportMissing','Displacement time-series file not found: %s',pathValue);
 end
-[~,~,extension] = fileparts(pathValue);
+[folder,name,extension] = fileparts(pathValue);
+if endsWith(name,'_phW') || isWrappedSidecar(fullfile(folder,[name '.json']))
+    error('PHASE:SeriesExportWrapped', ...
+        ['%s is a wrapped phase export (radians, no velocity): it cannot be modelled as ' ...
+        'displacement. Choose the displacement time series of the dataset.'],pathValue);
+end
 switch lower(extension)
     case '.xlsx'
         options = detectImportOptions(pathValue);
@@ -86,5 +92,17 @@ if count(firstLine,';') > count(firstLine,',')
     delimiter = ';'; decimal = ',';
 else
     delimiter = ','; decimal = '.';
+end
+end
+
+function wrapped = isWrappedSidecar(pathValue)
+% True when the JSON metadata next to the file describes a wrapped phase.
+wrapped = false;
+if ~isfile(pathValue), return; end
+try
+    metadata = jsondecode(fileread(pathValue));
+    wrapped = isfield(metadata,'quantity') && contains(lower(char(string(metadata.quantity))),'wrapped');
+catch
+    % Unreadable metadata says nothing about the file.
 end
 end

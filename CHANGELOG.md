@@ -47,6 +47,32 @@
   period after the last step are left out), as the temporal model needs.
   Their CSV/XLSX series hold only the nodes the combination resolved; the
   GeoTIFFs keep the whole grid.
+- Wrapped phase export (`ph_output = wrapped`, `<export>_phW`) corrected:
+  - the master acquisition is now 0. StaMPS Step 5 subtracts the per-PS
+    master contribution from every column, the master's own included, so
+    the master column held a meaningless phase (about 0.6 rad RMS on the
+    test dataset);
+  - the phase is referenced like the displacement export: the phase of the
+    complex mean of the reference PS (`ref_centre_lonlat`, `ref_radius`, via
+    StaMPS `ps_setref`) is subtracted from each acquisition. Before, a
+    phase common to the whole scene stayed in every interferogram;
+  - `_phW.json` gives the quantity, master date, reference, PS counts,
+    sign convention (displacement = −phase·λ/4π, positive towards the
+    satellite) and wavelength. The point numbers are those of the
+    displacement export, also when a circle is selected.
+  The centre and radius fields only choose which PS are written: they are
+  now labelled "Wrapped export centre/radius", with help text, instead of
+  "Wrapped reference …". PHASE Model refuses a `_phW` file with a clear
+  message instead of reading its first phase column as a velocity. On the
+  test dataset the exported phase agrees with the referenced StaMPS
+  unwrapped phase, rewrapped, within 0.1 rad (median) except at the
+  noisiest epoch.
+- Atmospheric assessment export: `acquisition_metrics.csv` gives the date
+  (`yyyy-MM-dd`) instead of a MATLAB date number, and
+  `deformation_sensitivity.csv` starts with the PS number of the
+  displacement export. The values are unchanged (checked against StaMPS on
+  the test dataset: the removed component is 0 at the master and has zero
+  mean over the reference PS).
 - Displacement Modeling writes `files/mat/modelSeries.mat` with every run:
   output points, epochs, modelled displacement, standard deviation,
   geometry and projection, the input of the combination.
