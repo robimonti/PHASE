@@ -1,4 +1,4 @@
-# Compila install-phase.ps1 in install-phase.exe via PS2EXE.
+﻿# Compila install-phase.ps1 in install-phase.exe via PS2EXE.
 #
 # Una tantum, installa PS2EXE:
 #   Install-Module -Name ps2exe -Scope CurrentUser -Force
