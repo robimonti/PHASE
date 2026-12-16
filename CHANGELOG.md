@@ -1,6 +1,6 @@
 # Changelog
 
-## v7.5.1 — Unreleased
+## v7.5.1 — 2026-12-16
 
 - Fixed the version shown on Windows: the installer wrote `install.json`
   with a UTF-8 byte order mark, which MATLAB could not read, so the interface

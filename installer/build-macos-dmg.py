@@ -115,7 +115,7 @@ def main() -> None:
         if build_tag:
             generated_source = stage / "PHASEInstaller.swift"
             generated_source.write_text(
-                source.read_text(encoding="utf-8").replace("v7.5.0 preview", build_tag),
+                source.read_text(encoding="utf-8").replace("v7.5.1 preview", build_tag),
                 encoding="utf-8")
             source = generated_source
         build_env = os.environ.copy()

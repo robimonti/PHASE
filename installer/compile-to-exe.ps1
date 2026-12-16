@@ -1,4 +1,4 @@
-﻿# Compila install-phase.ps1 in install-phase.exe via PS2EXE.
+# Compila install-phase.ps1 in install-phase.exe via PS2EXE.
 #
 # Una tantum, installa PS2EXE:
 #   Install-Module -Name ps2exe -Scope CurrentUser -Force
@@ -102,7 +102,7 @@ try {
         }
         $scriptText = $scriptText.Replace($marker, "[string]`$PhaseBranch = '$DefaultPhaseBranch'")
         if ($DefaultPhaseBranch -match '^v7\.\d+\.\d+$') {
-            $scriptText = $scriptText.Replace('v7.5.0 preview', $DefaultPhaseBranch)
+            $scriptText = $scriptText.Replace('v7.5.1 preview', $DefaultPhaseBranch)
         }
         Write-Host "Embedded PHASE branch: $DefaultPhaseBranch"
     }
