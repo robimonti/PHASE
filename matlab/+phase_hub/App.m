@@ -587,7 +587,11 @@ classdef App < handle
                     obj.offerUpdateRestart(char(string(prepared.version)));
                 end
             catch ME
-                uialert(obj.UIFigure,ME.message,'Update unavailable','Icon','error');
+                if startsWith(ME.identifier,'PHASE:Restart')
+                    uialert(obj.UIFigure,ME.message,'Restart not started','Icon','warning');
+                else
+                    uialert(obj.UIFigure,ME.message,'Update unavailable','Icon','error');
+                end
             end
         end
 
