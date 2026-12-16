@@ -1,6 +1,6 @@
 # Changelog
 
-## v7.5.2 — 2026-12-16
+## v7.5.2 — 2026-12-17
 
 - Successful update checks and staged downloads now show a success icon.
 - Added Restart and install / Later after a verified download, and access to
