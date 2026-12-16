@@ -55,12 +55,10 @@ cfg.unwrap_grid_size = 20;
 cfg.unwrap_gold_n_win = 16;
 cfg.unwrap_method = '3D';
 cfg.unwrap_gold_alpha = 0.8;
-cfg.unwrap_alpha = 8;
 cfg.unwrap_spatial_cost_func_flag = 'n';
 cfg.unwrap_prefilter_flag = 'y';
 cfg.unwrap_patch_phase = 'n';
 cfg.unwrap_la_error_flag = 'y';
-cfg.unwrap_hold_good_values = 'y';
 cfg.subtr_tropo = 'y';
 cfg.tropo_method = 'a_gacos';
 % Atmospheric assessment (7.5). The controlled comparison copies the

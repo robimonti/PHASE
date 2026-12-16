@@ -79,12 +79,10 @@ items(end+1) = item('unwrap_gold_n_win', 'Goldstein window', 'step6', 'number', 
 items(end+1) = item('unwrap_time_win', 'Unwrap temporal window', 'step6', 'number', 'days', '', {}, false);
 items(end+1) = item('unwrap_method', 'Unwrap method', 'step6', 'text', '', '', {}, false);
 items(end+1) = item('unwrap_gold_alpha', 'Goldstein alpha', 'step6', 'number', '', '', {}, true);
-items(end+1) = item('unwrap_alpha', 'Unwrap alpha', 'step6', 'number', '', '', {}, true);
 items(end+1) = item('unwrap_spatial_cost_func_flag', 'Spatial cost function', 'step6', 'choice', '', '', {'n','y'}, true);
 items(end+1) = item('unwrap_prefilter_flag', 'Prefilter', 'step6', 'choice', '', '', {'y','n'}, true);
 items(end+1) = item('unwrap_patch_phase', 'Patch phase', 'step6', 'choice', '', '', {'n','y'}, true);
 items(end+1) = item('unwrap_la_error_flag', 'Look-angle error', 'step6', 'choice', '', '', {'y','n'}, true);
-items(end+1) = item('unwrap_hold_good_values', 'Hold good values', 'step6', 'choice', '', '', {'y','n'}, true);
 
 items(end+1) = item('subtr_tropo', 'Subtract troposphere', 'atmosphere', 'choice', '', '', {'y','n'}, false);
 items(end+1) = item('tropo_method', 'Tropospheric method', 'atmosphere', 'choice', '', '', {'a_gacos','a_linear','a_era5'}, false);

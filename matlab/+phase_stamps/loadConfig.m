@@ -24,6 +24,9 @@ cfg = raw;
 if isfield(cfg,'export_grid_diagnostics'),cfg=rmfield(cfg,'export_grid_diagnostics');end
 % ERA5 files are always cached in the user profile (prefdir/PHASE/era5).
 if isfield(cfg,'era5_cache'),cfg=rmfield(cfg,'era5_cache');end
+% StaMPS 4.1 ignores these in single-master PS processing (7.5.1).
+if isfield(cfg,'unwrap_alpha'),cfg=rmfield(cfg,'unwrap_alpha');end
+if isfield(cfg,'unwrap_hold_good_values'),cfg=rmfield(cfg,'unwrap_hold_good_values');end
 defaultNames = fieldnames(defaults);
 for k = 1:numel(defaultNames)
     name = defaultNames{k};

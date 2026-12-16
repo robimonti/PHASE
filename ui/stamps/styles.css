@@ -226,3 +226,33 @@
 .ts-panel > .button.primary { width: 100%; }
 #ts-message { margin: 0; }
 #ts-message.warning { color: var(--danger-text); }
+
+/* Parameter guidance: "i" button beside a label and its popover (param-help.js). */
+.param-info {
+  display: inline-grid; place-items: center; flex: none; align-self: center;
+  width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--field-fill); color: var(--text-tertiary);
+  font: 600 10px/1 var(--font-ui); font-style: italic; cursor: help;
+  transition: background-color .15s, color .15s;
+}
+.param-info:hover, .param-info[aria-expanded="true"] { background: var(--bg-selected); color: var(--phase-blue-text); }
+.param-info:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.param-help-popover {
+  position: fixed; z-index: 1000; box-sizing: border-box; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--bg-surface);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .06);
+  color: var(--text-secondary); font: 400 12px/1.45 var(--font-ui);
+}
+.param-help-popover[hidden] { display: none; }
+.param-help-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.param-help-head strong { color: var(--text); font-size: 13px; font-weight: 600; }
+.param-help-head code { color: var(--text-tertiary); font: 11px var(--font-mono); }
+.param-help-popover p { margin: 0 0 6px; }
+.param-help-popover { max-height: calc(100vh - 24px); overflow-y: auto; }
+.param-help-effects { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 8px 0; }
+.param-help-effects dt { color: var(--text); font-weight: 600; }
+.param-help-effects dd { margin: 0; }
+.param-help-label { margin-top: 8px; color: var(--text-tertiary); font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; }
+.param-help-defaults { margin: 8px 0 0 !important; padding-top: 8px; border-top: 1px solid var(--border); color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.param-help-popover ul { margin: 4px 0 0; padding-left: 16px; }
+.param-help-popover li { margin: 3px 0; }

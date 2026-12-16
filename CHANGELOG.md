@@ -16,6 +16,14 @@
 - Start saves the visible configuration in every module. Preprocessing and
   Displacement Modeling no longer require Save before Start, as StaMPS PSI
   already did; the saved file and the validation are unchanged.
+- StaMPS PSI: each processing parameter has an "i" button. Hover or focus
+  shows what the parameter does, what raising or lowering it (or each
+  option) changes in the result, typical uses and the PHASE and StaMPS
+  defaults, based on the StaMPS 4.1 manual and code; a click keeps it open.
+- StaMPS PSI: removed `unwrap_alpha` and `unwrap_hold_good_values`. StaMPS
+  4.1 never reads the first, and reads the second only in small baseline
+  processing, which PHASE does not use; results are unchanged. Saved
+  configurations that contain them still load.
 - StaMPS PSI: the yes/no parameters are switches. The configuration and
   StaMPS still receive `y` or `n`.
 - Numbers and dates no longer follow the system locale: decimals always use a

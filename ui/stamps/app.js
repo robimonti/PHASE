@@ -195,6 +195,7 @@ function switchPage(id) {
 
 /** Show the active page: settings form, run monitor or one of the tool pages. */
 function renderPage() {
+  PhaseParamHelp.hide(true);
   byId("atmosphere-panel").classList.add("hidden"); // shown below on the atmosphere group only
   ["form-page", "run-page", "ts-page", "grid-page", "reference-page", "unwrap-page"].forEach(id => byId(id).classList.remove("active"));
   if (PhaseUI.active === "grid") { byId("grid-page").classList.add("active"); PhaseUI.gridView?.show(); return; }
@@ -236,6 +237,8 @@ function createField(item) {
   const heading = document.createElement("div");
   heading.className = "field-label-row";
   heading.innerHTML = `<label for="field-${item.id}">${escapeHtml(item.label)}</label>${item.unit ? `<span class="unit">${escapeHtml(item.unit)}</span>` : ""}`;
+  const info = PhaseParamHelp.button(item.id, item.label);
+  if (info) heading.querySelector("label").after(info);
   wrapper.appendChild(heading);
 
   let control;
