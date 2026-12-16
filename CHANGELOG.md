@@ -1,6 +1,6 @@
 # Changelog
 
-## v7.5.0 — Unreleased
+## v7.5.0 — 2026-12-16
 
 - Changed the TRAIN processing sequence: every run with tropospheric
   correction now unwraps first without correction (Step 6 with
@@ -44,7 +44,9 @@
 - Fixed the inverted stable-area exclusion mask in the pinned TRAIN linear
   estimator; retained the original least-squares model and an original-source
   backup.
-- Updated application and installer development version labels to v7.5.0.
+- Updated the English user manual to v7.5.0 with current hub/module screenshots,
+  guided ERA5 setup, controlled atmospheric assessment and HTML TS Points.
+- Aligned application and Windows/macOS/Linux installer version labels with v7.5.0.
 
 ## v7.4.1 — 2026-12-15
 
