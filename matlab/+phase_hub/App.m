@@ -398,6 +398,7 @@ classdef App < handle
                 state.projectName = char(string(obj.Project.name));
                 state.projectPath = obj.ProjectRoot;
                 state.inputCount = countFiles(p.raw);
+                state.trackNames = {p.tracks.name};
                 state.datasetCount = nnz([datasets.isdir]);
                 state.exportCount = countFiles(p.exports,true);
                 state.preprocessingComplete = progress.preprocessing;

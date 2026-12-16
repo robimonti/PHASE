@@ -1,4 +1,4 @@
-function p = paths(projectRoot)
+function p = paths(projectRoot, track)
 %PATHS Folder layout of a PHASE project.
 %   P = phase_project.paths(PROJECTROOT) returns a struct with the canonical
 %   root and every standard folder of the project:
@@ -8,6 +8,19 @@ function p = paths(projectRoot)
 %   The layout is read from the manifest when one exists, so older projects
 %   (v1 and v2) keep their original folder names. New projects and folders
 %   without a manifest use the current v3 layout. Folders are not created.
+%
+%   A project covers one area and may hold several SAR tracks (orbits or
+%   sensors), listed in the manifest. Each track has its own SNAP stack:
+%   P.preprocessing is the folder of the active track, or of TRACK (its id)
+%   with P = phase_project.paths(PROJECTROOT, TRACK). P.tracks lists the
+%   tracks (id, name, folder), P.track is the id of the track used and
+%   P.preprocessingRoot the folder holding every stack. A project without
+%   tracks has one stack in P.preprocessingRoot. StaMPS datasets, exports
+%   and models of every track share the project folders.
+%
+%   See also phase_project.addTrack, phase_project.selectTrack.
+if nargin < 2, track = ''; end
+track = char(string(track));
 
 projectRoot = char(string(projectRoot));
 if isempty(strtrim(projectRoot))
@@ -18,11 +31,13 @@ p = struct();
 p.root = projectRoot;
 p.manifest = fullfile(projectRoot,'phase-project.json');
 layout = 'phase-project-v3';
+manifest = struct();
 if isfile(p.manifest)
     try
         manifest = jsondecode(fileread(p.manifest));
         layout = char(string(manifest.layout));
     catch
+        manifest = struct();
         % open() will report the invalid manifest; keep path resolution safe.
     end
 end
@@ -77,5 +92,27 @@ else
     p.logs = fullfile(projectRoot,'04_LOGS');
     % Legacy-import metadata is diagnostic state, not a fifth user folder.
     p.imports = p.logs;
+end
+
+p.preprocessingRoot = p.preprocessing;
+p.tracks = phase_project.trackList(manifest);
+p.track = '';
+if ~isempty(p.tracks)
+    if isempty(track) && isfield(manifest,'activeTrack')
+        track = char(string(manifest.activeTrack));
+        if ~any(strcmp({p.tracks.id},track)), track = p.tracks(1).id; end
+    elseif isempty(track)
+        track = p.tracks(1).id;
+    end
+    index = find(strcmp({p.tracks.id},track),1);
+    if isempty(index)
+        error('PHASE:TrackUnknown','The project has no track "%s".',track);
+    end
+    p.track = track;
+    if ~isempty(p.tracks(index).folder)
+        p.preprocessing = fullfile(p.preprocessingRoot,p.tracks(index).folder);
+    end
+elseif ~isempty(track)
+    error('PHASE:TrackUnknown','The project has no track "%s".',track);
 end
 end

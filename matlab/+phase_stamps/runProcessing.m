@@ -345,7 +345,8 @@ workDirCleanup = onCleanup(@() restoreWorkDir(app.WorkDir)); %#ok<NASGU>
         else
             stamps_path = which('StaMPS_CONFIG.ps1');
         end
-        s2s_export_path = phase_stamps.exportPath(project_path, master_date);
+        s2s_export_path = phase_stamps.exportPath(project_path, master_date, ...
+            phase_project.datasetTrack(app.WorkDir));
         areaConfig=phase_stamps.loadConfig(app.WorkDir);
         [psiMask,psiAreaInfo]=phase_stamps.preparePsiArea(areaConfig,app.WorkDir);
         prepArguments={};

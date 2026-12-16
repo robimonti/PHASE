@@ -13,6 +13,7 @@ cfg.psi_polygon = zeros(0,2);
 cfg.psi_source_dataset = ''; % Internal sibling dataset identity; never a source path.
 cfg.installation_folder = '';
 cfg.project_path = '';
+cfg.project_track = '';   % Track of the dataset (phase_project.datasetTrack)
 cfg.amplitude_threshold = 0.40;
 cfg.master_date = '20200305';
 cfg.export_name = 'filename';

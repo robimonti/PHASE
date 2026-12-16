@@ -30,6 +30,7 @@
       <h1 id="project-name" class="run-title">Start a PHASE project</h1>
       <p id="folder" class="project-path">Create a project or open an existing one to get started.</p>
       <div class="run-meta project-metrics">
+        <div><span>SAR tracks</span><strong id="tracks">—</strong></div>
         <div><span>SAR input files</span><strong id="inputs">—</strong></div>
         <div><span>StaMPS datasets</span><strong id="datasets">—</strong></div>
         <div><span>Export files</span><strong id="exports">—</strong></div>
@@ -127,6 +128,9 @@ function setup(htmlComponent) {
     folder.classList.toggle('mono', Boolean(data.projectPath));
     folder.title = data.projectPath || '';
     const count = value => typeof value === 'number' ? value.toLocaleString('en-US') : String(value ?? '—');
+    const trackNames = Array.isArray(data.trackNames) ? data.trackNames : (data.trackNames ? [data.trackNames] : []);
+    setText('tracks', open ? count(Math.max(1, trackNames.length)) : '—');
+    document.getElementById('tracks').title = trackNames.join(' · ');
     setText('inputs', open ? count(data.inputCount) : '—');
     setText('datasets', open ? count(data.datasetCount) : '—');
     setText('exports', open ? count(data.exportCount) : '—');

@@ -262,6 +262,7 @@ classdef App < handle
                     case 'refreshupdate', obj.refreshUpdateContext();
                     case 'searchupdate', obj.searchUpdateImages(payload);
                     case 'downloadupdate', obj.downloadUpdateImages(payload);
+                    case {'addtrack','selecttrack','renametrack'}, obj.trackAction(name, payload);
                     otherwise, obj.appendLog(['Unknown interface event: ' name]);
                 end
             catch ME
@@ -271,6 +272,85 @@ classdef App < handle
                 obj.showError('PHASE Preprocessing', ME.message);
                 obj.sendState();
             end
+        end
+
+        %% Tracks
+        function trackAction(obj, name, payload)
+            %TRACKACTION Add, select or rename a SAR track of the project.
+            %   A project covers one area; each track (orbit or sensor) has
+            %   its own SNAP stack (phase_project.paths). Changing track
+            %   saves the visible configuration first when it was edited.
+            if ~isfile(fullfile(obj.ProjectDir,'phase-project.json'))
+                error('PHASE_Preprocessing:tracksNeedProject', ...
+                    'Tracks need a PHASE project: create or open one from the PHASE hub.');
+            end
+            if obj.IsRunning || obj.UpdateBusy || ...
+                    (isstruct(obj.Transfer) && isfield(obj.Transfer,'active') && obj.Transfer.active)
+                error('PHASE_Preprocessing:trackBusy', ...
+                    'Wait for the processing run or download to finish before changing track.');
+            end
+            text = @(field) strtrim(char(string(fieldOr(payload,field,''))));
+            if ~strcmp(name,'renametrack') && obj.IsDirty && isstruct(payload) && isfield(payload,'config')
+                obj.saveFromPayload(payload);
+            end
+            switch name
+                case 'addtrack'
+                    track = phase_project.addTrack(obj.ProjectDir,text('name'),text('currentName'));
+                    obj.appendLog(sprintf('Added track %s (%s); its stack is %s.', ...
+                        track.name,track.id,phase_preprocessing.dataFolder(obj.ProjectDir)));
+                    obj.reloadTrack();
+                case 'selecttrack'
+                    phase_project.selectTrack(obj.ProjectDir,text('id'));
+                    obj.reloadTrack();
+                case 'renametrack'
+                    phase_project.renameTrack(obj.ProjectDir,text('id'),text('name'));
+                    obj.appendLog(['Track renamed: ' text('name') '.']);
+                    obj.sendState();
+            end
+        end
+
+        function reloadTrack(obj)
+            %RELOADTRACK Load the configuration and local data of the active track.
+            [cfg, info] = phase_preprocessing.loadConfig(obj.ProjectDir);
+            savedCfg = cfg;
+            changed = false;
+            try
+                [cfg.python, pythonInfo] = phase_preprocessing.resolvePython(cfg.python);
+                changed = pythonInfo.changed;
+            catch
+            end
+            try
+                [cfg.gptbin_path, gptInfo] = phase_preprocessing.resolveGpt(cfg.gptbin_path);
+                changed = changed || gptInfo.changed;
+            catch
+            end
+            obj.Config = cfg; obj.SavedConfig = savedCfg;
+            obj.IsDirty = ~info.exists || changed;
+            obj.Quality = phase_project.readPsiQuality( ...
+                phase_preprocessing.qualityExportFolder(obj.ProjectDir,savedCfg));
+            obj.MapFootprints = phase_preprocessing.collectFootprints(obj.ProjectDir);
+            if info.exists, obj.MapPolygon = bboxPolygon(cfg); else, obj.MapPolygon = zeros(0,2); end
+            obj.SlaveFiles = phase_preprocessing.scanSlaves(obj.ProjectDir);
+            obj.Downloader = phase_preprocessing.defaultDownloader(obj.ProjectDir, obj.MapPolygon);
+            obj.UpdateContext = phase_preprocessing.sentinelUpdateContext(obj.ProjectDir);
+            obj.UpdateStatus = obj.UpdateContext.message;
+            obj.UpdateResults = struct([]);
+            obj.Transfer = defaultTransfer();
+            if ~isempty(obj.Engine) && isvalid(obj.Engine), obj.applyToEngine(); end
+            track = phase_preprocessing.activeTrack(obj.ProjectDir);
+            obj.Status = ternary(obj.IsDirty,'idle','saved');
+            obj.StatusDetail = ['Track ' track.name];
+            obj.appendLog(sprintf('Working on track %s: %s', track.name, ...
+                phase_preprocessing.dataFolder(obj.ProjectDir)));
+            obj.sendState();
+        end
+
+        function state = trackState(obj)
+            %TRACKSTATE Tracks of the project for the page.
+            state = struct('available',false,'list',struct('id',{},'name',{},'folder',{}),'active','');
+            if ~isfile(fullfile(obj.ProjectDir,'phase-project.json')), return; end
+            p = phase_project.paths(obj.ProjectDir);
+            state = struct('available',true,'list',p.tracks,'active',p.track);
         end
 
         %% Configuration
@@ -1396,7 +1476,7 @@ classdef App < handle
                 'map',mapState,'slaves',{obj.SlaveFiles}, ...
                 'quality',qualityState,'cskMaster',obj.CskMaster, ...
                 'downloader',obj.Downloader,'update',updateState, ...
-                'transfer',obj.Transfer);
+                'transfer',obj.Transfer,'tracks',obj.trackState());
             obj.HTML.Data = state; drawnow limitrate
         end
 
@@ -1753,4 +1833,12 @@ function cleanupTransferDirectory(pathValue)
 %CLEANUPTRANSFERDIRECTORY Delete the transfer control folder.
 if isempty(pathValue) || ~isfolder(pathValue), return; end
 try, rmdir(pathValue,'s'); catch, end
+end
+
+function value = fieldOr(data, field, fallback)
+%FIELDOR DATA.(FIELD) when DATA is a struct holding it, otherwise FALLBACK.
+value = fallback;
+if isstruct(data) && isfield(data,field) && ~isempty(data.(field))
+    value = data.(field);
+end
 end

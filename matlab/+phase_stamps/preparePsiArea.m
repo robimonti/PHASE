@@ -11,7 +11,7 @@ function [mask,info] = preparePsiArea(cfg,workDir)
 %   The mask is uint8 in radar pixel order: 0 includes a pixel, 1 excludes
 %   it. Source SNAP rasters are read only.
 mask='';info=struct();
-[bounds,~]=phase_stamps.preprocessingArea(phase_stamps.exportPath(cfg.project_path,cfg.master_date));
+[bounds,~]=phase_stamps.preprocessingArea(phase_stamps.exportPath(cfg.project_path,cfg.master_date,trackOf(cfg)));
 isSubarea=strcmp(cfg.psi_area_mode,'subarea');
 if ~isSubarea
     if isfile(fullfile(workDir,'psi_area.json'))
@@ -100,4 +100,10 @@ for handle=handles
     if handle>0,try,fclose(handle);catch,end,end
 end
 if isfile(temporary),delete(temporary);end
+end
+
+function track=trackOf(cfg)
+%TRACKOF Track of the dataset, '' when the configuration has none.
+track='';
+if isfield(cfg,'project_track'),track=char(string(cfg.project_track));end
 end

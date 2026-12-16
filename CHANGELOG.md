@@ -41,6 +41,18 @@
   the AOI, the 1D/2D choice and the grid and centerline resolutions of
   another PHASE project, so that the two models have the same nodes. A
   shapefile AOI is copied into this project's AOI folder.
+- Projects can hold several SAR tracks (orbits or sensors) of the same
+  area. Preprocessing has a track menu and "Add track…": each track has its
+  own image stack and settings in `PREPROCESSING/TRACK_<id>`, and the new
+  track starts from the settings of the current one. In an existing
+  project the stack already there becomes the first track in place (no
+  file is moved) and its StaMPS datasets are marked as belonging to it.
+  StaMPS datasets are named `<orbit>_<track>_<first>_<last>`, store their
+  track in `phase_track.json`, and read the SNAP export and the acquisition
+  times (for ERA5) of their own track, also when two tracks share the
+  master date. StaMPS datasets, exports and models of every track stay in
+  the project, so "Combine geometries" finds them together. The hub shows
+  the number of tracks. Projects without tracks work as before.
 - Descending StaMPS datasets are now named `DSC_<first>_<last>` (they were
   `DES_…`); existing `DES_` folders, and `DESC_`, are still recognised. The
   PS map of Displacement Modeling takes the orbit from the export's
