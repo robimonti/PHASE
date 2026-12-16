@@ -393,7 +393,7 @@ code { font-family: var(--font-mono); font-size: .92em; color: var(--phase-blue-
 .export-source select,
 .export-source input,
 .atmosphere-actions select,
-.reference-fields input[type=number],
+.reference-fields input,
 .cds-token,
 .login-strip input,
 .filter-field input,
@@ -422,7 +422,7 @@ code { font-family: var(--font-mono); font-size: .92em; color: var(--phase-blue-
 .export-source select:hover:not(:disabled):not(:focus),
 .export-source input:hover:not(:disabled):not(:focus),
 .atmosphere-actions select:hover:not(:disabled):not(:focus),
-.reference-fields input[type=number]:hover:not(:disabled):not(:focus),
+.reference-fields input:hover:not(:disabled):not(:focus),
 .cds-token:hover:not(:disabled):not(:focus),
 .login-strip input:hover:not(:disabled):not(:focus),
 .filter-field input:hover:not(:disabled):not(:focus),
@@ -438,7 +438,7 @@ code { font-family: var(--font-mono); font-size: .92em; color: var(--phase-blue-
 .export-source select:focus,
 .export-source input:focus,
 .atmosphere-actions select:focus,
-.reference-fields input[type=number]:focus,
+.reference-fields input:focus,
 .cds-token:focus,
 .login-strip input:focus,
 .filter-field input:focus,
@@ -454,7 +454,7 @@ code { font-family: var(--font-mono); font-size: .92em; color: var(--phase-blue-
 .export-source select:disabled,
 .export-source input:disabled,
 .atmosphere-actions select:disabled,
-.reference-fields input[type=number]:disabled,
+.reference-fields input:disabled,
 .cds-token:disabled,
 .login-strip input:disabled,
 .filter-field input:disabled,
@@ -481,6 +481,24 @@ select.control,
 }
 /* Dates: the system field with a quiet calendar glyph */
 input[type="date"] { font-variant-numeric: tabular-nums; }
+
+/* Date fields drawn by fields.js: YYYY-MM-DD text plus a calendar button that
+   opens the system picker through a hidden date input. */
+.date-field { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; }
+.date-field > input[data-date] { flex: 1; min-width: 0; padding-right: 34px; font-variant-numeric: tabular-nums; }
+.date-picker-button {
+  position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+  display: grid; place-items: center; width: 26px; height: 24px; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text-tertiary); cursor: pointer;
+}
+.date-picker-button:hover { background: rgba(0, 0, 0, .05); color: var(--text-secondary); }
+.date-picker-button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.date-field > input:disabled ~ .date-picker-button { opacity: .4; cursor: not-allowed; }
+.date-picker-proxy {
+  position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; padding: 0; border: 0;
+  opacity: 0; pointer-events: none;
+}
+input[data-date][aria-invalid="true"] { box-shadow: 0 0 0 1px var(--danger-text); }
 input[type="date"]::-webkit-datetime-edit, input[type="date"]::-webkit-datetime-edit-fields-wrapper { padding: 0; }
 input[type="date"]::-webkit-datetime-edit-text { padding: 0 1px; color: var(--text-tertiary); }
 input[type="date"]::-webkit-datetime-edit-day-field:focus,

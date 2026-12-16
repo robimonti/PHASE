@@ -25,7 +25,12 @@ classdef App < handle
     %
     %   See also phase_preprocessing.ProcessingEngine, phase_hub.App.
 
+    events
+        PageReady               % The HTML page has loaded and received the state
+    end
+
     properties (SetAccess = private)
+        IsPageReady = false     % True once the HTML page has reported Ready
         % --- User interface ---------------------------------------------
         UIFigure                % Figure hosting the interface
         HTML                    % uihtml component with the page
@@ -166,7 +171,7 @@ classdef App < handle
                 phase_preprocessing.applyConfig(obj.Engine, obj.Config);
                 obj.Status = ternary(obj.IsDirty, 'idle', 'saved');
                 obj.StatusDetail = ternary(obj.IsDirty, ...
-                    'Review and save the initial configuration', ...
+                    'Review the initial configuration; Start will save it', ...
                     'Configuration loaded; engine ready');
                 obj.appendLog('Preprocessing engine ready.');
             catch ME
@@ -216,6 +221,13 @@ classdef App < handle
 
     methods (Access = private)
         %% Interface events
+        function markPageReady(obj)
+            %MARKPAGEREADY Record the first Ready of the page and notify listeners.
+            if obj.IsPageReady, return; end
+            obj.IsPageReady = true;
+            notify(obj,'PageReady');
+        end
+
         function onHtmlEvent(obj, event)
             %ONHTMLEVENT Dispatch an event sent by the HTML page.
             %   Errors are logged and shown in a dialog; the app stays usable.
@@ -223,7 +235,7 @@ classdef App < handle
                 name = lower(char(string(event.HTMLEventName)));
                 payload = event.HTMLEventData;
                 switch name
-                    case 'ready', obj.sendState();
+                    case 'ready', obj.sendState(); obj.markPageReady();
                     case 'load', obj.loadFromDisk();
                     case 'save', obj.saveFromPayload(payload);
                     case 'start', obj.startFromPayload(payload);
@@ -375,9 +387,10 @@ classdef App < handle
 
         %% Processing run
         function startFromPayload(obj, payload)
-            %STARTFROMPAYLOAD Run the preprocessing with the saved configuration.
-            %   The visible configuration must be valid and identical to the saved
-            %   one. After a successful run the PSI quality screening is built and the
+            %STARTFROMPAYLOAD Save the visible configuration if needed, then run.
+            %   The visible configuration must be valid; unsaved changes are saved
+            %   to input_preprocessing.mat before the run starts.
+            %   After a successful run the PSI quality screening is built and the
             %   selected cleanup actions are applied; then the hub (if any) offers the
             %   next stage. A stopped or failed run skips the cleanup.
             if obj.IsRunning, return; end
@@ -390,13 +403,19 @@ classdef App < handle
             if ~isempty(errors)
                 error('PHASE_Preprocessing:invalidConfiguration', '%s', strjoin(errors, newline));
             end
+            % Start saves the visible configuration, as in the StaMPS module.
+            savedPath = '';
             if isempty(obj.SavedConfig) || ...
                     ~phase_preprocessing.configsEqual(candidate, obj.SavedConfig)
-                error('PHASE_Preprocessing:unsavedConfiguration', ...
-                    'The visible configuration differs from input_preprocessing.mat. Press Save before Start.');
+                if bboxChanged(obj.Config, candidate), obj.MapPolygon = bboxPolygon(candidate); end
+                savedPath = phase_preprocessing.saveConfig(obj.ProjectDir, candidate);
+                obj.SavedConfig = candidate; obj.IsDirty = false;
             end
             obj.Config = candidate; obj.applyToEngine();
             obj.Logs = {}; obj.IsRunning = true; obj.StopRequested = false;
+            if ~isempty(savedPath)
+                obj.appendLog(['Saved configuration before Start: ' savedPath]);
+            end
             obj.resetRunProgress();
             obj.Status = 'running';
             obj.StatusDetail = sprintf('%s preprocessing from step %d', ...

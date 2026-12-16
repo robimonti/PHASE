@@ -22,9 +22,9 @@ Download the installer matching your OS and version from
 
 | OS | PHASE 7 installer | Validation status |
 | --- | --- | --- |
-| Windows 10/11 | `install-phase.exe` | Guided workflow tested |
-| macOS Apple Silicon | `PHASE-7-macos-arm64.dmg` | Preprocessing and StaMPS PSI tested, including Step 8 and TRAIN `a_linear` |
-| Linux x86_64 | `PHASE-7-linux-x86_64.AppImage` | Native build path prepared; end-to-end PSI not yet tested |
+| Windows 10/11 | `PHASE-Installer-<version>-windows-x64.exe` | Guided workflow tested |
+| macOS Apple Silicon | `PHASE-Installer-<version>-macos-arm64.dmg` | Preprocessing and StaMPS PSI tested, including Step 8 and TRAIN `a_linear` |
+| Linux x86_64 | `PHASE-Installer-<version>-linux-x86_64.AppImage` | Native build path prepared; end-to-end PSI not yet tested |
 
 Apple Intel is outside the supported scope. MATLAB and ESA SNAP are external
 prerequisites. The Linux installer also needs a C++ build toolchain, CMake,

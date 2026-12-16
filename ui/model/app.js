@@ -813,7 +813,7 @@ function renderStatus() {
   const running = Boolean(state.running);
   byId("load-button").disabled = running;
   byId("save-button").disabled = running;
-  byId("start-button").disabled = running || state.dirty || ModelUI.localDirty || status === "error";
+  byId("start-button").disabled = running || status === "error";
   byId("stop-button").disabled = !running;
 }
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## v7.5.1 — Unreleased
+
+- Fixed the version shown on Windows: the installer wrote `install.json`
+  with a UTF-8 byte order mark, which MATLAB could not read, so the interface
+  showed "v7.5.0 dev". PHASE now reads such files, and the installer writes
+  them without the mark.
+- The installers share one name pattern on every system:
+  `PHASE-Installer-<version>-windows-x64.exe`,
+  `PHASE-Installer-<version>-macos-arm64.dmg` and
+  `PHASE-Installer-<version>-linux-x86_64.AppImage`.
+- Opening Preprocessing, StaMPS PSI or Displacement Modeling shows a progress
+  dialog until the module page is ready; the chosen section is highlighted at
+  once.
+- Start saves the visible configuration in every module. Preprocessing and
+  Displacement Modeling no longer require Save before Start, as StaMPS PSI
+  already did; the saved file and the validation are unchanged.
+- StaMPS PSI: the yes/no parameters are switches. The configuration and
+  StaMPS still receive `y` or `n`.
+- Numbers and dates no longer follow the system locale: decimals always use a
+  point (e.g. the weeding standard deviation showed "1,00"), and dates are
+  written YYYY-MM-DD, with a calendar button for the system picker.
+
 ## v7.5.0 — 2026-12-16
 
 - Changed the TRAIN processing sequence: every run with tropospheric

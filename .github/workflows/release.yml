@@ -53,18 +53,22 @@ jobs:
           powershell -ExecutionPolicy Bypass -File .\installer\compile-to-exe.ps1 -Force `
             -DefaultPhaseBranch $env:PHASE_RELEASE_TAG
 
-      - name: Verify installer
+      - name: Verify and name installer
         shell: powershell
+        env:
+          PHASE_RELEASE_TAG: ${{ github.ref_name }}
         run: |
           if (-not (Test-Path .\installer\install-phase.exe)) {
             throw 'install-phase.exe was not generated.'
           }
+          # Same pattern on every system: PHASE-Installer-<tag>-<system>-<arch>.<ext>
+          Copy-Item .\installer\install-phase.exe ".\installer\PHASE-Installer-$env:PHASE_RELEASE_TAG-windows-x64.exe"
 
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
           name: phase7-windows-installer
-          path: installer/install-phase.exe
+          path: installer/PHASE-Installer-${{ github.ref_name }}-windows-x64.exe
           if-no-files-found: error
 
   linux-installer:
@@ -86,11 +90,11 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: "1"
         run: |
           PATH="$RUNNER_TEMP/bin:$PATH" python3 installer/build-linux-appimage.py \
-            --output "$RUNNER_TEMP/PHASE-7-linux-x86_64.AppImage"
+            --output "$RUNNER_TEMP/PHASE-Installer-${{ github.ref_name }}-linux-x86_64.AppImage"
       - uses: actions/upload-artifact@v4
         with:
           name: phase7-linux-installer
-          path: ${{ runner.temp }}/PHASE-7-linux-x86_64.AppImage
+          path: ${{ runner.temp }}/PHASE-Installer-${{ github.ref_name }}-linux-x86_64.AppImage
           if-no-files-found: error
 
   update-package:

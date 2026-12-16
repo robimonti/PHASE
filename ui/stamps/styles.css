@@ -29,7 +29,7 @@
 .reference-panel { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-4); }
 .reference-fields { display: grid; gap: var(--space-2); }
 .reference-fields label { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); color: var(--text-secondary); font: var(--type-label); }
-.reference-fields input[type=number] { width: 150px; font-variant-numeric: tabular-nums; }
+.reference-fields input { width: 150px; font-variant-numeric: tabular-nums; }
 .reference-fields .reference-check { justify-content: flex-start; font-weight: 400; }
 .reference-summary { display: grid; gap: 4px; font: 400 13px/18px var(--font-ui); font-variant-numeric: tabular-nums; }
 .reference-summary div { display: flex; justify-content: space-between; gap: var(--space-3); }
@@ -164,7 +164,7 @@
 }
 .ts-cell:hover { background: rgba(0, 0, 0, .04); }
 .ts-cell:focus { outline: none; background: var(--bg-surface); box-shadow: 0 0 0 1px var(--phase-blue), var(--focus-ring); }
-.ts-row .ts-cell[type=text] { font-family: var(--font-ui); font-weight: 600; }
+.ts-row .ts-cell[type=text]:not([data-numeric]) { font-family: var(--font-ui); font-weight: 600; }
 .ts-cell::-webkit-inner-spin-button, .ts-cell::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
 .ts-remove { width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: var(--text-tertiary); font: 400 16px/1 var(--font-ui); cursor: pointer; }
 .ts-remove:hover { background: var(--danger-fill); color: var(--danger-text); }

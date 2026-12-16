@@ -49,6 +49,8 @@ classdef App < handle
         SelectedStampsDir = ''  % Dataset chosen in the selector
         CurrentStampsDir = ''   % Dataset loaded in StampsApp
         IsClosing = false       % Guards against re-entrant deletion
+        OpeningDialog = []      % Progress dialog shown while a module page loads
+        OpeningTimer = []       % Closes OpeningDialog if the page never reports Ready
     end
 
     %% Public interface
@@ -195,6 +197,7 @@ classdef App < handle
                 if ~isempty(obj.UIFigure) && isvalid(obj.UIFigure)
                     obj.UIFigure.CloseRequestFcn = [];
                 end
+                obj.closeOpeningDialog();
                 obj.unloadModules();
                 if ~isempty(obj.UIFigure) && isvalid(obj.UIFigure)
                     obj.UIFigure.UserData = [];
@@ -331,6 +334,13 @@ classdef App < handle
                 panels{k}.Visible = ternary(panels{k} == tab,'on','off');
                 if panels{k} == tab, obj.ActiveSection = names{k}; end
             end
+            % Highlight the new section at once: a module may take a few
+            % seconds to open behind its progress dialog.
+            navigation = obj.Navigation.Data;
+            if isstruct(navigation) && isfield(navigation,'active')
+                navigation.active = obj.ActiveSection;
+                obj.Navigation.Data = navigation;
+            end
             obj.activateTab(tab);
             obj.updateHome();
         end
@@ -341,13 +351,15 @@ classdef App < handle
             try
                 if tab == obj.PreprocessingTab
                     if isempty(obj.PreprocessingApp) || ~isvalid(obj.PreprocessingApp)
-                        obj.PreprocessingApp = phase_preprocessing.App( ...
-                            obj.InstallRoot,obj.ProjectRoot,obj.PreprocessingHost);
+                        obj.PreprocessingApp = obj.openModule('Preprocessing', ...
+                            @() phase_preprocessing.App(obj.InstallRoot, ...
+                            obj.ProjectRoot,obj.PreprocessingHost));
                     end
                 elseif tab == obj.ModelTab
                     if isempty(obj.ModelApp) || ~isvalid(obj.ModelApp)
-                        obj.ModelApp = phase_model.App( ...
-                            obj.InstallRoot,obj.ProjectRoot,obj.ModelHost);
+                        obj.ModelApp = obj.openModule('Displacement Modeling', ...
+                            @() phase_model.App(obj.InstallRoot, ...
+                            obj.ProjectRoot,obj.ModelHost));
                     end
                 elseif tab == obj.StampsTab
                     obj.refreshDatasets();
@@ -464,8 +476,9 @@ classdef App < handle
             end
             obj.StampsPlaceholder.Visible = 'off';
             try
-                obj.StampsApp = phase_stamps.App(selected, ...
-                    obj.InstallRoot,obj.StampsHost);
+                [~,datasetName] = fileparts(selected);
+                obj.StampsApp = obj.openModule(['StaMPS PSI · ' datasetName], ...
+                    @() phase_stamps.App(selected,obj.InstallRoot,obj.StampsHost));
                 obj.CurrentStampsDir = selected;
             catch ME
                 obj.CurrentStampsDir = '';
@@ -648,6 +661,49 @@ classdef App < handle
             if ~isempty(obj.StampsPlaceholder) && isvalid(obj.StampsPlaceholder)
                 obj.StampsPlaceholder.Visible = 'on';
             end
+        end
+
+        %% Module opening progress
+        function app = openModule(obj,label,factory)
+            %OPENMODULE Create a module behind a progress dialog.
+            %   FACTORY builds the module. The dialog stays until the module
+            %   page reports Ready (its PageReady event), or for at most 30 s,
+            %   so the user knows the section is still opening.
+            obj.closeOpeningDialog();
+            obj.OpeningDialog = uiprogressdlg(obj.UIFigure,'Title','PHASE', ...
+                'Message',['Opening ' label '…'],'Indeterminate','on');
+            drawnow;
+            try
+                app = factory();
+            catch ME
+                obj.closeOpeningDialog();
+                rethrow(ME)
+            end
+            if app.IsPageReady
+                obj.closeOpeningDialog();
+                return
+            end
+            dialog = obj.OpeningDialog;
+            addlistener(app,'PageReady',@(~,~) obj.closeOpeningDialog(dialog));
+            obj.OpeningTimer = timer('StartDelay',30,'ExecutionMode','singleShot', ...
+                'TimerFcn',@(~,~) obj.closeOpeningDialog(dialog));
+            start(obj.OpeningTimer);
+        end
+
+        function closeOpeningDialog(obj,dialog)
+            %CLOSEOPENINGDIALOG Remove the module opening dialog and its timer.
+            %   With DIALOG, do nothing unless it is still the current dialog
+            %   (a late Ready of an earlier module must not close a newer one).
+            if nargin > 1 && ~isequal(dialog,obj.OpeningDialog), return; end
+            if ~isempty(obj.OpeningTimer) && isvalid(obj.OpeningTimer)
+                stop(obj.OpeningTimer);
+                delete(obj.OpeningTimer);
+            end
+            obj.OpeningTimer = [];
+            if ~isempty(obj.OpeningDialog) && isvalid(obj.OpeningDialog)
+                close(obj.OpeningDialog);
+            end
+            obj.OpeningDialog = [];
         end
 
         function requestClose(obj)

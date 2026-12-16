@@ -253,6 +253,17 @@ function createField(item) {
     wrapper.appendChild(row);
     const help = document.createElement("p"); help.className = "field-help"; help.textContent = item.help;
     wrapper.appendChild(help); return wrapper;
+  } else if (isYesNo(item)) {
+    // StaMPS flags stay 'y'/'n' in the configuration; the switch only shows them.
+    const switchWrap = document.createElement("div");
+    switchWrap.className = "switch-wrap";
+    switchWrap.innerHTML = `<label class="switch"><input id="field-${item.id}" type="checkbox"><span class="switch-slider"></span></label><span class="switch-state"></span>`;
+    control = switchWrap.querySelector("input");
+    control.dataset.yesNo = "true";
+    control.checked = textValue(PhaseUI.config[item.id]).toLowerCase() === "y";
+    updateSwitchState(switchWrap, control.checked, ["Yes", "No"]);
+    control.addEventListener("change", () => updateSwitchState(switchWrap, control.checked, ["Yes", "No"]));
+    wrapper.appendChild(switchWrap);
   } else if (item.type === "choice") {
     control = document.createElement("select");
     asArray(item.options).forEach(option => {
@@ -279,10 +290,9 @@ function createField(item) {
       control.type = "date";
       control.value = dateInputValue(PhaseUI.config[item.id]);
     } else if (item.id === "weed_standard_dev") {
-      control.type = "number";
-      control.min = "0";
-      control.max = "100";
-      control.step = "0.01";
+      // A text field: a number field would show the system's decimal comma.
+      control.type = "text";
+      control.inputMode = "decimal";
       control.value = Number(PhaseUI.config[item.id]).toFixed(2);
     } else {
       control.type = item.type === "date" ? "date" : "text";
@@ -307,7 +317,7 @@ function createField(item) {
     browse.type = "button"; browse.className = "browse-button"; browse.textContent = "Browse…";
     browse.addEventListener("click", () => { collectVisibleForm(); send("Browse", { ...payload(), field: item.id }); });
     row.appendChild(browse); wrapper.appendChild(row);
-  } else if (item.type !== "toggle") {
+  } else if (item.type !== "toggle" && !isYesNo(item)) {
     wrapper.appendChild(control);
   }
   const help = document.createElement("div");
@@ -315,16 +325,24 @@ function createField(item) {
   return wrapper;
 }
 
-/** Enabled/Disabled label of a switch. */
-function updateSwitchState(wrapper, checked) {
-  wrapper.querySelector(".switch-state").textContent = checked ? "Enabled" : "Disabled";
+/** Label beside a switch: LABELS is [on, off], Enabled/Disabled by default. */
+function updateSwitchState(wrapper, checked, labels = ["Enabled", "Disabled"]) {
+  wrapper.querySelector(".switch-state").textContent = checked ? labels[0] : labels[1];
+}
+
+/** True for a StaMPS choice whose only options are 'y' and 'n'. */
+function isYesNo(item) {
+  const options = asArray(item.options).map(String).sort();
+  return item.type === "choice" && options.length === 2 && options[0] === "n" && options[1] === "y";
 }
 
 /** Copy the visible form values into PhaseUI.config. */
 function collectVisibleForm() {
   document.querySelectorAll("[data-config-field]").forEach(control => {
     let value = control.type === "checkbox" ? control.checked : control.value;
+    if (control.dataset.yesNo) value = control.checked ? "y" : "n";
     if (control.dataset.configField === "master_date") value = compactDate(value);
+    if (control.dataset.configField === "weed_standard_dev") value = String(value).trim().replace(",", ".");
     PhaseUI.config[control.dataset.configField] = value;
   });
 }

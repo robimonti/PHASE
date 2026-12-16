@@ -18,7 +18,12 @@ classdef App < handle
     %
     %   See also phase_model.ProcessingEngine, phase_hub.App.
 
+    events
+        PageReady               % The HTML page has loaded and received the state
+    end
+
     properties (SetAccess = private)
+        IsPageReady = false     % True once the HTML page has reported Ready
         % --- User interface ---------------------------------------------
         UIFigure                % Figure hosting the interface
         HTML                    % uihtml component with the Model page
@@ -124,12 +129,12 @@ classdef App < handle
                     obj.appendLog(['Loaded configuration: ' info.path]);
                 elseif info.exists
                     obj.Status = 'idle';
-                    obj.StatusDetail = 'Default PS extent detected; save before starting';
+                    obj.StatusDetail = 'Default PS extent detected; Start will save it';
                     obj.appendLog(['Loaded configuration and initialised its missing AOI: ' ...
                         info.path]);
                 else
                     obj.Status = 'idle';
-                    obj.StatusDetail = 'Review and save the initial configuration';
+                    obj.StatusDetail = 'Review the initial configuration; Start will save it';
                     obj.appendLog('No input_model.mat exists yet; initial defaults loaded.');
                 end
                 obj.appendLog('PHASE Model engine ready.');
@@ -186,6 +191,13 @@ classdef App < handle
 
     methods (Access = private)
         %% Interface events
+        function markPageReady(obj)
+            %MARKPAGEREADY Record the first Ready of the page and notify listeners.
+            if obj.IsPageReady, return; end
+            obj.IsPageReady = true;
+            notify(obj,'PageReady');
+        end
+
         function onHtmlEvent(obj,event)
             %ONHTMLEVENT Dispatch an event sent by the HTML page.
             %   Errors are logged and shown in a dialog; the app stays usable.
@@ -195,6 +207,7 @@ classdef App < handle
                 switch name
                     case 'ready'
                         obj.sendState();
+                        obj.markPageReady();
                     case 'changed'
                         obj.updateFromPayload(payload);
                     case 'load'
@@ -308,7 +321,7 @@ classdef App < handle
             phase_model.applyConfigToEngine(obj.Engine,obj.Config);
             obj.Status = ternary(obj.IsDirty,'idle','saved');
             obj.StatusDetail = ternary(obj.IsDirty, ...
-                'Default PS extent detected; save before starting', ...
+                'Default PS extent detected; Start will save it', ...
                 'Configuration loaded');
             obj.appendLog(['Loaded configuration: ' info.path]);
             obj.sendState();
@@ -373,9 +386,10 @@ classdef App < handle
 
         %% Processing run
         function startFromPayload(obj,payload)
-            %STARTFROMPAYLOAD Run the model with the saved configuration.
-            %   The visible configuration must be valid and identical to the saved
-            %   one. The run is synchronous; its output is recorded in a diary that
+            %STARTFROMPAYLOAD Save the visible configuration if needed, then run.
+            %   The visible configuration must be valid; unsaved changes (or a
+            %   configuration never saved) are written to input_model.mat first,
+            %   as in the StaMPS module. The run is synchronous; its output is recorded in a diary that
             %   the page shows live and that is copied to the project log folder.
             if obj.IsRunning, return; end
             candidate = obj.payloadConfig(payload);
@@ -383,11 +397,13 @@ classdef App < handle
             if ~isempty(errors)
                 error('PHASE_Model:invalidConfiguration','%s',strjoin(errors,newline));
             end
-            if ~phase_model.configsEqual(candidate,obj.SavedConfig)
-                error('PHASE_Model:unsavedConfiguration', ...
-                    'Save the visible configuration before starting.');
+            savedPath = '';
+            if obj.IsDirty || ~phase_model.configsEqual(candidate,obj.SavedConfig)
+                [savedPath,candidate] = phase_model.saveConfig(obj.ProjectDir,candidate);
+                obj.SavedConfig = candidate;
             end
             obj.Config = candidate;
+            if ~isempty(savedPath), obj.refreshMapAoi(false); end
             obj.IsDirty = false;
             obj.IsRunning = true;
             obj.Results = struct('title',{},'file',{},'url',{},'path',{});
@@ -400,6 +416,9 @@ classdef App < handle
             obj.Progress = struct('percentage',0,'phase','Preparing environment', ...
                 'elapsedSeconds',0);
             obj.beginDiary();
+            if ~isempty(savedPath)
+                obj.appendLog(['Saved configuration before Start: ' savedPath]);
+            end
             obj.appendLog('Starting PHASE geospatial modelling.');
             for k = 1:numel(warnings), obj.appendLog(['NOTICE: ' warnings{k}]); end
             obj.sendState();
@@ -487,7 +506,7 @@ classdef App < handle
             obj.MapAoiFootprints = struct([]);
             obj.IsDirty = ~phase_model.configsEqual(candidate,obj.SavedConfig);
             obj.Status = 'idle';
-            obj.StatusDetail = 'Full PS extent estimated; save before starting';
+            obj.StatusDetail = 'Full PS extent estimated; Start will save it';
             obj.appendLog(sprintf( ...
                 'AOI set to full PS extent: lon %.6f to %.6f, lat %.6f to %.6f.', ...
                 bounds(1),bounds(2),bounds(3),bounds(4)));
@@ -600,7 +619,7 @@ classdef App < handle
             obj.Config.lonMinAOI = values(1); obj.Config.lonMaxAOI = values(2);
             obj.Config.latMinAOI = values(3); obj.Config.latMaxAOI = values(4);
             obj.IsDirty = ~phase_model.configsEqual(obj.Config,obj.SavedConfig);
-            obj.Status = 'idle'; obj.StatusDetail = 'AOI polygon updated; save before starting';
+            obj.Status = 'idle'; obj.StatusDetail = 'AOI polygon updated; Start will save it';
             obj.appendLog(sprintf( ...
                 'AOI polygon updated (%d vertices): lon %.6f..%.6f, lat %.6f..%.6f.', ...
                 size(polygon,1)-1,values(1),values(2),values(3),values(4)));

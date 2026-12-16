@@ -19,7 +19,7 @@ value = 'v7.5.0 dev';
 releaseFile = fullfile(installRoot,'phase-release.json');
 if isfile(releaseFile)
     try
-        release = jsondecode(fileread(releaseFile));
+        release = readJson(releaseFile);
         if isfield(release,'tag')
             value = releaseLabel(release.tag,value);
         end
@@ -33,7 +33,7 @@ if strcmp(folderName,'engine')
     metadata = fullfile(fileparts(installRoot),'install.json');
     if isfile(metadata)
         try
-            installed = jsondecode(fileread(metadata));
+            installed = readJson(metadata);
             if isfield(installed,'version')
                 value = releaseLabel(installed.version,value);
             end
@@ -52,4 +52,13 @@ if ~isempty(regexp(candidate,'^v?\d+\.\d+\.\d+$','once'))
     if ~startsWith(candidate,'v'), candidate = ['v' candidate]; end
     value = candidate;
 end
+end
+
+function value = readJson(pathValue)
+%READJSON Decode a JSON file, ignoring a UTF-8 byte order mark.
+%   Windows PowerShell 5.1 writes install.json with a BOM, which jsondecode
+%   rejects.
+text = fileread(pathValue);
+if ~isempty(text) && text(1) == char(65279), text(1) = []; end
+value = jsondecode(text);
 end

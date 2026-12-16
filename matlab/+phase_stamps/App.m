@@ -24,7 +24,12 @@ classdef App < handle
     %   See also phase_stamps.runProcessing,
     %   phase_stamps.ProcessingContext, phase_hub.App.
 
+    events
+        PageReady               % The HTML page has loaded and received the state
+    end
+
     properties (SetAccess = private)
+        IsPageReady = false     % True once the HTML page has reported Ready
         % --- User interface ---------------------------------------------
         UIFigure                % Figure hosting the interface
         HTML                    % uihtml component with the page
@@ -175,6 +180,13 @@ classdef App < handle
 
     methods (Access = private)
         %% Interface events
+        function markPageReady(obj)
+            %MARKPAGEREADY Record the first Ready of the page and notify listeners.
+            if obj.IsPageReady, return; end
+            obj.IsPageReady = true;
+            notify(obj,'PageReady');
+        end
+
         function onHtmlEvent(obj, event)
             %ONHTMLEVENT Dispatch an event sent by the HTML page.
             %   Errors are logged and shown in a dialog; the app stays usable.
@@ -197,6 +209,7 @@ classdef App < handle
                 switch lower(name)
                     case 'ready'
                         obj.sendState();
+                        obj.markPageReady();
                     case 'refreshpsimap'
                         if obj.IsRunning,return;end
                         obj.updateFromPayload(payload);

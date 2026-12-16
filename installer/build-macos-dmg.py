@@ -19,7 +19,9 @@ import tempfile
 def main() -> None:
     """Assemble the installer app, optionally sign and notarize it, and write the DMG."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", required=True, type=Path)
+    parser.add_argument("--output", type=Path,
+                        help="DMG file or folder; default PHASE-Installer-<tag>-macos-arm64.dmg "
+                             "in the current folder")
     parser.add_argument("--sign-identity", help="Developer ID Application identity")
     parser.add_argument("--notary-profile", help="notarytool keychain profile")
     parser.add_argument("--runtime", type=Path,
@@ -89,7 +91,13 @@ def main() -> None:
             digest = hashlib.sha256((runtime / "StaMPS" / relative).read_bytes()).hexdigest()
             if digest != hashes[relative]:
                 raise RuntimeError(f"macOS runtime checksum mismatch: {relative}")
-    output = args.output.expanduser().resolve()
+    # Same pattern on every system: PHASE-Installer-<tag>-<system>-<arch>.<ext>
+    expected_name = f"PHASE-Installer-{build_tag or 'dev'}-macos-arm64.dmg"
+    output = (args.output or Path(expected_name)).expanduser().resolve()
+    if output.is_dir():
+        output = output / expected_name
+    if build_tag and output.name != expected_name:
+        raise RuntimeError(f"Name the tagged DMG {expected_name}, as the other installers.")
     if root in output.parents:
         raise RuntimeError("Build the DMG outside the source checkout.")
     output.parent.mkdir(parents=True, exist_ok=True)

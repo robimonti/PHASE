@@ -2784,8 +2784,10 @@ function Invoke-FullSetup {
         source = "$($Script:PhaseRepo)#$($Script:PhaseBranch)"
         installedAt = [DateTime]::UtcNow.ToString('o')
     } | ConvertTo-Json -Depth 4
-    Set-Content -LiteralPath (Join-Path $appDir 'install.json') `
-        -Value $installationInfo -Encoding UTF8
+    # UTF-8 without BOM: Windows PowerShell 5.1 adds one with -Encoding UTF8,
+    # and MATLAB's jsondecode rejects it.
+    [System.IO.File]::WriteAllText((Join-Path $appDir 'install.json'), $installationInfo,
+        (New-Object System.Text.UTF8Encoding($false)))
 
     # One hub launch shortcut + README in the visible application folder.
     try {

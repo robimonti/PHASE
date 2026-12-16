@@ -99,7 +99,7 @@ e avvisi di licenza, come descritto in
 ```bash
 python3 installer/build-macos-dmg.py \
   --runtime /path/to/phase-macos-runtime \
-  --output /path/to/PHASE-7-macos-arm64-preview.dmg
+  --output /path/to/folder/
 ```
 
 Senza `--runtime`, il DMG installa il solo motore PHASE e lo dichiara nel
@@ -111,8 +111,15 @@ sorgente esatti di GNU awk 5.4.0 e SNAPHU 2.0.7 con le opzioni
 
 ### Pacchetti grafici da distribuire
 
+- **Nomi dei file:** gli installer pubblicati seguono tutti lo schema
+  `PHASE-Installer-<tag>-<sistema>-<architettura>.<estensione>`, per esempio
+  `PHASE-Installer-v7.5.1-windows-x64.exe`,
+  `PHASE-Installer-v7.5.1-macos-arm64.dmg` e
+  `PHASE-Installer-v7.5.1-linux-x86_64.AppImage`. La CI rinomina l'EXE e
+  l'AppImage; `build-macos-dmg.py` usa questo nome se `--output` è una cartella
+  o manca, e rifiuta un nome diverso per una build da tag.
 - **Windows:** compilare `install-phase.exe` su Windows con
-  `compile-to-exe.ps1`. Il wizard scarica le dipendenze Windows che gestisce
+  `compile-to-exe.ps1` (la CI lo pubblica con il nome comune). Il wizard scarica le dipendenze Windows che gestisce
   già e crea `PHASE.lnk` sia sul desktop sia nella cartella installata,
   usando `Logo_square.png` convertito in `PHASE.ico`. Il `.exe` non incorpora
   MATLAB o la licenza. Il wizard PHASE 7 è stato provato su Windows; la build
@@ -126,8 +133,8 @@ sorgente esatti di GNU awk 5.4.0 e SNAPHU 2.0.7 con le opzioni
   `installer/installer-icon.png` (256 px) è l'icona delle finestre Linux.
   Se cambia il logo in `ui/images/PHASE_logo.png`, rigenerarli: il PNG grande
   originale con EXIF non viene mostrato in modo affidabile da WPF.
-- **macOS Apple Silicon:** costruire `PHASE-7-macos-arm64.dmg` con
-  `python3 installer/build-macos-dmg.py --output /path/PHASE-7-macos-arm64.dmg`.
+- **macOS Apple Silicon:** costruire `PHASE-Installer-<tag>-macos-arm64.dmg` con
+  `python3 installer/build-macos-dmg.py --output /path/cartella/`.
   Il DMG contiene un wizard nativo SwiftUI a sette passi, con palette e struttura
   visiva dell'installer Windows, e una copia del motore;
   crea poi `~/Applications/PHASE.app` con icona PHASE. MATLAB, SNAP e Python 3.10+
@@ -144,8 +151,8 @@ sorgente esatti di GNU awk 5.4.0 e SNAPHU 2.0.7 con le opzioni
   averne verificato gli SHA-256 nel runtime preparato. Se non la si seleziona,
   macOS puo chiedere un'approvazione distinta durante la prima elaborazione PSI.
 - **Linux:** su Linux x86_64 o aarch64, con `appimagetool`, costruire
-  `PHASE-7-linux.AppImage` tramite
-  `python3 installer/build-linux-appimage.py --output /path/PHASE-7-linux.AppImage`.
+  `PHASE-Installer-<tag>-linux-x86_64.AppImage` tramite
+  `python3 installer/build-linux-appimage.py --output /path/PHASE-Installer-<tag>-linux-x86_64.AppImage`.
   All'avvio mostra un'interfaccia con `zenity` o `kdialog` e installa il motore
   nel profilo utente. Richiede Python 3 con `venv`, MATLAB, SNAP e le dipendenze
   native elencate sopra. StaMPS/TRAIN vengono preparati durante l'installazione.
