@@ -30,6 +30,8 @@ classdef App < handle
 
     properties (SetAccess = private)
         IsPageReady = false     % True once the HTML page has reported Ready
+        RestartSaveState = ''   % Acknowledgement from the live HTML page
+        RestartSaveError = ''   % Validation error; restart must remain cancelled
         % --- User interface ---------------------------------------------
         UIFigure                % Figure hosting the interface
         HTML                    % uihtml component with the page
@@ -160,6 +162,25 @@ classdef App < handle
             end
         end
 
+        function saveForRestart(obj)
+            %SAVEFORRESTART Ask the live page for its latest unsaved form values.
+            if obj.IsRunning
+                error('PHASE:RestartBusy','Finish current processing before restarting PHASE.');
+            end
+            if ~obj.IsPageReady,return;end
+            obj.RestartSaveState='waiting';obj.RestartSaveError='';
+            sendEventToHTMLSource(obj.HTML,'SaveForRestart',struct());
+            started=tic;
+            while strcmp(obj.RestartSaveState,'waiting')&&toc(started)<10
+                drawnow;pause(0.02);
+            end
+            if ~strcmp(obj.RestartSaveState,'saved')
+                detail=obj.RestartSaveError;
+                if isempty(detail),detail='The page did not confirm its settings were saved.';end
+                error('PHASE:RestartSaveFailed','%s MATLAB has not been closed.',detail);
+            end
+        end
+
         function delete(obj)
             %DELETE Stop the diary and remove the interface.
             obj.endLiveDiary();
@@ -207,6 +228,15 @@ classdef App < handle
             end
             try
                 switch lower(name)
+                    case 'saveforrestart'
+                        try
+                            dirty=isfield(payload,'dirty')&&logical(payload.dirty);
+                            if dirty||obj.IsDirty,obj.saveFromPayload(payload);end
+                            obj.RestartSaveState='saved';
+                        catch ME
+                            obj.RestartSaveError=ME.message;
+                            obj.RestartSaveState='failed';
+                        end
                     case 'ready'
                         obj.sendState();
                         obj.markPageReady();
