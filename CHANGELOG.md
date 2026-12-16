@@ -27,6 +27,11 @@
   elapsed time and the latest pip line, followed by a clear outcome. Keys are
   passed to Python over stdin and are never saved in project configuration,
   exports, logs or command arguments.
+- Installers: the Windows installer now shows the PHASE logo (a small
+  installer logo is embedded and decoded without its colour profile, with a
+  text mark if it cannot be read); the macOS and Windows installers follow the
+  app's design (colours, type, buttons, fields, sidebar steps); the Linux
+  dialogs carry the PHASE icon; both authors are credited.
 - Removed the ERA5 cache folder option: verified ERA5 files are always cached
   per user (`prefdir/PHASE/era5`), outside projects. Older configurations that
   still contain the option load unchanged.

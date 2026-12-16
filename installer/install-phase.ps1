@@ -1091,31 +1091,31 @@ function Install-TriangleRuntime {
         WindowStartupLocation="CenterScreen"
         ResizeMode="NoResize"
         AllowsTransparency="False"
-        Background="#FFFCFCFE"
+        Background="#FFF5F5F7"
         FontFamily="Segoe UI Variable, Segoe UI">
     <Window.Resources>
         <!-- ============== PALETTE PHASE — light scientific ==============
-             surface:  #FCFCFE  base / window (off-white)
+             surface:  #F5F5F7  base / window (off-white)
              elevated: #FFFFFF  cards, textboxes (pure white)
-             sidebar:  #F4F6FB  sidebar tinted off-white (separazione)
-             border:   #E4E8F0  hairline default
-             borderHi: #C8D0E0  hairline hover
-             text:     #0F1430  primary text (deep ink navy)
-             text2:    #4A5168  secondary text
-             text3:    #8C95B8  tertiary / placeholder / muted
-             accent:   #1A4FE0  primary blue (vivido, leggibile su bianco)
-             accent2:  #D1397E  magenta del logo
-             accentLt: #E8EEFF  hover/selected very light blue
-             success:  #2DBA6E
-             warning:  #E89C2D  -->
+             sidebar:  #EEEEF1  sidebar tinted off-white (separazione)
+             border:   #E1E1E5  hairline default
+             borderHi: #C8C8CD  hairline hover
+             text:     #1F2023  primary text (deep ink navy)
+             text2:    #55575B  secondary text
+             text3:    #66686C  tertiary / placeholder / muted
+             accent:   #3565CF  primary blue (vivido, leggibile su bianco)
+             accent2:  #CB2E6C  magenta del logo
+             accentLt: #EEF3FC  hover/selected very light blue
+             success:  #1F7A3D
+             warning:  #E89A1C  -->
 
         <!-- Solid blue primary button con glow soft (Avanti / Avvia) -->
         <Style x:Key="PrimaryButton" TargetType="Button">
             <Setter Property="Foreground" Value="White"/>
-            <Setter Property="Background" Value="#1A4FE0"/>
+            <Setter Property="Background" Value="#3565CF"/>
             <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding" Value="26,11"/>
-            <Setter Property="MinWidth" Value="124"/>
+            <Setter Property="Padding" Value="18,7"/>
+            <Setter Property="MinWidth" Value="96"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Margin" Value="6,0"/>
@@ -1123,27 +1123,19 @@ function Install-TriangleRuntime {
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
-                            <Border.Effect>
-                                <DropShadowEffect Color="#FF1A4FE0" BlurRadius="18" ShadowDepth="0" Opacity="0.35"/>
-                            </Border.Effect>
+                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#2B62F0"/>
-                                <Setter TargetName="border" Property="Effect">
-                                    <Setter.Value>
-                                        <DropShadowEffect Color="#FF1A4FE0" BlurRadius="30" ShadowDepth="0" Opacity="0.55"/>
-                                    </Setter.Value>
-                                </Setter>
+                                <Setter TargetName="border" Property="Background" Value="#2D5ABC"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#143ECC"/>
+                                <Setter TargetName="border" Property="Background" Value="#274FA6"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="border" Property="Background" Value="#D6DCE8"/>
-                                <Setter Property="Foreground" Value="#8C95B8"/>
+                                <Setter TargetName="border" Property="Background" Value="#D9D9DE"/>
+                                <Setter Property="Foreground" Value="#66686C"/>
                                 <Setter TargetName="border" Property="Effect" Value="{x:Null}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -1154,12 +1146,12 @@ function Install-TriangleRuntime {
 
         <!-- Ghost outlined secondary button (Indietro / Sfoglia / Annulla) -->
         <Style x:Key="SecondaryButton" TargetType="Button">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="#0F1430"/>
-            <Setter Property="BorderBrush" Value="#D6DCE8"/>
+            <Setter Property="Background" Value="#E6ECF8"/>
+            <Setter Property="Foreground" Value="#2C57B5"/>
+            <Setter Property="BorderBrush" Value="#E6ECF8"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Padding" Value="22,10"/>
-            <Setter Property="MinWidth" Value="110"/>
+            <Setter Property="Padding" Value="16,7"/>
+            <Setter Property="MinWidth" Value="84"/>
             <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Margin" Value="6,0"/>
@@ -1167,18 +1159,17 @@ function Install-TriangleRuntime {
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#F4F6FC"/>
-                                <Setter TargetName="border" Property="BorderBrush" Value="#1A4FE0"/>
-                                <Setter Property="Foreground" Value="#1A4FE0"/>
+                                <Setter TargetName="border" Property="Background" Value="#DCE4F5"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="#DCE4F5"/>
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Foreground" Value="#B0B8C8"/>
-                                <Setter TargetName="border" Property="BorderBrush" Value="#EEF1F8"/>
+                                <Setter Property="Foreground" Value="#A6A7AB"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="#E8E8EC"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -1190,30 +1181,30 @@ function Install-TriangleRuntime {
 
         <Style TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Segoe UI Variable, Segoe UI"/>
-            <Setter Property="Foreground" Value="#0F1430"/>
+            <Setter Property="Foreground" Value="#1F2023"/>
         </Style>
 
         <Style TargetType="TextBox">
-            <Setter Property="Padding" Value="14,11"/>
+            <Setter Property="Padding" Value="10,6"/>
             <Setter Property="FontFamily" Value="JetBrains Mono, Cascadia Code, Consolas"/>
             <Setter Property="FontSize" Value="12"/>
-            <Setter Property="Foreground" Value="#0F1430"/>
-            <Setter Property="CaretBrush" Value="#1A4FE0"/>
-            <Setter Property="SelectionBrush" Value="#1A4FE0"/>
-            <Setter Property="BorderBrush" Value="#E4E8F0"/>
+            <Setter Property="Foreground" Value="#1F2023"/>
+            <Setter Property="CaretBrush" Value="#3565CF"/>
+            <Setter Property="SelectionBrush" Value="#3565CF"/>
+            <Setter Property="BorderBrush" Value="#ECECEF"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TextBox">
-                        <Border x:Name="border" Background="White" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3">
+                        <Border x:Name="border" Background="#ECECEF" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8">
                             <ScrollViewer x:Name="PART_ContentHost" Padding="{TemplateBinding Padding}"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsFocused" Value="True">
-                                <Setter TargetName="border" Property="BorderBrush" Value="#1A4FE0"/>
+                                <Setter TargetName="border" Property="BorderBrush" Value="#3565CF"/>
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="BorderBrush" Value="#C8D0E0"/>
+                                <Setter TargetName="border" Property="Background" Value="#E4E4E8"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -1227,16 +1218,16 @@ function Install-TriangleRuntime {
             <Setter Property="Height" Value="26"/>
             <Setter Property="CornerRadius" Value="13"/>
             <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#D6DCE8"/>
+            <Setter Property="BorderBrush" Value="#D9D9DE"/>
             <Setter Property="BorderThickness" Value="1"/>
         </Style>
 
         <!-- Card surface: hairline minimal panel light -->
         <Style x:Key="Card" TargetType="Border">
             <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#E4E8F0"/>
+            <Setter Property="BorderBrush" Value="#E1E1E5"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Padding" Value="20"/>
         </Style>
     </Window.Resources>
@@ -1248,7 +1239,7 @@ function Install-TriangleRuntime {
         </Grid.ColumnDefinitions>
 
         <!-- =============== SIDEBAR =============== -->
-        <Grid Grid.Column="0" ClipToBounds="True" Background="#F4F6FB">
+        <Grid Grid.Column="0" ClipToBounds="True" Background="#EEEEF1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -1256,95 +1247,64 @@ function Install-TriangleRuntime {
             </Grid.RowDefinitions>
 
             <!-- Hairline divider verticale tra sidebar e content -->
-            <Border Grid.Row="0" Grid.RowSpan="3" Width="1" Background="#E4E8F0" HorizontalAlignment="Right"/>
+            <Border Grid.Row="0" Grid.RowSpan="3" Width="1" Background="#E1E1E5" HorizontalAlignment="Right"/>
 
-            <!-- Pattern decorativo: scatter network (richiama il logo). Punti magenta/blu del logo connessi da linee -->
-            <Canvas Grid.Row="0" Grid.RowSpan="3" IsHitTestVisible="False" Opacity="0.5">
-                <Line X1="50" Y1="220" X2="120" Y2="260" Stroke="#25D1397E" StrokeThickness="1"/>
-                <Line X1="120" Y1="260" X2="180" Y2="230" Stroke="#25D1397E" StrokeThickness="1"/>
-                <Line X1="120" Y1="260" X2="90" Y2="330" Stroke="#25D1397E" StrokeThickness="1"/>
-                <Line X1="90" Y1="330" X2="180" Y2="350" Stroke="#25D1397E" StrokeThickness="1"/>
-                <Line X1="180" Y1="350" X2="220" Y2="290" Stroke="#25D1397E" StrokeThickness="1"/>
-                <Line X1="220" Y1="290" X2="180" Y2="230" Stroke="#25D1397E" StrokeThickness="1"/>
-                <Line X1="90" Y1="330" X2="60" Y2="420" Stroke="#251A4FE0" StrokeThickness="1"/>
-                <Line X1="60" Y1="420" X2="180" Y2="350" Stroke="#251A4FE0" StrokeThickness="1"/>
 
-                <!-- Scatter points: cerchi piccoli con accent del logo -->
-                <Ellipse Width="6" Height="6" Canvas.Left="47" Canvas.Top="217" Fill="#D1397E" Opacity="0.7"/>
-                <Ellipse Width="6" Height="6" Canvas.Left="117" Canvas.Top="257" Fill="#D1397E" Opacity="0.7"/>
-                <Ellipse Width="6" Height="6" Canvas.Left="177" Canvas.Top="227" Fill="#D1397E" Opacity="0.7"/>
-                <Ellipse Width="6" Height="6" Canvas.Left="87" Canvas.Top="327" Fill="#1A4FE0" Opacity="0.7"/>
-                <Ellipse Width="6" Height="6" Canvas.Left="177" Canvas.Top="347" Fill="#D1397E" Opacity="0.7"/>
-                <Ellipse Width="6" Height="6" Canvas.Left="217" Canvas.Top="287" Fill="#D1397E" Opacity="0.7"/>
-                <Ellipse Width="4" Height="4" Canvas.Left="58" Canvas.Top="418" Fill="#1A4FE0" Opacity="0.7"/>
-            </Canvas>
-
-            <!-- Logo PHASE in card minimal con hairline shadow soft -->
-            <Border Grid.Row="0" Background="White" CornerRadius="10" Margin="24,32,24,24" Padding="18,16" BorderBrush="#E4E8F0" BorderThickness="1">
-                <Border.Effect>
-                    <DropShadowEffect Color="#FF1A1F2E" BlurRadius="12" ShadowDepth="2" Opacity="0.06"/>
-                </Border.Effect>
-                <Image x:Name="LogoImage" Stretch="Uniform" MaxHeight="78"/>
-            </Border>
+            <!-- PHASE logo; the text mark shows only if the image cannot be loaded -->
+            <Grid Grid.Row="0" Margin="26,30,26,22" Height="104">
+                <TextBlock x:Name="LogoFallback" Text="phase" FontSize="40" FontWeight="Bold" Foreground="#3565CF" VerticalAlignment="Center" Visibility="Collapsed"/>
+                <Image x:Name="LogoImage" Stretch="Uniform" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"/>
+            </Grid>
 
             <!-- Step indicator: hairline minimal, numerazione monospace -->
             <Grid Grid.Row="1" Margin="34,8,24,0">
                 <!-- Linea verticale di connessione (hairline) -->
-                <Border Background="#D6DCE8" Width="1" HorizontalAlignment="Left" Margin="13,18,0,12"/>
+                <Border Background="#D9D9DE" Width="1" HorizontalAlignment="Left" Margin="13,18,0,12"/>
                 <StackPanel>
-                    <TextBlock Text="SETUP · PIPELINE" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="9" FontWeight="SemiBold" Foreground="#8C95B8" Margin="0,0,0,18"/>
+                    <TextBlock Text="Setup" FontSize="11" FontWeight="SemiBold" Foreground="#66686C" Margin="0,0,0,12"/>
 
                     <Grid x:Name="StepRow1" Margin="0,5">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Border x:Name="StepDot1" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum1" Text="01" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                        <Border x:Name="StepDot1" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum1" Text="01" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                         <TextBlock x:Name="StepText1" Grid.Column="1" Text="Welcome" FontSize="13" VerticalAlignment="Center" Margin="18,0,0,0"/>
                     </Grid>
                     <Grid x:Name="StepRow2" Margin="0,5">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Border x:Name="StepDot2" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum2" Text="02" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                        <Border x:Name="StepDot2" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum2" Text="02" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                         <TextBlock x:Name="StepText2" Grid.Column="1" Text="MATLAB" FontSize="13" VerticalAlignment="Center" Margin="18,0,0,0"/>
                     </Grid>
                     <Grid x:Name="StepRow3" Margin="0,5">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Border x:Name="StepDot3" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum3" Text="03" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                        <Border x:Name="StepDot3" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum3" Text="03" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                         <TextBlock x:Name="StepText3" Grid.Column="1" Text="SNAP" FontSize="13" VerticalAlignment="Center" Margin="18,0,0,0"/>
                     </Grid>
                     <Grid x:Name="StepRow4" Margin="0,5">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Border x:Name="StepDot4" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum4" Text="04" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                        <Border x:Name="StepDot4" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum4" Text="04" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                         <TextBlock x:Name="StepText4" Grid.Column="1" Text="Python" FontSize="13" VerticalAlignment="Center" Margin="18,0,0,0"/>
                     </Grid>
                     <Grid x:Name="StepRow5" Margin="0,5">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Border x:Name="StepDot5" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum5" Text="05" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                        <Border x:Name="StepDot5" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum5" Text="05" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                         <TextBlock x:Name="StepText5" Grid.Column="1" Text="Destination" FontSize="13" VerticalAlignment="Center" Margin="18,0,0,0"/>
                     </Grid>
                     <Grid x:Name="StepRow6" Margin="0,5">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Border x:Name="StepDot6" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum6" Text="06" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                        <Border x:Name="StepDot6" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum6" Text="06" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                         <TextBlock x:Name="StepText6" Grid.Column="1" Text="Installation" FontSize="13" VerticalAlignment="Center" Margin="18,0,0,0"/>
                     </Grid>
                     <Grid x:Name="StepRow7" Margin="0,5">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                        <Border x:Name="StepDot7" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum7" Text="07" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                        <Border x:Name="StepDot7" Style="{StaticResource StepDot}"><TextBlock x:Name="StepNum7" Text="07" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                         <TextBlock x:Name="StepText7" Grid.Column="1" Text="Finish" FontSize="13" VerticalAlignment="Center" Margin="18,0,0,0"/>
                     </Grid>
                 </StackPanel>
             </Grid>
 
-            <!-- Footer sidebar: tagline + build info, all monospace tone, light theme -->
-            <StackPanel Grid.Row="2" Margin="34,0,24,28">
-                <Border Background="White" CornerRadius="4" Padding="14,12" Margin="0,0,0,14" BorderBrush="#E4E8F0" BorderThickness="1">
-                    <StackPanel>
-                        <TextBlock Text="PHASE" FontSize="10" FontWeight="Bold" Foreground="#0F1430" Margin="0,0,0,4"/>
-                        <TextBlock Text="Persistent scatterer Highly Automated Suite for Environmental monitoring" TextWrapping="Wrap" FontSize="10" Foreground="#8C95B8" LineHeight="14"/>
-                    </StackPanel>
-                </Border>
-                <TextBlock FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="10" Foreground="#8C95B8">
-                    <Run Text="PHASE" Foreground="#B0B8C8"/>
-                    <Run Text="  v7.5.0 preview  " Foreground="#1A4FE0" FontWeight="SemiBold"/>
-                    <Run Text="·  Roberto Monti · pyccino" Foreground="#8C95B8"/>
-                </TextBlock>
+            <!-- Footer sidebar: version and credits -->
+            <StackPanel Grid.Row="2" Margin="34,0,24,26">
+                <TextBlock Text="PHASE v7.5.0 preview" FontSize="11" FontWeight="SemiBold" Foreground="#55575B"/>
+                <TextBlock Text="By Roberto Monti and pyccino" FontSize="11" Foreground="#66686C" Margin="0,2,0,0"/>
             </StackPanel>
         </Grid>
 
@@ -1357,19 +1317,13 @@ function Install-TriangleRuntime {
             </Grid.RowDefinitions>
 
             <!-- Step label header — monospace, blu primary, breadcrumb tecnico -->
-            <Border Grid.Row="0" Background="White" BorderBrush="#E4E8F0" BorderThickness="0,0,0,1" Padding="40,20">
+            <Border Grid.Row="0" Background="Transparent" Padding="40,28,40,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="StepLabel" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="10" FontWeight="SemiBold" Foreground="#1A4FE0"/>
-                    <TextBlock Grid.Column="1" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="10" Foreground="#B0B8C8">
-                        <Run Text="//" Foreground="#1A4FE0"/>
-                        <Run Text=" phase-installer "/>
-                        <Run Text="//" Foreground="#1A4FE0"/>
-                        <Run Text=" Roberto Monti · pyccino"/>
-                    </TextBlock>
+                    <TextBlock x:Name="StepLabel" FontSize="12" FontWeight="SemiBold" Foreground="#CB2E6C"/>
                 </Grid>
             </Border>
 
@@ -1378,9 +1332,9 @@ function Install-TriangleRuntime {
 
             <!-- Page 1: Welcome -->
             <StackPanel x:Name="Page1_Welcome" Visibility="Visible">
-                <TextBlock Text="PHASE Windows Installer" FontSize="28" FontWeight="Light" Margin="0,0,0,10"/>
+                <TextBlock Text="PHASE Windows Installer" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,10"/>
                 <TextBlock Text="End-to-end installation of the PHASE suite (Persistent scatterer Highly Automated Suite for Environmental monitoring) and all its dependencies on Windows."
-                           TextWrapping="Wrap" FontSize="13" Foreground="#4A5168" Margin="0,0,0,24"/>
+                           TextWrapping="Wrap" FontSize="13" Foreground="#55575B" Margin="0,0,0,24"/>
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
                         <TextBlock Text="What this wizard does" FontWeight="SemiBold" FontSize="13" Margin="0,0,0,14"/>
@@ -1391,25 +1345,25 @@ function Install-TriangleRuntime {
                         <TextBlock Text="5.  Download native binaries, install GMT, configure all paths" Margin="0,4"/>
                     </StackPanel>
                 </Border>
-                <Border Background="#EDF3FF" CornerRadius="10" Padding="16,13" Margin="0,16,0,0" BorderBrush="#D6E3FA" BorderThickness="1">
+                <Border Background="#EEF3FC" CornerRadius="10" Padding="16,13" Margin="0,16,0,0" BorderBrush="#D3DEF3" BorderThickness="1">
                     <StackPanel>
-                        <TextBlock Text="Install once. Work on any number of projects." FontWeight="SemiBold" Foreground="#163768" FontSize="13"/>
-                        <TextBlock Text="PHASE and its processing tools are installed once on this computer. Each project can live in any folder or drive you choose later; only its data and results go there." TextWrapping="Wrap" Margin="0,5,0,0" Foreground="#4A607F" FontSize="11"/>
+                        <TextBlock Text="Install once. Work on any number of projects." FontWeight="SemiBold" Foreground="#2C57B5" FontSize="13"/>
+                        <TextBlock Text="PHASE and its processing tools are installed once on this computer. Each project can live in any folder or drive you choose later; only its data and results go there." TextWrapping="Wrap" Margin="0,5,0,0" Foreground="#55575B" FontSize="11"/>
                     </StackPanel>
                 </Border>
                 <TextBlock Text="Estimated time: 15-30 minutes (depending on connection and SNAP installer)."
-                           Margin="0,18,0,0" FontStyle="Italic" Foreground="#8C95B8" FontSize="12"/>
+                           Margin="0,18,0,0" FontStyle="Italic" Foreground="#66686C" FontSize="12"/>
             </StackPanel>
 
             <!-- Page 2: MATLAB -->
             <StackPanel x:Name="Page2_Matlab" Visibility="Collapsed">
-                <TextBlock Text="MATLAB" FontSize="28" FontWeight="Light" Margin="0,0,0,10"/>
+                <TextBlock Text="MATLAB" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,10"/>
                 <TextBlock Text="PHASE requires MATLAB R2023a or newer. The installer cannot install MATLAB automatically because it is proprietary — it must already be installed and activated on this system."
-                           TextWrapping="Wrap" FontSize="13" Foreground="#4A5168" Margin="0,0,0,20"/>
+                           TextWrapping="Wrap" FontSize="13" Foreground="#55575B" Margin="0,0,0,20"/>
 
                 <TextBlock x:Name="MatlabStatus" Text="" FontWeight="SemiBold" Margin="0,0,0,10"/>
 
-                <TextBlock Text="Path to matlab.exe" Margin="0,0,0,6" FontSize="11" Foreground="#8C95B8" FontFamily="JetBrains Mono, Cascadia Code, Consolas"/>
+                <TextBlock Text="Path to matlab.exe" Margin="0,0,0,6" FontSize="12" FontWeight="Medium" Foreground="#1F2023"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -1419,14 +1373,14 @@ function Install-TriangleRuntime {
                     <Button x:Name="MatlabBrowseBtn" Grid.Column="1" Content="Browse" Margin="8,0,0,0"/>
                 </Grid>
 
-                <TextBlock x:Name="MatlabHint" Text="" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="#8C95B8" FontSize="12"/>
+                <TextBlock x:Name="MatlabHint" Text="" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="#66686C" FontSize="12"/>
 
                 <Border x:Name="MatlabDownloadHint" BorderBrush="#F0C492" BorderThickness="1" CornerRadius="4"
-                        Padding="14,12" Background="#FFFBF1" Margin="0,16,0,0" Visibility="Collapsed">
+                        Padding="14,12" Background="#FDF4E4" Margin="0,16,0,0" Visibility="Collapsed">
                     <StackPanel>
-                        <TextBlock Text="MATLAB not found on this system." FontWeight="SemiBold" Foreground="#A55B00"/>
+                        <TextBlock Text="MATLAB not found on this system." FontWeight="SemiBold" Foreground="#8A5200"/>
                         <TextBlock Text="Download and install it from mathworks.com, then come back and provide the path manually."
-                                   TextWrapping="Wrap" Margin="0,4,0,10" Foreground="#4A5168"/>
+                                   TextWrapping="Wrap" Margin="0,4,0,10" Foreground="#55575B"/>
                         <Button x:Name="OpenMathworksBtn" Content="Open mathworks.com" HorizontalAlignment="Left"/>
                     </StackPanel>
                 </Border>
@@ -1436,20 +1390,20 @@ function Install-TriangleRuntime {
                         <TextBlock x:Name="MatlabToolboxHeader" Text="MATLAB toolboxes" FontWeight="SemiBold" Margin="0,0,0,8"/>
                         <TextBlock x:Name="MatlabToolboxList" Text="" TextWrapping="Wrap" FontSize="12" FontFamily="JetBrains Mono, Cascadia Code, Consolas" LineHeight="20"/>
                         <TextBlock x:Name="MatlabToolboxHint" Text="" TextWrapping="Wrap" FontSize="11"
-                                   Foreground="#8C95B8" Margin="0,10,0,0" Visibility="Collapsed"/>
+                                   Foreground="#66686C" Margin="0,10,0,0" Visibility="Collapsed"/>
                     </StackPanel>
                 </Border>
             </StackPanel>
 
             <!-- Page 3: SNAP -->
             <StackPanel x:Name="Page3_Snap" Visibility="Collapsed">
-                <TextBlock Text="SNAP" FontSize="28" FontWeight="Light" Margin="0,0,0,10"/>
+                <TextBlock Text="SNAP" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,10"/>
                 <TextBlock Text="ESA's Sentinel Application Platform (SNAP) is required for SLC preprocessing. Version 13.x is recommended."
-                           TextWrapping="Wrap" FontSize="13" Foreground="#4A5168" Margin="0,0,0,20"/>
+                           TextWrapping="Wrap" FontSize="13" Foreground="#55575B" Margin="0,0,0,20"/>
 
                 <TextBlock x:Name="SnapStatus" Text="" FontWeight="SemiBold" Margin="0,0,0,10"/>
 
-                <TextBlock Text="Path to gpt.exe" Margin="0,0,0,6" FontSize="11" Foreground="#8C95B8" FontFamily="JetBrains Mono, Cascadia Code, Consolas"/>
+                <TextBlock Text="Path to gpt.exe" Margin="0,0,0,6" FontSize="12" FontWeight="Medium" Foreground="#1F2023"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -1460,48 +1414,48 @@ function Install-TriangleRuntime {
                 </Grid>
 
                 <Border x:Name="SnapInstallHint" BorderBrush="#F0C492" BorderThickness="1" CornerRadius="4"
-                        Padding="14,12" Background="#FFFBF1" Margin="0,16,0,0" Visibility="Collapsed">
+                        Padding="14,12" Background="#FDF4E4" Margin="0,16,0,0" Visibility="Collapsed">
                     <StackPanel>
-                        <TextBlock Text="SNAP not found on this system." FontWeight="SemiBold" Foreground="#A55B00"/>
-                        <TextBlock x:Name="SnapInstallText" Text="" TextWrapping="Wrap" Margin="0,4,0,10" Foreground="#4A5168"/>
+                        <TextBlock Text="SNAP not found on this system." FontWeight="SemiBold" Foreground="#8A5200"/>
+                        <TextBlock x:Name="SnapInstallText" Text="" TextWrapping="Wrap" Margin="0,4,0,10" Foreground="#55575B"/>
                         <Button x:Name="InstallSnapBtn" Content="Install SNAP now" HorizontalAlignment="Left"/>
-                        <ProgressBar x:Name="SnapProgress" Height="6" Margin="0,14,0,4" Visibility="Collapsed" Maximum="100" Background="#E4E8F0" Foreground="#1A4FE0" BorderThickness="0"/>
-                        <TextBlock x:Name="SnapProgressText" Text="" FontSize="11" Foreground="#4A5168" FontFamily="JetBrains Mono, Cascadia Code, Consolas" Visibility="Collapsed"/>
+                        <ProgressBar x:Name="SnapProgress" Height="6" Margin="0,14,0,4" Visibility="Collapsed" Maximum="100" Background="#E1E1E5" Foreground="#3565CF" BorderThickness="0"/>
+                        <TextBlock x:Name="SnapProgressText" Text="" FontSize="11" Foreground="#55575B" FontFamily="JetBrains Mono, Cascadia Code, Consolas" Visibility="Collapsed"/>
                     </StackPanel>
                 </Border>
 
-                <TextBlock x:Name="SnapHint" Text="" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="#8C95B8" FontSize="12"/>
+                <TextBlock x:Name="SnapHint" Text="" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="#66686C" FontSize="12"/>
             </StackPanel>
 
             <!-- Page 4: Python -->
             <StackPanel x:Name="Page4_Python" Visibility="Collapsed">
-                <TextBlock Text="Python" FontSize="28" FontWeight="Light" Margin="0,0,0,10"/>
+                <TextBlock Text="Python" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,10"/>
                 <TextBlock Text="PHASE requires Python 3.11 or newer with the openpyxl, Pillow, requests, asf_search and shapely libraries. The installer can download and install everything automatically."
-                           TextWrapping="Wrap" FontSize="13" Foreground="#4A5168" Margin="0,0,0,20"/>
+                           TextWrapping="Wrap" FontSize="13" Foreground="#55575B" Margin="0,0,0,20"/>
 
                 <TextBlock x:Name="PythonStatus" Text="" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                <TextBlock x:Name="PythonPath" Text="" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="#4A5168"/>
+                <TextBlock x:Name="PythonPath" Text="" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,12" Foreground="#55575B"/>
 
                 <Border x:Name="PythonInstallPanel" BorderBrush="#F0C492" BorderThickness="1" CornerRadius="4"
-                        Padding="14,12" Background="#FFFBF1" Margin="0,8,0,0" Visibility="Collapsed">
+                        Padding="14,12" Background="#FDF4E4" Margin="0,8,0,0" Visibility="Collapsed">
                     <StackPanel>
-                        <TextBlock Text="Python 3.11+ not detected (or only the Microsoft Store stub was found)." FontWeight="SemiBold" Foreground="#A55B00"/>
+                        <TextBlock Text="Python 3.11+ not detected (or only the Microsoft Store stub was found)." FontWeight="SemiBold" Foreground="#8A5200"/>
                         <TextBlock Text="It will be downloaded from python.org and installed silently for the current user (~28 MB)."
-                                   TextWrapping="Wrap" Margin="0,4,0,10" Foreground="#4A5168"/>
+                                   TextWrapping="Wrap" Margin="0,4,0,10" Foreground="#55575B"/>
                         <Button x:Name="InstallPythonBtn" Content="Install Python 3.11.9 now" HorizontalAlignment="Left"/>
-                        <ProgressBar x:Name="PythonProgress" Height="6" Margin="0,14,0,4" Visibility="Collapsed" Maximum="100" Background="#E4E8F0" Foreground="#1A4FE0" BorderThickness="0"/>
-                        <TextBlock x:Name="PythonProgressText" Text="" FontSize="11" Foreground="#4A5168" FontFamily="JetBrains Mono, Cascadia Code, Consolas" Visibility="Collapsed"/>
+                        <ProgressBar x:Name="PythonProgress" Height="6" Margin="0,14,0,4" Visibility="Collapsed" Maximum="100" Background="#E1E1E5" Foreground="#3565CF" BorderThickness="0"/>
+                        <TextBlock x:Name="PythonProgressText" Text="" FontSize="11" Foreground="#55575B" FontFamily="JetBrains Mono, Cascadia Code, Consolas" Visibility="Collapsed"/>
                     </StackPanel>
                 </Border>
             </StackPanel>
 
             <!-- Page 5: Destination folder -->
             <StackPanel x:Name="Page5_Dest" Visibility="Collapsed">
-                <TextBlock Text="Destination folder" FontSize="28" FontWeight="Light" Margin="0,0,0,10"/>
+                <TextBlock Text="Destination folder" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,10"/>
                 <TextBlock Text="Choose the one-time PHASE application location. This is not a project folder: after installation, create or open projects anywhere, including another drive."
-                           TextWrapping="Wrap" FontSize="13" Foreground="#4A5168" Margin="0,0,0,20"/>
+                           TextWrapping="Wrap" FontSize="13" Foreground="#55575B" Margin="0,0,0,20"/>
 
-                <TextBlock Text="Folder" Margin="0,0,0,6" FontSize="11" Foreground="#8C95B8" FontFamily="JetBrains Mono, Cascadia Code, Consolas"/>
+                <TextBlock Text="Folder" Margin="0,0,0,6" FontSize="12" FontWeight="Medium" Foreground="#1F2023"/>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
@@ -1511,14 +1465,14 @@ function Install-TriangleRuntime {
                     <Button x:Name="DestBrowseBtn" Grid.Column="1" Content="Browse" Margin="8,0,0,0"/>
                 </Grid>
 
-                <TextBlock x:Name="DestHint" Text="" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="#8C95B8" FontSize="12"/>
+                <TextBlock x:Name="DestHint" Text="" TextWrapping="Wrap" Margin="0,12,0,0" Foreground="#66686C" FontSize="12"/>
 
                 <Border Style="{StaticResource Card}" Margin="0,18,0,0">
                     <StackPanel>
                         <TextBlock Text="Recommendations" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                        <TextBlock Text="·  Short paths (near drive root) avoid the MAX_PATH=260 limit on StaMPS PATCH_N/ directories." Margin="0,3" Foreground="#4A5168" TextWrapping="Wrap"/>
-                        <TextBlock Text="·  Avoid folders inside OneDrive (intermittent file locks during long runs)." Margin="0,3" Foreground="#4A5168" TextWrapping="Wrap"/>
-                        <TextBlock Text="·  ASCII characters only (no accents, spaces are fine)." Margin="0,3" Foreground="#4A5168" TextWrapping="Wrap"/>
+                        <TextBlock Text="·  Short paths (near drive root) avoid the MAX_PATH=260 limit on StaMPS PATCH_N/ directories." Margin="0,3" Foreground="#55575B" TextWrapping="Wrap"/>
+                        <TextBlock Text="·  Avoid folders inside OneDrive (intermittent file locks during long runs)." Margin="0,3" Foreground="#55575B" TextWrapping="Wrap"/>
+                        <TextBlock Text="·  ASCII characters only (no accents, spaces are fine)." Margin="0,3" Foreground="#55575B" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
             </StackPanel>
@@ -1531,9 +1485,9 @@ function Install-TriangleRuntime {
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Grid.Column="0">
-                        <TextBlock Text="Installation" FontSize="28" FontWeight="Light" Margin="0,0,0,4"/>
+                        <TextBlock Text="Installation" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,4"/>
                         <TextBlock x:Name="SetupSubtitle" Text="Ready to install. Click Start to begin."
-                                   TextWrapping="Wrap" FontSize="13" Foreground="#4A5168"/>
+                                   TextWrapping="Wrap" FontSize="13" Foreground="#55575B"/>
                     </StackPanel>
                     <Button x:Name="StartSetupBtn" Grid.Column="1" Content="Start installation"
                             Style="{StaticResource PrimaryButton}" VerticalAlignment="Center"/>
@@ -1547,8 +1501,8 @@ function Install-TriangleRuntime {
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Pipeline" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="10" FontWeight="SemiBold" Foreground="#1A4FE0"/>
-                            <TextBlock Grid.Column="1" x:Name="TaskCounter" Text="0 / 10" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="10" Foreground="#8C95B8"/>
+                            <TextBlock Text="Pipeline" FontSize="12" FontWeight="SemiBold" Foreground="#1F2023"/>
+                            <TextBlock Grid.Column="1" x:Name="TaskCounter" Text="0 / 10" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="10" Foreground="#66686C"/>
                         </Grid>
 
                         <ScrollViewer x:Name="TaskListScroll" Height="300" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -1564,27 +1518,27 @@ function Install-TriangleRuntime {
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <ProgressBar x:Name="SetupProgress" Height="4" Maximum="100"
-                                 Background="#E4E8F0" Foreground="#1A4FE0" BorderThickness="0" VerticalAlignment="Center"/>
+                                 Background="#E1E1E5" Foreground="#3565CF" BorderThickness="0" VerticalAlignment="Center"/>
                     <TextBlock Grid.Column="1" x:Name="SetupProgressText" Text="" Margin="14,0,0,0"
-                               Foreground="#4A5168" FontSize="11" FontFamily="JetBrains Mono, Cascadia Code, Consolas" VerticalAlignment="Center"/>
+                               Foreground="#55575B" FontSize="11" FontFamily="JetBrains Mono, Cascadia Code, Consolas" VerticalAlignment="Center"/>
                 </Grid>
             </StackPanel>
 
             <!-- Page 7: Finish -->
             <StackPanel x:Name="Page7_Finish" Visibility="Collapsed">
-                <TextBlock Text="Installation complete" FontSize="28" FontWeight="Light" Foreground="#2DBA6E" Margin="0,0,0,10"/>
+                <TextBlock Text="Installation complete" FontSize="24" FontWeight="SemiBold" Foreground="#1F7A3D" Margin="0,0,0,10"/>
                 <TextBlock x:Name="FinishSubtitle" Text="PHASE is ready. Launch the hub, then create or open a project to begin."
-                           TextWrapping="Wrap" FontSize="13" Foreground="#4A5168" Margin="0,0,0,22"/>
-                <TextBlock Text="PHASE is installed once. Your projects and results can be stored wherever you choose, independently of the app installation." TextWrapping="Wrap" FontSize="12" Foreground="#4A607F" Margin="0,0,0,14"/>
+                           TextWrapping="Wrap" FontSize="13" Foreground="#55575B" Margin="0,0,0,22"/>
+                <TextBlock Text="PHASE is installed once. Your projects and results can be stored wherever you choose, independently of the app installation." TextWrapping="Wrap" FontSize="12" Foreground="#55575B" Margin="0,0,0,14"/>
 
                 <Border Style="{StaticResource Card}">
                     <StackPanel>
-                        <TextBlock Text="PHASE folder" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="10" FontWeight="SemiBold" Foreground="#1A4FE0" Margin="0,0,0,4"/>
-                        <TextBlock x:Name="FinishPath" Text="" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="12" Margin="0,0,0,18" Foreground="#0F1430"/>
-                        <TextBlock Text="PHASE workflow" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="10" FontWeight="SemiBold" Foreground="#1A4FE0" Margin="0,0,0,8"/>
-                        <TextBlock Text="·  Preprocessing — import and process SAR scenes" Margin="0,3" Foreground="#4A5168"/>
-                        <TextBlock Text="·  StaMPS PSI — estimate displacement time series" Margin="0,3" Foreground="#4A5168"/>
-                        <TextBlock Text="·  Displacement Modeling — analyze and export results" Margin="0,3" Foreground="#4A5168"/>
+                        <TextBlock Text="PHASE folder" FontSize="12" FontWeight="SemiBold" Foreground="#1F2023" Margin="0,0,0,4"/>
+                        <TextBlock x:Name="FinishPath" Text="" FontFamily="JetBrains Mono, Cascadia Code, Consolas" FontSize="12" Margin="0,0,0,18" Foreground="#1F2023"/>
+                        <TextBlock Text="PHASE workflow" FontSize="12" FontWeight="SemiBold" Foreground="#1F2023" Margin="0,0,0,8"/>
+                        <TextBlock Text="·  Preprocessing — import and process SAR scenes" Margin="0,3" Foreground="#55575B"/>
+                        <TextBlock Text="·  StaMPS PSI — estimate displacement time series" Margin="0,3" Foreground="#55575B"/>
+                        <TextBlock Text="·  Displacement Modeling — analyze and export results" Margin="0,3" Foreground="#55575B"/>
                     </StackPanel>
                 </Border>
 
@@ -1597,7 +1551,7 @@ function Install-TriangleRuntime {
         </Grid>
 
             <!-- Footer with Back/Next/Cancel — light, hairline divider -->
-            <Border Grid.Row="2" Background="#FCFCFE" BorderBrush="#E4E8F0" BorderThickness="0,1,0,0" Padding="40,18">
+            <Border Grid.Row="2" Background="#F5F5F7" BorderBrush="#E1E1E5" BorderThickness="0,1,0,0" Padding="40,18">
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                     <Button x:Name="BackBtn" Content="Back" Style="{StaticResource SecondaryButton}"/>
                     <Button x:Name="NextBtn" Content="Next" Style="{StaticResource PrimaryButton}"/>
@@ -1619,49 +1573,51 @@ $window = [Windows.Markup.XamlReader]::Load($reader)
 # Helper: find named element
 function Get-Element { param([string]$Name) $window.FindName($Name) }
 
-# Carica il logo PHASE nella sidebar. Lo cerchiamo accanto all'.exe (file
-# bundled in installer/PHASE_logo.png) e graceful-degrade se assente.
+# Show the PHASE logo in the sidebar. Compiled installers carry it inside the
+# executable (compile-to-exe.ps1); a source checkout reads the PNG next to this
+# script. The bitmap is decoded at display size and without its colour profile,
+# which WPF can refuse to read; the text mark shows if no image can be loaded.
+function New-PhaseLogoBitmap {
+    param([System.IO.Stream]$Stream, [string]$Path)
+    $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
+    $bmp.BeginInit()
+    if ($Stream) { $bmp.StreamSource = $Stream } else { $bmp.UriSource = New-Object System.Uri ($Path, [System.UriKind]::Absolute) }
+    $bmp.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad
+    $bmp.CreateOptions = [System.Windows.Media.Imaging.BitmapCreateOptions]::IgnoreColorProfile
+    $bmp.DecodePixelWidth = 480
+    $bmp.EndInit()
+    $bmp.Freeze()
+    return $bmp
+}
+
 function Set-PhaseLogo {
+    $image = Get-Element 'LogoImage'
+    $fallback = Get-Element 'LogoFallback'
+    $bmp = $null
     if (-not [string]::IsNullOrWhiteSpace($Script:EmbeddedLogoBase64)) {
         try {
-            $bytes = [Convert]::FromBase64String($Script:EmbeddedLogoBase64)
-            $stream = [System.IO.MemoryStream]::new($bytes)
-            $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
-            $bmp.BeginInit()
-            $bmp.StreamSource = $stream
-            $bmp.CacheOption = 'OnLoad'
-            $bmp.EndInit()
-            $bmp.Freeze()
-            (Get-Element 'LogoImage').Source = $bmp
-            $stream.Dispose()
-            return
+            $stream = [System.IO.MemoryStream]::new([Convert]::FromBase64String($Script:EmbeddedLogoBase64))
+            try { $bmp = New-PhaseLogoBitmap -Stream $stream } finally { $stream.Dispose() }
         } catch {
-            # A source checkout can still use the adjacent PNG below.
+            Write-Verbose "Embedded PHASE logo could not be read: $($_.Exception.Message)"
         }
     }
-    $candidates = @(
-        (Join-Path $Script:ScriptDir 'PHASE_logo.png'),
-        (Join-Path $Script:ScriptDir '..\ui\images\PHASE_logo.png')
-    )
-    foreach ($p in $candidates) {
-        if ($p -and (Test-Path $p)) {
-            try {
-                $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
-                $bmp.BeginInit()
-                $bmp.UriSource = New-Object System.Uri ($p, [System.UriKind]::Absolute)
-                $bmp.CacheOption = 'OnLoad'
-                $bmp.EndInit()
-                $bmp.Freeze()
-                (Get-Element 'LogoImage').Source = $bmp
-                return
-            } catch {
-                continue
+    if (-not $bmp) {
+        foreach ($p in @((Join-Path $Script:ScriptDir 'installer-logo.png'),
+                         (Join-Path $Script:ScriptDir '..\ui\images\PHASE_logo.png'))) {
+            if ($p -and (Test-Path -LiteralPath $p)) {
+                try { $bmp = New-PhaseLogoBitmap -Path ((Resolve-Path -LiteralPath $p).Path); break }
+                catch { Write-Verbose "PHASE logo could not be read from ${p}: $($_.Exception.Message)" }
             }
         }
     }
-    # Fallback: testo se nessun logo trovato (mantengo Image vuota, il
-    # Border bianco resta ma con un placeholder testuale)
-    (Get-Element 'LogoImage').Source = $null
+    if ($bmp) {
+        $image.Source = $bmp
+        $fallback.Visibility = 'Collapsed'
+    } else {
+        $image.Source = $null
+        $fallback.Visibility = 'Visible'
+    }
 }
 Set-PhaseLogo
 
@@ -1676,13 +1632,13 @@ $pages = @{
     7 = Get-Element 'Page7_Finish'
 }
 $labels = @{
-    1 = 'WELCOME'
-    2 = 'STEP 2  ·  MATLAB'
-    3 = 'STEP 3  ·  SNAP'
-    4 = 'STEP 4  ·  PYTHON'
-    5 = 'STEP 5  ·  DESTINATION'
-    6 = 'STEP 6  ·  INSTALLATION'
-    7 = 'STEP 7  ·  FINISH'
+    1 = 'Step 1 of 7'
+    2 = 'Step 2 of 7'
+    3 = 'Step 3 of 7'
+    4 = 'Step 4 of 7'
+    5 = 'Step 5 of 7'
+    6 = 'Step 6 of 7'
+    7 = 'Step 7 of 7'
 }
 
 $Script:CurrentPage = 1
@@ -1694,16 +1650,16 @@ $Script:SetupLogPath = Join-Path $env:TEMP "phase-installer-$(Get-Date -Format '
 # pending = bianco con hairline grigio, numero muted
 function Update-StepIndicator {
     param([int]$Current)
-    $blue        = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF1A4FE0')
-    $blueLight   = [System.Windows.Media.ColorConverter]::ConvertFromString('#FFE8EEFF')
+    $blue        = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF3565CF')
+    $blueLight   = [System.Windows.Media.ColorConverter]::ConvertFromString('#FFEEF3FC')
     $white       = [System.Windows.Media.ColorConverter]::ConvertFromString('#FFFFFFFF')
-    $borderLine  = [System.Windows.Media.ColorConverter]::ConvertFromString('#FFD6DCE8')
-    $ink         = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF0F1430')
-    $textMuted   = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF8C95B8')
+    $borderLine  = [System.Windows.Media.ColorConverter]::ConvertFromString('#FFD9D9DE')
+    $ink         = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF1F2023')
+    $textMuted   = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF66686C')
 
     # Soft glow per il dot corrente
     $glowEffect = New-Object System.Windows.Media.Effects.DropShadowEffect
-    $glowEffect.Color = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF1A4FE0')
+    $glowEffect.Color = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF3565CF')
     $glowEffect.BlurRadius = 14
     $glowEffect.ShadowDepth = 0
     $glowEffect.Opacity = 0.35
@@ -1734,7 +1690,7 @@ function Update-StepIndicator {
             # Current: dot blu pieno con numero bianco + glow
             $dot.Background = $blueBrush
             $dot.BorderBrush = $blueBrush
-            $dot.Effect = $glowEffect
+            $dot.Effect = $null
             $num.Text = ("{0:D2}" -f $i)
             $num.Foreground = $whiteBrush
             $num.FontWeight = 'Bold'
@@ -1999,7 +1955,7 @@ function Reset-TaskList {
         $dot.Width = 18; $dot.Height = 18
         $dot.CornerRadius = New-Object System.Windows.CornerRadius 9
         $dot.Background = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FFFFFFFF'))
-        $dot.BorderBrush = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FFD6DCE8'))
+        $dot.BorderBrush = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FFD9D9DE'))
         $dot.BorderThickness = New-Object System.Windows.Thickness 1
         $dot.VerticalAlignment = 'Center'
         [System.Windows.Controls.Grid]::SetColumn($dot, 0)
@@ -2010,7 +1966,7 @@ function Reset-TaskList {
         $glyph.VerticalAlignment = 'Center'
         $glyph.FontSize = 10
         $glyph.FontWeight = 'Bold'
-        $glyph.Foreground = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FF8C95B8'))
+        $glyph.Foreground = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FF66686C'))
         $dot.Child = $glyph
 
         # Center column: label + detail (stacked)
@@ -2022,14 +1978,14 @@ function Reset-TaskList {
         $label = New-Object System.Windows.Controls.TextBlock
         $label.Text = $task.Label
         $label.FontSize = 13
-        $label.Foreground = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FF8C95B8'))
+        $label.Foreground = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FF66686C'))
         [void]$textCol.Children.Add($label)
 
         $detail = New-Object System.Windows.Controls.TextBlock
         $detail.Text = ''
         $detail.FontFamily = New-Object System.Windows.Media.FontFamily 'JetBrains Mono, Cascadia Code, Consolas'
         $detail.FontSize = 10
-        $detail.Foreground = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FF8C95B8'))
+        $detail.Foreground = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FF66686C'))
         $detail.Margin = '0,2,0,0'
         $detail.Visibility = 'Collapsed'
         $detail.TextTrimming = 'CharacterEllipsis'
@@ -2040,7 +1996,7 @@ function Reset-TaskList {
         $duration.Text = ''
         $duration.FontFamily = New-Object System.Windows.Media.FontFamily 'JetBrains Mono, Cascadia Code, Consolas'
         $duration.FontSize = 10
-        $duration.Foreground = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FFB0B8C8'))
+        $duration.Foreground = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FFA6A7AB'))
         $duration.VerticalAlignment = 'Center'
         [System.Windows.Controls.Grid]::SetColumn($duration, 2)
 
@@ -2067,12 +2023,12 @@ function Update-Task {
     $node = $Script:TaskNodes[$Key]
     if (-not $node) { return }
 
-    $ink   = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF0F1430')
-    $blue  = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF1A4FE0')
-    $green = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF2DBA6E')
-    $red   = [System.Windows.Media.ColorConverter]::ConvertFromString('#FFE03B5C')
-    $muted = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF8C95B8')
-    $line  = [System.Windows.Media.ColorConverter]::ConvertFromString('#FFD6DCE8')
+    $ink   = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF1F2023')
+    $blue  = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF3565CF')
+    $green = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF2FA35A')
+    $red   = [System.Windows.Media.ColorConverter]::ConvertFromString('#FFB42F2F')
+    $muted = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF66686C')
+    $line  = [System.Windows.Media.ColorConverter]::ConvertFromString('#FFD9D9DE')
     $white = [System.Windows.Media.ColorConverter]::ConvertFromString('#FFFFFFFF')
 
     $glowBlue = New-Object System.Windows.Media.Effects.DropShadowEffect
@@ -2092,7 +2048,7 @@ function Update-Task {
         'running' {
             $node.Dot.Background = New-Object System.Windows.Media.SolidColorBrush $blue
             $node.Dot.BorderBrush = New-Object System.Windows.Media.SolidColorBrush $blue
-            $node.Dot.Effect = $glowBlue
+            $node.Dot.Effect = $null
             $node.Glyph.Text = [char]0x25CF   # filled circle (will pulse via storyboard)
             $node.Glyph.Foreground = New-Object System.Windows.Media.SolidColorBrush $white
             $node.Label.Foreground = New-Object System.Windows.Media.SolidColorBrush $ink
@@ -2132,7 +2088,7 @@ function Update-Task {
                     "{0:N1}s" -f $elapsed.TotalSeconds
                 }
             }
-            $node.Duration.Foreground = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FFB0B8C8'))
+            $node.Duration.Foreground = New-Object System.Windows.Media.SolidColorBrush ([System.Windows.Media.ColorConverter]::ConvertFromString('#FFA6A7AB'))
         }
         'skip' {
             $node.Dot.BeginAnimation([System.Windows.UIElement]::OpacityProperty, $null)

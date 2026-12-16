@@ -121,7 +121,7 @@ def main() -> None:
         shutil.copy2(installer_dir / "install-phase-unix.py", contents)
         shutil.copy2(installer_dir / "find-python-macos.sh", contents)
         shutil.copy2(installer_dir / "PHASE.icns", contents)
-        shutil.copy2(root / "ui" / "images" / "PHASE_logo.png", contents)
+        shutil.copy2(installer_dir / "installer-logo.png", contents)
         plist_path = bundle / "Info.plist"
         plist = {
             "CFBundleName": "PHASE Installer",

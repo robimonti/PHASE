@@ -58,6 +58,7 @@ def main() -> None:
         resources.mkdir(parents=True)
         shutil.copy2(installer_dir / "install-phase-unix.py", resources)
         shutil.copy2(installer_dir / "prepare-linux-runtime.py", resources)
+        shutil.copy2(installer_dir / "installer-icon.png", resources)
         installer.SOURCE_FOR_COPY = root
         shutil.copytree(root, resources / "engine", ignore=installer.ignored)
         installer.embed_release_metadata(resources / "engine", root)

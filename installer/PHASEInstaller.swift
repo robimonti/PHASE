@@ -2,16 +2,28 @@ import AppKit
 import Foundation
 import SwiftUI
 
+/// Colours of the PHASE design system (ui/shared/phase.css), light appearance.
 private enum Theme {
-    static let background = Color(red: 0.988, green: 0.988, blue: 0.996)
-    static let sidebar = Color(red: 0.957, green: 0.965, blue: 0.984)
-    static let border = Color(red: 0.894, green: 0.910, blue: 0.941)
-    static let ink = Color(red: 0.059, green: 0.078, blue: 0.188)
-    static let muted = Color(red: 0.290, green: 0.318, blue: 0.408)
-    static let faint = Color(red: 0.549, green: 0.584, blue: 0.722)
-    static let blue = Color(red: 0.102, green: 0.310, blue: 0.878)
-    static let blueTint = Color(red: 0.910, green: 0.933, blue: 1.000)
-    static let green = Color(red: 0.176, green: 0.729, blue: 0.431)
+    static let background = Color(red: 0.961, green: 0.961, blue: 0.969)   // --bg-app #F5F5F7
+    static let sidebar = Color(red: 0.933, green: 0.933, blue: 0.945)      // --bg-sidebar #EEEEF1
+    static let sunken = Color(red: 0.941, green: 0.941, blue: 0.953)       // --bg-sunken #F0F0F3
+    static let border = Color(red: 0.882, green: 0.882, blue: 0.898)       // --border #E1E1E5
+    static let separator = Color.black.opacity(0.075)                      // --separator
+    static let ink = Color(red: 0.122, green: 0.125, blue: 0.137)          // --text #1F2023
+    static let muted = Color(red: 0.333, green: 0.341, blue: 0.357)        // --text-secondary #55575B
+    static let faint = Color(red: 0.400, green: 0.408, blue: 0.424)        // --text-tertiary #66686C
+    static let blue = Color(red: 0.208, green: 0.396, blue: 0.812)         // --phase-blue #3565CF
+    static let blueText = Color(red: 0.173, green: 0.341, blue: 0.710)     // --phase-blue-text #2C57B5
+    static let pink = Color(red: 0.796, green: 0.180, blue: 0.424)         // --phase-pink #CB2E6C
+    static let selected = Color(red: 0.208, green: 0.396, blue: 0.812).opacity(0.12)
+    static let field = Color(red: 0.463, green: 0.463, blue: 0.502).opacity(0.11)
+    static let successText = Color(red: 0.122, green: 0.478, blue: 0.239) // #1F7A3D
+    static let successFill = Color(red: 0.918, green: 0.961, blue: 0.933) // #EAF5EE
+    static let successDot = Color(red: 0.184, green: 0.639, blue: 0.353)  // #2FA35A
+    static let warningText = Color(red: 0.541, green: 0.322, blue: 0.0)   // #8A5200
+    static let warningFill = Color(red: 0.992, green: 0.957, blue: 0.894) // #FDF4E4
+    static let dangerText = Color(red: 0.706, green: 0.184, blue: 0.184)  // #B42F2F
+    static let dangerFill = Color(red: 0.984, green: 0.925, blue: 0.925)  // #FBECEC
 }
 
 @MainActor
@@ -198,28 +210,56 @@ private struct Card<Content: View>: View {
     @ViewBuilder let content: Content
     var body: some View {
         content
-            .padding(22)
+            .padding(20)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border, lineWidth: 1))
+            .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.black.opacity(0.06), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
+    }
+}
+
+/// Status message in the style of the app's run callouts.
+private struct Callout: View {
+    enum Kind { case info, success, warning, danger }
+    let kind: Kind
+    let title: String
+    let text: String
+    private var colors: (Color, Color) {
+        switch kind {
+        case .info: return (Theme.blueText, Theme.selected)
+        case .success: return (Theme.successText, Theme.successFill)
+        case .warning: return (Theme.warningText, Theme.warningFill)
+        case .danger: return (Theme.dangerText, Theme.dangerFill)
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(colors.0)
+            if !text.isEmpty {
+                Text(text).font(.system(size: 12)).foregroundStyle(Theme.ink)
+                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(colors.1, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }
 
 private struct PhaseButtonStyle: ButtonStyle {
     var primary = false
+    @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(primary ? Color.white : Theme.blue)
-            .padding(.horizontal, 19)
-            .frame(minWidth: 100, minHeight: 36)
-            .background(primary ? Theme.blue : Color.white,
-                        in: RoundedRectangle(cornerRadius: 9))
-            .overlay(RoundedRectangle(cornerRadius: 9)
-                .stroke(primary ? Theme.blue : Theme.border, lineWidth: 1))
-            .opacity(configuration.isPressed ? 0.78 : 1)
-            .contentShape(RoundedRectangle(cornerRadius: 9))
+            .font(.system(size: 13, weight: primary ? .semibold : .medium))
+            .foregroundStyle(primary ? Color.white : Theme.blueText)
+            .padding(.horizontal, 16)
+            .frame(minWidth: 84, minHeight: 30)
+            .background(primary ? Theme.blue : Theme.selected,
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.4)
+            .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 
@@ -228,209 +268,209 @@ private struct PathField: View {
     @Binding var value: String
     let browse: () -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.muted)
-            HStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink)
+            HStack(spacing: 8) {
                 TextField("Select a path", text: $value)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(Theme.ink)
-                    .padding(12)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.border))
+                    .padding(.horizontal, 10)
+                    .frame(height: 30)
+                    .background(Theme.field, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 Button("Browse…", action: browse).buttonStyle(PhaseButtonStyle())
             }
         }
     }
 }
 
+/// The PHASE logo shipped next to the installer; a text mark if it is missing.
+private struct Logo: View {
+    let resources: URL
+    var body: some View {
+        if let image = ["installer-logo.png", "PHASE_logo.png"].lazy
+            .compactMap({ NSImage(contentsOf: resources.appendingPathComponent($0)) }).first {
+            Image(nsImage: image).resizable().interpolation(.high).scaledToFit()
+                .accessibilityLabel("PHASE")
+        } else {
+            Text("phase").font(.system(size: 34, weight: .bold)).foregroundStyle(Theme.blue)
+        }
+    }
+}
+
 private struct InstallerView: View {
     @StateObject private var model = InstallerModel()
-    private let titles = ["PHASE macOS Installer", "MATLAB", "ESA SNAP", "Python", "Destination folder", "Installation", "Installation complete"]
+    private let titles = ["Install PHASE", "MATLAB", "ESA SNAP", "Python", "Destination", "Installing PHASE", "PHASE is installed"]
     private let subtitles = [
-        "A single PHASE installation for all your projects.",
-        "Choose the MATLAB installation used by PHASE.",
-        "Choose the ESA SNAP Graph Processing Tool.",
+        "One PHASE installation for all your projects.",
+        "Choose the MATLAB installation PHASE runs in.",
+        "Choose the ESA SNAP Graph Processing Tool used for preprocessing.",
         "PHASE uses Python for downloads and data utilities.",
-        "Choose where the app and processing engine will live.",
-        "Installing PHASE and configuring its runtime.",
-        "PHASE is ready to launch."
+        "Choose where the app and its processing engine are installed.",
+        "Copying the app and preparing its Python environment.",
+        "Open PHASE and create or open a project."
     ]
 
     var body: some View {
         HStack(spacing: 0) {
-            sidebar.frame(width: 278)
+            sidebar.frame(width: 236)
             VStack(spacing: 0) {
-                header
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        Text(titles[model.page]).font(.system(size: 29, weight: .light)).foregroundStyle(Theme.ink)
-                        Text(subtitles[model.page]).font(.system(size: 14)).foregroundStyle(Theme.muted)
+                    VStack(alignment: .leading, spacing: 20) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Step \(model.page + 1) of \(model.steps.count)")
+                                .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.pink)
+                            Text(titles[model.page]).font(.system(size: 24, weight: .semibold)).foregroundStyle(Theme.ink)
+                            Text(subtitles[model.page]).font(.system(size: 13)).foregroundStyle(Theme.muted)
+                        }
                         pageContent
                         if !model.error.isEmpty {
-                            Text(model.error)
-                                .font(.system(size: 12))
-                                .foregroundStyle(.red)
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            Callout(kind: .danger, title: model.page == 5 ? "Installation stopped" : "Check this step",
+                                    text: model.error)
                         }
                     }
+                    .frame(maxWidth: 640, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(38)
+                    .padding(.horizontal, 36).padding(.top, 34).padding(.bottom, 24)
                 }
                 footer
             }
             .background(Theme.background)
         }
-        .frame(width: 980, height: 700)
+        .frame(width: 920, height: 640)
         .background(Theme.background)
+        .preferredColorScheme(.light)
     }
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if let logo = NSImage(contentsOfFile: model.resources.appendingPathComponent("PHASE_logo.png").path) {
-                Image(nsImage: logo).resizable().scaledToFit().frame(height: 62)
-                    .frame(maxWidth: .infinity).padding(16)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.border))
-                    .padding(.bottom, 32)
-            }
-            Text("SETUP  ·  PIPELINE")
-                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                .foregroundStyle(Theme.faint).padding(.bottom, 16)
+            Logo(resources: model.resources)
+                .frame(maxWidth: .infinity, maxHeight: 108, alignment: .leading)
+                .padding(.horizontal, 4).padding(.top, 6).padding(.bottom, 24)
+            Text("Setup").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.faint)
+                .padding(.horizontal, 10).padding(.bottom, 6)
             ForEach(model.steps.indices, id: \.self) { index in
-                HStack(spacing: 15) {
+                let current = index == model.page
+                let done = index < model.page
+                HStack(spacing: 10) {
                     ZStack {
-                        Circle().fill(index <= model.page ? Theme.blue : .white)
-                        Circle().stroke(index <= model.page ? Theme.blue : Theme.border, lineWidth: 1)
-                        Text(index < model.page ? "✓" : String(format: "%02d", index + 1))
-                            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                            .foregroundStyle(index <= model.page ? .white : Theme.faint)
-                    }.frame(width: 28, height: 28)
+                        if done {
+                            Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.successDot)
+                        } else {
+                            Text("\(index + 1)").font(.system(size: 11, weight: .medium).monospacedDigit())
+                                .foregroundStyle(current ? Theme.blueText : Theme.faint)
+                        }
+                    }.frame(width: 16)
                     Text(model.steps[index])
-                        .font(.system(size: 13, weight: index == model.page ? .semibold : .regular))
-                        .foregroundStyle(index == model.page ? Theme.ink : Theme.muted)
+                        .font(.system(size: 13, weight: current ? .semibold : .regular))
+                        .foregroundStyle(current ? Theme.blueText : Theme.ink)
                     Spacer()
                 }
-                .padding(.vertical, 7)
+                .padding(.horizontal, 10).frame(height: 30)
+                .background(current ? Theme.selected : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
             Spacer()
-            Card {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("PERSISTENT SCATTERER").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.ink)
-                    Text("Highly Automated Suite for Environmental Monitoring")
-                        .font(.system(size: 10)).foregroundStyle(Theme.faint)
-                }
-            }.padding(.bottom, 14)
-            Text("PHASE  v7.5.0 preview  ·  Roberto Monti · pyccino")
-                .font(.system(size: 9, design: .monospaced)).foregroundStyle(Theme.faint)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("PHASE v7.5.0 preview").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.muted)
+                Text("By Roberto Monti and pyccino").font(.system(size: 11)).foregroundStyle(Theme.faint)
+            }.padding(.horizontal, 10)
         }
-        .padding(24)
+        .padding(.horizontal, 12).padding(.vertical, 18)
         .background(Theme.sidebar)
-        .overlay(alignment: .trailing) { Theme.border.frame(width: 1) }
-    }
-
-    private var header: some View {
-        HStack {
-            Text("STEP \(model.page + 1)  ·  \(model.steps[model.page].uppercased())")
-                .foregroundStyle(Theme.blue)
-            Spacer()
-            Text("// phase-installer // Roberto Monti · pyccino")
-                .foregroundStyle(Theme.faint)
-        }
-        .font(.system(size: 10, weight: .semibold, design: .monospaced))
-        .padding(.horizontal, 38).frame(height: 52)
-        .background(.white)
-        .overlay(alignment: .bottom) { Theme.border.frame(height: 1) }
+        .overlay(alignment: .trailing) { Theme.separator.frame(width: 1) }
     }
 
     @ViewBuilder private var pageContent: some View {
         switch model.page {
         case 0:
             Card {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("What this wizard does").font(.system(size: 15, weight: .semibold))
-                    Label("Verify MATLAB, SNAP and Python", systemImage: "checkmark.circle")
-                    Label("Install the PHASE app and processing engine", systemImage: "square.and.arrow.down")
-                    Label(model.bundledRuntime ? "Include Apple Silicon StaMPS and TRAIN" : "Install without PSI runtime", systemImage: "waveform.path")
-                    Label("Create PHASE.app in your user Applications folder", systemImage: "app")
-                }.font(.system(size: 13)).foregroundStyle(Theme.ink)
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("What this installer does").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                    ForEach([("checkmark.circle", "Checks MATLAB, ESA SNAP and Python"),
+                             ("arrow.down.circle", "Installs the PHASE app and processing engine"),
+                             ("waveform.path", model.bundledRuntime ? "Includes the Apple Silicon StaMPS and TRAIN runtime" : "Installs without the PSI runtime"),
+                             ("app", "Adds PHASE.app to your Applications folder")], id: \.1) { item in
+                        Label { Text(item.1) } icon: { Image(systemName: item.0).foregroundStyle(Theme.blue) }
+                            .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                    }
+                }
             }
-            Card {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Install once. Create projects anywhere.").font(.system(size: 14, weight: .semibold))
-                    Text("Your project folders and outputs stay separate from the app, including after updates.")
-                        .font(.system(size: 12))
-                }.foregroundStyle(Theme.ink)
-            }.background(Theme.blueTint)
+            Callout(kind: .info, title: "Install once. Create projects anywhere.",
+                    text: "Your project folders and results stay separate from the app, also after updates.")
         case 1:
             Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 10) {
                     PathField(title: "MATLAB executable", value: $model.matlab) { model.chooseExecutable(for: "MATLAB") }
-                    Text(model.matlab.isEmpty ? "MATLAB was not detected. Select it manually." : "Detected MATLAB. You can choose another installation.")
+                    Text(model.matlab.isEmpty ? "MATLAB was not found. Select it manually." : "MATLAB found. You can choose another installation.")
                         .font(.system(size: 12)).foregroundStyle(Theme.muted)
                 }
             }
         case 2:
             Card {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 10) {
                     PathField(title: "SNAP gpt executable", value: $model.snap) { model.chooseExecutable(for: "SNAP gpt") }
-                    Text("ESA SNAP must be installed separately; PHASE will use this path for preprocessing.")
+                    Text("ESA SNAP is installed separately. PHASE uses this tool for preprocessing.")
                         .font(.system(size: 12)).foregroundStyle(Theme.muted)
                 }
             }
         case 3:
             Card {
-                VStack(alignment: .leading, spacing: 16) {
-                    PathField(title: "Python 3.10+ executable", value: $model.python) { model.chooseExecutable(for: "Python") }
-                    Text("The installer creates an isolated Python environment for PHASE.")
+                VStack(alignment: .leading, spacing: 10) {
+                    PathField(title: "Python 3.10 or newer", value: $model.python) { model.chooseExecutable(for: "Python") }
+                    Text("The installer creates a separate Python environment for PHASE.")
                         .font(.system(size: 12)).foregroundStyle(Theme.muted)
                 }
             }
         case 4:
             Card {
-                VStack(alignment: .leading, spacing: 17) {
+                VStack(alignment: .leading, spacing: 12) {
                     PathField(title: "PHASE installation folder", value: $model.destination) { model.chooseDestination() }
-                    Text("One managed installation. PHASE.app will also appear in ~/Applications. Projects may be stored anywhere and are not changed by reinstalling or updating PHASE.")
+                    Text("PHASE.app also appears in ~/Applications. Projects can be stored anywhere and are not changed by reinstalling or updating PHASE.")
                         .font(.system(size: 12)).foregroundStyle(Theme.muted)
-                    Text(model.bundledRuntime ? "StaMPS PSI runtime included" : "StaMPS PSI runtime not included in this installer")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(model.bundledRuntime ? Theme.green : .orange)
-                    if model.bundledRuntime {
+                }
+            }
+            if model.bundledRuntime {
+                Card {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("StaMPS PSI runtime included", systemImage: "checkmark.circle.fill")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.successText)
                         Toggle("Trust the 10 bundled StaMPS command-line tools", isOn: $model.trustBundledTools)
-                            .font(.system(size: 12, weight: .medium))
-                        Text("Optional. After checking their bundled SHA-256 hashes, the installer removes quarantine only from these PHASE tools. This avoids separate macOS approval prompts during PSI; Gatekeeper stays enabled for everything else. Leave off to approve each tool manually.")
+                            .font(.system(size: 13)).foregroundStyle(Theme.ink)
+                        Text("Optional. After checking their SHA-256 hashes, the installer removes quarantine only from these PHASE tools, so macOS does not ask to approve each one during PSI. Gatekeeper stays on for everything else. Leave off to approve each tool yourself.")
                             .font(.system(size: 11)).foregroundStyle(Theme.muted)
                     }
                 }
+            } else {
+                Callout(kind: .warning, title: "StaMPS PSI runtime not included",
+                        text: "This installer does not contain the StaMPS and TRAIN runtime.")
             }
         case 5:
             Card {
-                VStack(alignment: .leading, spacing: 20) {
-                    if model.installing { ProgressView().controlSize(.large) }
-                    Text(model.installing ? "Installing PHASE…" : "Installation stopped")
-                        .font(.system(size: 17, weight: .semibold))
-                    Text(model.installing ? "Copying the app and native runtime, then preparing Python packages. This may take a few minutes." : "Check the error below and retry.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.muted)
-                    if !model.installing {
-                        Button("Retry installation") { model.startInstallation() }
-                            .buttonStyle(PhaseButtonStyle(primary: true))
+                HStack(alignment: .top, spacing: 14) {
+                    if model.installing { ProgressView().controlSize(.regular) }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(model.installing ? "Installing PHASE…" : "Installation stopped")
+                            .font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.ink)
+                        Text(model.installing ? "Copying the app and the processing runtime, then preparing the Python packages. This can take a few minutes." : "Check the message below, then retry.")
+                            .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                        if !model.installing {
+                            Button("Retry installation") { model.startInstallation() }
+                                .buttonStyle(PhaseButtonStyle(primary: true)).padding(.top, 8)
+                        }
                     }
                 }
             }
         default:
+            Callout(kind: .success, title: "PHASE is ready",
+                    text: "The app is in ~/Applications. Create or open a project from PHASE; project folders can be anywhere.")
             Card {
-                VStack(alignment: .leading, spacing: 15) {
-                    Label("PHASE is ready", systemImage: "checkmark.circle.fill")
-                        .font(.system(size: 19, weight: .medium)).foregroundStyle(Theme.green)
-                    Text("The app is in ~/Applications. Its managed files are at:")
-                        .font(.system(size: 12)).foregroundStyle(Theme.muted)
-                    Text(model.destination).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
-                    Text("Create or open a project from PHASE; project folders can be anywhere.")
-                        .font(.system(size: 12)).foregroundStyle(Theme.muted)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Installation folder").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.ink)
+                    Text(model.destination).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.muted)
+                        .textSelection(.enabled)
                     if model.bundledRuntime && !model.trustBundledTools {
-                        Text("On the first PSI run, macOS may ask you to approve individual StaMPS tools. Check their names and paths under the PHASE installation before using Open Anyway.")
-                            .font(.system(size: 11)).foregroundStyle(Theme.muted)
+                        Text("On the first PSI run, macOS may ask you to approve individual StaMPS tools. Check their names and paths under the PHASE installation before choosing Open Anyway.")
+                            .font(.system(size: 11)).foregroundStyle(Theme.muted).padding(.top, 6)
                     }
                 }
             }
@@ -438,7 +478,7 @@ private struct InstallerView: View {
     }
 
     private var footer: some View {
-        HStack {
+        HStack(spacing: 8) {
             Button("Back") { model.page -= 1 }
                 .buttonStyle(PhaseButtonStyle())
                 .disabled(model.page == 0 || model.page >= 5)
@@ -446,16 +486,18 @@ private struct InstallerView: View {
             if model.page == 6 {
                 Button("Close") { NSApplication.shared.terminate(nil) }
                     .buttonStyle(PhaseButtonStyle())
-                Button("Launch PHASE") { model.launch() }
+                Button("Open PHASE") { model.launch() }
                     .buttonStyle(PhaseButtonStyle(primary: true))
+                    .keyboardShortcut(.defaultAction)
             } else if model.page < 5 {
-                Button(model.page == 4 ? "Install PHASE" : "Next") { model.next() }
+                Button(model.page == 4 ? "Install" : "Continue") { model.next() }
                     .buttonStyle(PhaseButtonStyle(primary: true))
+                    .keyboardShortcut(.defaultAction)
             }
         }
-        .padding(.horizontal, 38).frame(height: 76)
-        .background(.white)
-        .overlay(alignment: .top) { Theme.border.frame(height: 1) }
+        .padding(.horizontal, 36).frame(height: 60)
+        .background(.white.opacity(0.86))
+        .overlay(alignment: .top) { Theme.separator.frame(height: 1) }
     }
 }
 

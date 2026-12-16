@@ -13,27 +13,51 @@ else
     exit 1
 fi
 
+# PHASE icon on the dialogs, where the dialog tool supports it.
+icon="$bundle_dir/installer-icon.png"
+zicon=''
+kicon=''
+if [ -f "$icon" ]; then
+    if [ "$dialog" = zenity ]; then
+        if zenity --help-general 2>/dev/null | grep -q -- '--window-icon'; then zicon=$icon; fi
+    else
+        kicon=$icon
+    fi
+fi
+
+# zenity KIND OPTIONS...: zenity with the PHASE window icon when available.
+z() {
+    kind=$1
+    shift
+    if [ -n "$zicon" ]; then zenity "$kind" --window-icon="$zicon" "$@"; else zenity "$kind" "$@"; fi
+}
+
+# kdialog OPTIONS...: kdialog with the PHASE icon when available.
+k() {
+    if [ -n "$kicon" ]; then kdialog --icon "$kicon" "$@"; else kdialog "$@"; fi
+}
+
 show_error() {
     if [ "$dialog" = zenity ]; then
-        zenity --error --title='PHASE Installer' --text="$1"
+        z --error --title='PHASE Installer' --text="$1"
     else
-        kdialog --error "$1" --title 'PHASE Installer'
+        k --error "$1" --title 'PHASE Installer'
     fi
 }
 
 show_info() {
     if [ "$dialog" = zenity ]; then
-        zenity --info --title='PHASE Installer' --text="$1"
+        z --info --title='PHASE Installer' --text="$1"
     else
-        kdialog --msgbox "$1" --title 'PHASE Installer'
+        k --msgbox "$1" --title 'PHASE Installer'
     fi
 }
 
 ask_path() {
     if [ "$dialog" = zenity ]; then
-        zenity --entry --title='PHASE Installer' --text="$1" --entry-text="$2"
+        z --entry --title='PHASE Installer' --text="$1" --entry-text="$2"
     else
-        kdialog --inputbox "$1" "$2" --title 'PHASE Installer'
+        k --inputbox "$1" "$2" --title 'PHASE Installer'
     fi
 }
 
@@ -61,7 +85,7 @@ trap cleanup EXIT HUP INT TERM
 build_pid=$!
 if [ "$dialog" = zenity ]; then
     (while kill -0 "$build_pid" 2>/dev/null; do printf '50\n'; sleep 1; done) |
-        zenity --progress --pulsate --auto-close --no-cancel \
+        z --progress --pulsate --auto-close --no-cancel \
             --title='PHASE Installer' --text='Preparing StaMPS and TRAIN…' || true
 fi
 if ! wait "$build_pid"; then
@@ -79,16 +103,16 @@ set -- "$python_path" "$bundle_dir/install-phase-unix.py" \
 install_pid=$!
 if [ "$dialog" = zenity ]; then
     (while kill -0 "$install_pid" 2>/dev/null; do printf '50\n'; sleep 1; done) |
-        zenity --progress --pulsate --auto-close --no-cancel \
+        z --progress --pulsate --auto-close --no-cancel \
             --title='PHASE Installer' --text='Installing PHASE…' || true
 fi
 if wait "$install_pid"; then
     if [ "$dialog" = zenity ]; then
-        if zenity --question --title='PHASE Installer' \
+        if z --question --title='PHASE Installer' \
             --text='Installation complete. Launch PHASE now?'; then
             "$HOME/.local/share/PHASE/launch-phase.sh" >/dev/null 2>&1 &
         fi
-    elif kdialog --yesno 'Installation complete. Launch PHASE now?' \
+    elif k --yesno 'Installation complete. Launch PHASE now?' \
             --title 'PHASE Installer'; then
         "$HOME/.local/share/PHASE/launch-phase.sh" >/dev/null 2>&1 &
     fi

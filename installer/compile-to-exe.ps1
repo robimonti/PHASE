@@ -106,7 +106,7 @@ try {
         }
         Write-Host "Embedded PHASE branch: $DefaultPhaseBranch"
     }
-    $logoPath = Join-Path $scriptDir 'PHASE_logo.png'
+    $logoPath = Join-Path $scriptDir 'installer-logo.png'
     if (-not (Test-Path -LiteralPath $logoPath)) {
         throw "Installer logo not found: $logoPath"
     }

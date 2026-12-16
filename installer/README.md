@@ -121,6 +121,11 @@ sorgente esatti di GNU awk 5.4.0 e SNAPHU 2.0.7 con le opzioni
   `Build PHASE 7 Windows test installer` produce un artefatto EXE con
   `codex/phase-stamps-beta` incorporato. Lo ZIP degli artefatti GitHub contiene
   un solo EXE; non serve passare argomenti a riga di comando all'utente.
+- **Logo degli installer:** `installer/installer-logo.png` (720 px, ritagliato,
+  senza EXIF né profilo colore) è incorporato nell'EXE e copiato nel DMG;
+  `installer/installer-icon.png` (256 px) è l'icona delle finestre Linux.
+  Se cambia il logo in `ui/images/PHASE_logo.png`, rigenerarli: il PNG grande
+  originale con EXIF non viene mostrato in modo affidabile da WPF.
 - **macOS Apple Silicon:** costruire `PHASE-7-macos-arm64.dmg` con
   `python3 installer/build-macos-dmg.py --output /path/PHASE-7-macos-arm64.dmg`.
   Il DMG contiene un wizard nativo SwiftUI a sette passi, con palette e struttura
