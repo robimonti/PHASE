@@ -37,6 +37,7 @@ function wireStaticControls() {
   if (wireStaticControls.done) return;
   wireStaticControls.done = true;
   listen("root-button", "click", () => send("OpenRoot", {}));
+  bindCombine();
   listen("load-button", "click", () => send("Load", {}));
   listen("save-button", "click", save);
   listen("banner-save", "click", save);
@@ -90,7 +91,7 @@ function receiveState(state) {
     ModelUI.liveRaw = "";
     ModelUI.liveLines = [];
   }
-  if (!visibleGroups().some(group => group.id === ModelUI.active) && ModelUI.active !== "run") {
+  if (!visibleGroups().some(group => group.id === ModelUI.active) && !["run", "combine"].includes(ModelUI.active)) {
     ModelUI.active = "project";
   }
   renderAll();
@@ -154,6 +155,12 @@ function renderNavigation() {
   monitor.innerHTML = `<span class="nav-index">⌁</span><span class="nav-title">Run monitor</span>`;
   monitor.addEventListener("click", () => switchPage("run"));
   nav.appendChild(monitor);
+  const combine = document.createElement("button");
+  combine.type = "button";
+  combine.className = `nav-item${ModelUI.active === "combine" ? " active" : ""}`;
+  combine.innerHTML = `<span class="nav-index">⇄</span><span class="nav-title">Combine geometries</span>`;
+  combine.addEventListener("click", () => switchPage("combine"));
+  nav.appendChild(combine);
 }
 
 /** Keep the edited values and show page ID. */
@@ -166,8 +173,13 @@ function switchPage(id) {
 
 /** Show the run monitor or the form of the active settings group. */
 function renderPage() {
-  byId("form-page").classList.toggle("active", ModelUI.active !== "run");
+  byId("form-page").classList.toggle("active", !["run", "combine"].includes(ModelUI.active));
   byId("run-page").classList.toggle("active", ModelUI.active === "run");
+  byId("combine-page").classList.toggle("active", ModelUI.active === "combine");
+  if (ModelUI.active === "combine") {
+    renderCombine();
+    return;
+  }
   if (ModelUI.active === "run") {
     renderProgress();
     renderLogs();
@@ -267,6 +279,7 @@ function renderPage() {
       });
       source.appendChild(row); aoiSource.appendChild(source);
       if (ModelUI.config.flag_AOIbb) aoiSource.appendChild(createFullPsExtentAction());
+      aoiSource.appendChild(createImportAoiGridAction());
       return;
     }
     if (group.id === "aoi" && !isRelevant(meta)) return;
@@ -393,6 +406,25 @@ function createFullPsExtentAction() {
   button.addEventListener("click", () => {
     collectVisibleForm(false);
     send("EstimatePsBounds", payload());
+  });
+  card.append(copy, button);
+  return card;
+}
+
+/** Card that copies the AOI, dimension and grid resolutions of another project. */
+function createImportAoiGridAction() {
+  const card = document.createElement("div");
+  card.className = "field-card wide aoi-extent-card";
+  const copy = document.createElement("div");
+  copy.innerHTML = `<strong>Use the AOI and grid of another project</strong><span>Copy the area, 1D/2D choice and resolutions of another PHASE project, so both models have the same nodes and can be combined (e.g. ascending and descending).</span>`;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "button secondary";
+  button.textContent = "Choose project…";
+  button.disabled = Boolean(ModelUI.state?.running);
+  button.addEventListener("click", () => {
+    collectVisibleForm(false);
+    send("ImportAoiGrid", payload());
   });
   card.append(copy, button);
   return card;
@@ -984,12 +1016,83 @@ async function pollLiveLog() {
   }
 }
 
+/** Combine geometries page: chosen model results, checks and settings. */
+function renderCombine() {
+  const combine = ModelUI.state?.combine || {};
+  const models = asArray(combine.models);
+  const report = combine.report || {};
+  const running = Boolean(ModelUI.state?.running);
+  byId("combine-meta").textContent = models.length === 1 ? "1 model" : `${models.length} models`;
+  const list = byId("combine-models");
+  list.innerHTML = "";
+  if (!models.length) {
+    list.innerHTML = `<li class="combine-empty">No model results yet. Add one ascending and one descending result, or more geometries.</li>`;
+  }
+  models.forEach((model, index) => {
+    const item = document.createElement("li");
+    item.className = "combine-item";
+    const orbit = String(model.orbit || "");
+    item.innerHTML = `<span class="orbit-badge ${escapeHtml(orbit)}">${orbit === "descending" ? "DSC" : orbit === "ascending" ? "ASC" : "?"}</span>
+      <div class="combine-item-main"><strong>${escapeHtml(model.label)}</strong>
+      <span>${escapeHtml(model.dimension)} · ${escapeHtml(String(model.nodes))} nodes · ${escapeHtml(model.period)} · incidence ${escapeHtml(model.incidence)}</span></div>`;
+    const remove = document.createElement("button");
+    remove.type = "button"; remove.className = "button ghost"; remove.textContent = "Remove";
+    remove.disabled = running;
+    remove.setAttribute("aria-label", `Remove ${model.label}`);
+    remove.addEventListener("click", () => send("CombineRemove", { index: index + 1 }));
+    item.appendChild(remove);
+    list.appendChild(item);
+  });
+  const available = asArray(combine.available).filter(item => !item.added);
+  const availableBox = byId("combine-available");
+  availableBox.innerHTML = "";
+  if (available.length) {
+    const label = document.createElement("span");
+    label.textContent = "In this project:";
+    availableBox.appendChild(label);
+    available.forEach(item => {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "button ghost"; button.textContent = `+ ${item.name}`;
+      button.disabled = running;
+      button.addEventListener("click", () => send("CombineAdd", { folder: item.folder }));
+      availableBox.appendChild(button);
+    });
+  }
+  const messages = byId("combine-messages");
+  messages.innerHTML = "";
+  const entries = asArray(report.messages);
+  if (!entries.length) {
+    messages.innerHTML = `<li class="info">Checks run when at least two model results are added.</li>`;
+  }
+  entries.forEach(entry => {
+    const item = document.createElement("li");
+    item.className = entry.level;
+    item.textContent = entry.text;
+    messages.appendChild(item);
+  });
+  byId("combine-mode").textContent = report.mode ? (report.mode === "3D" ? "East, north, up" : "East and up") : "";
+  byId("combine-run").disabled = running || !report.ok;
+  byId("combine-open").classList.toggle("hidden", !combine.output);
+  byId("combine-add-other").disabled = running;
+}
+
 /** Go to the previous (-1) or next (+1) visible settings group. */
 function moveSection(delta) {
   collectVisibleForm(false);
   const groups = visibleGroups();
   const index = groups.findIndex(group => group.id === ModelUI.active);
   if (groups[index + delta]) switchPage(groups[index + delta].id);
+}
+
+/** Buttons of the Combine geometries page. */
+function bindCombine() {
+  listen("combine-add-other", "click", () => send("CombineAdd", {}));
+  listen("combine-open", "click", () => send("CombineOpen", {}));
+  listen("combine-run", "click", () => send("CombineRun", {
+    stepDays: byId("combine-step").value.replace(",", "."),
+    components: byId("combine-components").value,
+    maxNorthAmplification: byId("combine-north").value.replace(",", ".")
+  }));
 }
 
 /** Send event NAME with DATA to MATLAB. */

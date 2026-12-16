@@ -1153,7 +1153,7 @@ classdef ProcessingEngine < handle
                         if contains(upper(dim_text), 'ASCENDING')
                             orbit_type = 'ASC';
                         elseif contains(upper(dim_text), 'DESCENDING')
-                            orbit_type = 'DES';
+                            orbit_type = 'DSC';
                         end
 
                         % 3. Automatically Construct the Target Folder Name!
@@ -1926,7 +1926,7 @@ classdef ProcessingEngine < handle
                         if contains(upper(dim_text), 'ASCENDING')
                             orbit_type = 'ASC';
                         elseif contains(upper(dim_text), 'DESCENDING')
-                            orbit_type = 'DES';
+                            orbit_type = 'DSC';
                         end
 
                         % 3. Automatically Construct the Target Folder Name!

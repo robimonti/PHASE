@@ -108,10 +108,7 @@ classdef App < handle
                 paths = {''};
             else
                 p = phase_project.paths(obj.ProjectRoot);
-                datasets = [dir(fullfile(p.stamps,'ASC_*')); ...
-                    dir(fullfile(p.stamps,'DSC_*')); ...
-                    dir(fullfile(p.stamps,'DES_*'))];
-                datasets = datasets([datasets.isdir]);
+                datasets = phase_project.listPsiDatasets(p.stamps);
                 names = {datasets.name};
                 paths = cellfun(@(name) fullfile(p.stamps,name),names, ...
                     'UniformOutput',false);
@@ -397,9 +394,7 @@ classdef App < handle
             if ~isempty(obj.ProjectRoot)
                 p = phase_project.paths(obj.ProjectRoot);
                 progress = phase_project.workflowStatus(obj.ProjectRoot);
-                datasets = [dir(fullfile(p.stamps,'ASC_*')); ...
-                    dir(fullfile(p.stamps,'DSC_*')); ...
-                    dir(fullfile(p.stamps,'DES_*'))];
+                datasets = phase_project.listPsiDatasets(p.stamps);
                 state.projectName = char(string(obj.Project.name));
                 state.projectPath = obj.ProjectRoot;
                 state.inputCount = countFiles(p.raw);

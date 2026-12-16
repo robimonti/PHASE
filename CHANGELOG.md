@@ -21,6 +21,30 @@
     from their StaMPS folder, when it still exists. At grid and centerline
     nodes the incidence comes from a plane fitted to the PS (about 0.001°
     from the StaMPS values on the test dataset).
+- Displacement Modeling: new "Combine geometries" page (Tools). It combines
+  model results of the same area seen from different orbits or sensors into
+  east-west and vertical displacement, and north too when the geometries
+  can resolve it (at least one left-looking acquisition): weighted least
+  squares node by node and epoch by epoch, with weights from the model
+  standard deviations, on regular epochs over the common period. Checks run
+  before combining: same projection and nodes (or interpolation onto the
+  first model's grid, with a warning), common period, distinct geometries,
+  same reference area. With north assumed zero, the record states how much
+  real north motion would appear in east and up. Results go to
+  `DISPLACEMENT_MODELS/combined_NNN` as series PHASE Model can read
+  (`combined_east`, `combined_up`, `combined_north`, with standard
+  deviations), GeoTIFFs for 2D grids, a quality table and `combination.json`.
+- Displacement Modeling writes `files/mat/modelSeries.mat` with every run:
+  output points, epochs, modelled displacement, standard deviation,
+  geometry and projection, the input of the combination.
+- Displacement Modeling: "Use the AOI and grid of another project" copies
+  the AOI, the 1D/2D choice and the grid and centerline resolutions of
+  another PHASE project, so that the two models have the same nodes. A
+  shapefile AOI is copied into this project's AOI folder.
+- Descending StaMPS datasets are now named `DSC_<first>_<last>` (they were
+  `DES_…`); existing `DES_` folders, and `DESC_`, are still recognised. The
+  PS map of Displacement Modeling takes the orbit from the export's
+  geometry, so descending datasets are no longer drawn as "no orbit".
 
 ## v7.5.1 — 2026-12-16
 

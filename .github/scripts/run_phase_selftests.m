@@ -33,6 +33,7 @@ tests = {
     'phase_model_science.residualFieldSelfTest'
     'phase_model_custom.scientificSelfTest'
     'phase_model_custom.filterIntegrationSelfTest'
+    'phase_combine.selfTest'
 };
 results = struct('name',{},'passed',{},'seconds',{},'message',{});
 startFolder = pwd;

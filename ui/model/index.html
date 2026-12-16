@@ -99,6 +99,39 @@
         </div>
       </section>
 
+      <section id="combine-page" class="page">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">Tools</div>
+            <h1>Combine geometries</h1>
+            <p>East-west and vertical displacement (and north, when a geometry sees it) from models of the same area seen from different orbits or sensors. Each track is a separate PHASE project; model them with the same AOI and grid, then add their results here.</p>
+          </div>
+          <div id="combine-meta" class="section-meta"></div>
+        </div>
+        <div class="combine-panel">
+          <div class="combine-head"><h2>Model results</h2><button id="combine-add-other" class="button secondary" type="button">Add from another project…</button></div>
+          <ul id="combine-models" class="combine-list"></ul>
+          <div id="combine-available" class="combine-available"></div>
+        </div>
+        <div class="combine-panel">
+          <div class="combine-head"><h2>Checks</h2><span id="combine-mode" class="combine-mode"></span></div>
+          <ul id="combine-messages" class="combine-messages"></ul>
+        </div>
+        <div class="combine-panel combine-settings">
+          <label class="field"><span class="field-label-row"><span>Epoch spacing</span><span class="unit">days</span></span>
+            <input id="combine-step" type="text" inputmode="decimal" value="12"></label>
+          <label class="field"><span class="field-label-row"><span>Components</span></span>
+            <select id="combine-components"><option value="auto">Automatic</option><option value="2D">East and up (north assumed zero)</option><option value="3D">East, north and up</option></select></label>
+          <label class="field"><span class="field-label-row"><span>Maximum north noise amplification</span></span>
+            <input id="combine-north" type="text" inputmode="decimal" value="6"></label>
+          <p class="combine-note">Each model is interpolated in time to common epochs over the shared period and restarts from zero at its first epoch. Weights come from the model standard deviations. Results are saved in this project's model folder as series that PHASE Model can read, with GeoTIFFs for 2D grids.</p>
+        </div>
+        <div class="page-controls">
+          <button id="combine-open" class="button ghost hidden" type="button">Open last combination</button>
+          <button id="combine-run" class="button primary" type="button">Combine</button>
+        </div>
+      </section>
+
       <section id="run-page" class="page run-page" data-run-monitor>
         <div class="page-heading run-heading">
           <div>

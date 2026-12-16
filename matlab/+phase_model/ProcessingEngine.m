@@ -569,12 +569,23 @@ classdef ProcessingEngine < dynamicprops
                     'FaceColor', '#FFFF9F', 'EdgeColor', 'black', 'LineWidth', 1);
                 legendHandles(end+1) = aoiPlot(1);
                 legendLabels{end+1} = 'AOI';
-                if contains(filepathIN, 'ASC')
+                % Orbit from the export's geometry; the dataset name
+                % (ASC_/DSC_/DES_ folders) for exports without one.
+                if geometryIN.available
+                    orbitIN = geometryIN.orbit;
+                elseif contains(filepathIN, 'ASC')
+                    orbitIN = 'ascending';
+                elseif contains(filepathIN, {'DSC','DES'})
+                    orbitIN = 'descending';
+                else
+                    orbitIN = '';
+                end
+                if strcmp(orbitIN, 'ascending')
                     % detected ASC orbit data
                     legendHandles(end+1) = geoscatter(lonlatIN(:,2), lonlatIN(:,1), 30, 'r', 'filled', 'MarkerEdgeColor', 'k');
                     legendHandles(end+1) = geoscatter(lonlatIN_AOI(:,2), lonlatIN_AOI(:,1), 30, 'm', 'filled', 'MarkerEdgeColor', 'k');
                     title('Imported PS - ASC orbit', 'FontSize', 20)
-                elseif contains(filepathIN, 'DSC')
+                elseif strcmp(orbitIN, 'descending')
                     % detected DSC orbit data
                     legendHandles(end+1) = geoscatter(lonlatIN(:,2), lonlatIN(:,1), 30, 'Color', [30 144 255]/255, 'MarkerEdgeColor', 'k');
                     legendHandles(end+1) = geoscatter(lonlatIN_AOI(:,2), lonlatIN_AOI(:,1), 30, 'c', 'filled', 'MarkerEdgeColor', 'k');
@@ -1407,6 +1418,34 @@ classdef ProcessingEngine < dynamicprops
 
                 % - 7.10) Export the .mat file with the same structure as shapefile
                 save(fullfile(filesDir, 'mat', 'PHASEresults.mat'), 'PHASEresults');
+
+                % - 7.10a) Model results in one machine-readable file, the
+                % input of the ascending/descending combination
+                % (phase_combine): output points, epochs, modelled
+                % displacement and its standard deviation, geometry, CRS
+                % and the source export
+                modelSeries = struct('formatVersion', 1, ...
+                    'projDim', projDim, 'procType', procType, ...
+                    'epsgCode', epsgCode, 'pointId', PSidIN_FIN(:), ...
+                    'lonlat', lonlatIN_AOI_FIN, 'xy', xyIN_AOI_FIN, ...
+                    'dates', t_dateFIN(:)', 'displacement', displAOI_FIN, ...
+                    'std', stdAOI_FIN, 'incidenceDeg', incidenceFIN, ...
+                    'headingDeg', geometryIN.headingDeg, 'orbit', geometryIN.orbit, ...
+                    'lookSide', geometryIN.lookSide, 'sourceExport', filepathIN, ...
+                    'referenceLonLat', ref_centre_lonlat, 'referenceRadius', ref_radius, ...
+                    'gridResolution', NaN, 'gridSize', [NaN NaN], 'gridOrigin', [NaN NaN]);
+                if strcmp(projDim, '2D') && exist('x_grid', 'var') && ~isempty(x_grid)
+                    modelSeries.gridResolution = grid_resolution;
+                    modelSeries.gridSize = size(x_grid);
+                    modelSeries.gridOrigin = [min(x_grid(:)) min(y_grid(:))];
+                end
+                exportMeta = phase_stamps.seriesMetadata(fileparts(filepathIN), filenameIN);
+                if isfield(exportMeta, 'quantity')
+                    modelSeries.quantity = exportMeta.quantity;
+                else
+                    modelSeries.quantity = 'line-of-sight displacement';
+                end
+                save(fullfile(filesDir, 'mat', 'modelSeries.mat'), 'modelSeries');
 
                 % - 7.10b) Line-of-sight geometry of the output points, the
                 % input of a later ascending/descending combination

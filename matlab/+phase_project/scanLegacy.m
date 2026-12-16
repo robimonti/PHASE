@@ -50,10 +50,7 @@ for k = 1:numel(runs)
 end
 
 % StaMPS datasets and their exported time series.
-datasets = [dir(fullfile(legacyRoot,'ASC_*')); ...
-    dir(fullfile(legacyRoot,'DSC_*')); ...
-    dir(fullfile(legacyRoot,'DES_*'))];
-datasets = datasets([datasets.isdir]);
+datasets = phase_project.listPsiDatasets(legacyRoot);
 for k = 1:numel(datasets)
     datasetName = datasets(k).name;
     before = numel(inventory.items);

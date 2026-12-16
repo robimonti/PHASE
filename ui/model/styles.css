@@ -140,3 +140,36 @@
 .result-viewer-frame { display: grid; min-height: 0; padding: var(--space-4); place-items: center; background: #fff; }
 .result-viewer-frame img { width: 100%; height: 100%; object-fit: contain; }
 @media (prefers-reduced-motion: reduce) { .result-thumb { transition: none; } .result-card:hover .result-thumb { transform: none; } }
+
+/* Combine geometries page */
+.combine-panel {
+  margin-bottom: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-panel);
+}
+.combine-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.combine-head h2 { margin: 0; font: 600 14px/20px var(--font-ui); }
+.combine-mode { color: var(--text-secondary); font: var(--type-caption); }
+.combine-list, .combine-messages { margin: 0; padding: 0; list-style: none; }
+.combine-item { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--separator); }
+.combine-item:first-child { border-top: 0; }
+.combine-item-main { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.combine-item-main strong { overflow: hidden; font: 600 13px/18px var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }
+.combine-item-main span { color: var(--text-secondary); font: var(--type-caption); font-variant-numeric: tabular-nums; }
+.combine-empty { color: var(--text-tertiary); font: var(--type-caption); }
+.orbit-badge { flex: none; min-width: 34px; padding: 2px 6px; border-radius: 6px; font: 600 11px/16px var(--font-ui); text-align: center; }
+.orbit-badge.ascending { background: var(--danger-fill); color: var(--danger-text); }
+.orbit-badge.descending { background: var(--info-fill); color: var(--info-text); }
+.combine-available { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-3); color: var(--text-tertiary); font: var(--type-caption); }
+.combine-available:empty { display: none; }
+.combine-messages li { margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); font: 400 12px/17px var(--font-ui); }
+.combine-messages li.info { background: var(--info-fill); color: var(--info-text); }
+.combine-messages li.warning { background: var(--warning-fill); color: var(--warning-text); }
+.combine-messages li.error { background: var(--danger-fill); color: var(--danger-text); }
+.combine-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.combine-settings .field { display: grid; gap: 6px; }
+.combine-settings .field-label-row { padding-right: 0; }
+.combine-note { grid-column: 1 / -1; margin: 0; color: var(--text-secondary); font: var(--type-caption); }
+@media (max-width: 760px) { .combine-settings { grid-template-columns: 1fr; } }

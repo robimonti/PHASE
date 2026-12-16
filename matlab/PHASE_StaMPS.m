@@ -25,10 +25,7 @@ if phase_project.isInsideInstallation(workDir)
 end
 if isfile(fullfile(workDir,'phase-project.json'))
     [~,projectPaths] = phase_project.open(workDir);
-    datasets = [dir(fullfile(projectPaths.stamps,'ASC_*')); ...
-        dir(fullfile(projectPaths.stamps,'DSC_*')); ...
-        dir(fullfile(projectPaths.stamps,'DES_*'))];
-    datasets = datasets([datasets.isdir]);
+    datasets = phase_project.listPsiDatasets(projectPaths.stamps);
     if isempty(datasets)
         error('PHASE_StaMPS:datasetMissing', ...
             'No StaMPS dataset exists yet in %s.',projectPaths.stamps);
