@@ -89,7 +89,7 @@ REQUIRED_FILES = (
 )
 ROOT_IGNORED = {
     ".git", ".github", ".gitignore", ".pytest_cache", ".codex", ".agents", "legacy",
-    "installer", "paper",
+    "installer", "paper", "tools",
 }
 
 

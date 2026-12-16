@@ -2528,7 +2528,8 @@ function Remove-PhaseLegacyRuntimeFiles {
         '.codex',
         '.agents',
         'installer',
-        'paper'
+        'paper',
+        'tools'
     )
     foreach ($relative in $relativePaths) {
         $path = Join-Path $PhaseDir $relative
