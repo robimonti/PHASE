@@ -915,7 +915,8 @@ classdef App < handle
             %TSPICKEROPERATION Load, snap, import, save or export TS points.
             %   PAYLOAD.action is
             %     load   - PS positions and rates, and aoi_points.csv if present
-            %     snap   - PS nearest to PAYLOAD.lon/lat with its time series
+            %     snap   - PS nearest to PAYLOAD.lon/lat
+            %     series - series that the export writes for PAYLOAD.points
             %     import - point list from a CSV chosen by the user
             %     save   - PAYLOAD.points to a CSV chosen by the user
             %     export - time series of the PS within each point's radius
@@ -957,9 +958,14 @@ classdef App < handle
                         data.point=struct('index',nearest,'lon',series.lonlat(nearest,1), ...
                             'lat',series.lonlat(nearest,2),'rate',series.rate(nearest), ...
                             'distanceM',sqrt(dx(nearest)^2+dy(nearest)^2));
-                        data.series=struct('days',series.day-series.day(1), ...
-                            'values',double(series.ph_mm(nearest,:)), ...
-                            'firstDate',char(datetime(series.day(1),'ConvertFrom','datenum','Format','yyyy-MM-dd')));
+                    case 'series'
+                        data.days=series.day(:)'-series.day(1);
+                        data.firstDate=char(datetime(series.day(1),'ConvertFrom','datenum','Format','yyyy-MM-dd'));
+                        data.series=struct('id',{},'count',{},'values',{});
+                        if isfield(payload,'points')&&~isempty(payload.points)
+                            data.series=phase_stamps.tsPointSeries(series,pointListFromPage(payload));
+                        end
+                        data.revision=payloadNumber(payload,'revision',0);
                     case 'import'
                         [file,folder]=uigetfile({'*.csv','CSV files'},'Load point list',obj.WorkDir);
                         if isequal(file,0)

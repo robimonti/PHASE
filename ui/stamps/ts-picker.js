@@ -3,15 +3,22 @@
 /**
  * TS Points page: map of the PS coloured by LOS rate, a list of points
  * (clicked on the map, typed or imported) with a search radius each, the
- * time series of the PS nearest to the last click, and the export of the
- * series around the listed points. MATLAB answers with TsPickerData.
+ * series the export will write for those points, and the export itself.
+ * MATLAB answers with TsPickerData.
+ *
+ * Chart: one point shows its series; several points show each series in
+ * grey, their mean in pink and the highlighted point in blue. The series of
+ * a point is the mean of the PS within its radius, exactly as
+ * ts_export_batch writes it (phase_stamps.tsPointSeries).
  */
 class PhaseTsPickerView {
   /** Bind the page controls; SENDEVENT(name, payload) talks to MATLAB. */
   constructor(sendEvent) {
     this.send=sendEvent; this.el=id=>document.getElementById(id);
     this.loaded=false; this.busy=false; this.running=false; this.available=false; this.workDir="";
-    this.mode="snap"; this.points=[]; this.selected=-1; this.inspected=null; this.limit=1;
+    this.mode="snap"; this.points=[]; this.selected=-1; this.limit=1;
+    // Series of the list: requested after every change, matched by revision.
+    this.revision=0; this.series=null; this.seriesTimer=null; this.seriesPending=false; this.requested=null;
     this.map=new PhasePointMap(this.el("ts-map"), {
       onTilesRequested:requests=>this.send("MapTilesRequested",{requests}),
       onPick:(lon,lat)=>this.pick(lon,lat),
@@ -34,7 +41,7 @@ class PhaseTsPickerView {
   setState(state) {
     const running=Boolean(state.running);
     if (this.workDir && (this.workDir!==state.workDir || (running && !this.running))) {
-      this.loaded=false; this.map.points=[]; this.points=[]; this.selected=-1; this.inspected=null;
+      this.loaded=false; this.map.points=[]; this.points=[]; this.selected=-1; this.series=null; this.revision+=1;
       this.renderList(); this.renderChart(); this.drawPoints();
     }
     this.running=running; this.workDir=state.workDir; this.available=Boolean(state.pickerAvailable);
@@ -47,11 +54,12 @@ class PhaseTsPickerView {
   /** Search radius for new points and the export [m]. */
   radius() { const value=Number(this.el("ts-radius").value); return Number.isFinite(value) && value>0 ? value : 100; }
 
-  /** Send ACTION with PAYLOAD unless an operation is running. */
+  /** Send ACTION with PAYLOAD unless an operation is running; false if not sent. */
   request(action, payload={}) {
-    if (this.busy || this.running) return;
+    if (this.busy || this.running) return false;
     this.busy=true; this.controls();
     this.send("TsPicker", {...payload, action, defaultRadius:this.radius()});
+    return true;
   }
 
   setMode(mode) {
@@ -68,7 +76,7 @@ class PhaseTsPickerView {
   /** A click on the map: snap to the nearest PS (MATLAB) or place a free point. */
   pick(lon, lat) {
     if (!this.loaded) return;
-    if (this.mode==="snap") { this.pendingAdd=true; this.request("snap",{lon,lat}); }
+    if (this.mode==="snap") this.request("snap",{lon,lat});
     else { this.addPoint(lon, lat); this.message("Free point added."); }
   }
   /** Add the point typed in the coordinate fields. */
@@ -82,7 +90,22 @@ class PhaseTsPickerView {
   }
   addPoint(lon, lat) {
     this.points.push({id:this.nextId(), lon, lat, radiusM:this.radius()});
-    this.selected=this.points.length-1; this.renderList(); this.drawPoints(); this.controls();
+    this.selected=this.points.length-1; this.listChanged();
+  }
+  /** Redraw after the list changed and ask for its series. */
+  listChanged() {
+    this.revision+=1; this.renderList(); this.drawPoints(); this.renderChart(); this.controls();
+    clearTimeout(this.seriesTimer);
+    this.seriesTimer=setTimeout(()=>this.requestSeries(), 250);
+  }
+  /** Ask MATLAB for the series of the valid points (later if busy). */
+  requestSeries() {
+    const indices=this.points.map((p,i)=>this.pointValid(p) ? i : -1).filter(i=>i>=0);
+    if (!this.loaded) return;
+    if (!indices.length) { this.series={revision:this.revision, days:[], firstDate:"", items:[]}; this.renderChart(); this.renderList(); return; }
+    const points=indices.map(i=>this.payloadPoint(this.points[i]));
+    if (this.request("series",{points, revision:this.revision})) { this.requested={revision:this.revision, indices}; this.seriesPending=false; }
+    else this.seriesPending=true;
   }
   /** Next free identifier P01, P02, … */
   nextId() {
@@ -90,12 +113,16 @@ class PhaseTsPickerView {
     let n=1; while (ids.has(`P${String(n).padStart(2,"0")}`)) n+=1;
     return `P${String(n).padStart(2,"0")}`;
   }
-  payloadPoints() { return this.points.map(p=>({id:String(p.id), lon:Number(p.lon), lat:Number(p.lat), radiusM:Number(p.radiusM)})); }
-  /** True when every listed point can be exported. */
-  valid() {
-    return this.points.length>0 && this.points.every(p=>String(p.id).trim() && Number.isFinite(p.lon) && Number.isFinite(p.lat)
-      && Math.abs(p.lon)<=180 && Math.abs(p.lat)<=90 && Number.isFinite(p.radiusM) && p.radiusM>0);
+  payloadPoint(p) { return {id:String(p.id), lon:Number(p.lon), lat:Number(p.lat), radiusM:Number(p.radiusM)}; }
+  payloadPoints() { return this.points.map(p=>this.payloadPoint(p)); }
+  pointValid(p) {
+    return String(p.id).trim() && Number.isFinite(p.lon) && Number.isFinite(p.lat)
+      && Math.abs(p.lon)<=180 && Math.abs(p.lat)<=90 && Number.isFinite(p.radiusM) && p.radiusM>0;
   }
+  /** True when every listed point can be exported. */
+  valid() { return this.points.length>0 && this.points.every(p=>this.pointValid(p)); }
+  /** Series of point I from the last answer, if it matches the list. */
+  seriesOf(i) { return this.series && this.series.revision===this.revision ? this.series.items[i] : undefined; }
 
   controls() {
     const idle=!this.busy && !this.running;
@@ -115,15 +142,14 @@ class PhaseTsPickerView {
     const node=this.el("ts-message"); node.textContent=text; node.classList.toggle("warning", warning);
   }
 
-  /** Circles for the listed points (search radius) and the inspected PS. */
+  /** Circles for the listed points: their search radius, the highlighted one in white. */
   drawPoints() {
     this.map.circles=this.points.map((p,i)=>({lon:p.lon, lat:p.lat, radiusM:p.radiusM,
       colour:i===this.selected ? "#ffffff" : "#ff4f8b", width:i===this.selected ? 3 : 2, label:String(p.id)}));
-    this.map.extra=this.inspected ? [[this.inspected.lon, this.inspected.lat, "#ffffff"]] : [];
     this.map.render();
   }
 
-  /** The editable list: ID, longitude, latitude, radius, remove. */
+  /** The editable list: ID, longitude, latitude, radius, PS found, remove. */
   renderList() {
     const list=this.el("ts-list"); list.replaceChildren();
     this.el("ts-count").textContent=String(this.points.length);
@@ -135,89 +161,133 @@ class PhaseTsPickerView {
     this.points.forEach((p,i)=>{
       const row=document.createElement("li"); row.className=`ts-row${i===this.selected ? " selected" : ""}`;
       row.addEventListener("click", event=>{ if (event.target.closest("input,button")) return; this.select(i); });
-      const field=(key, width, step)=>{
-        const input=document.createElement("input"); input.className="ts-cell"; input.style.width=width;
+      const field=(key, step)=>{
+        const input=document.createElement("input"); input.className="ts-cell";
         input.type=key==="id" ? "text" : "number"; if (step) input.step=step;
         input.value=key==="id" ? p.id : (key==="radiusM" ? String(p.radiusM) : Number(p[key]).toFixed(6));
         input.setAttribute("aria-label", {id:"Point ID", lon:"Longitude", lat:"Latitude", radiusM:"Radius in metres"}[key]);
         input.addEventListener("focus", ()=>this.select(i, false));
-        input.addEventListener("change", ()=>{
-          p[key]=key==="id" ? input.value.trim() : Number(input.value);
-          this.drawPoints(); this.controls();
-        });
+        input.addEventListener("change", ()=>{ p[key]=key==="id" ? input.value.trim() : Number(input.value); this.listChanged(); });
         return input;
       };
+      const found=document.createElement("span"); found.className="ts-found";
+      const s=this.seriesOf(i);
+      if (s) {
+        found.textContent=String(s.count);
+        found.classList.toggle("none", !s.count);
+        found.title=s.count ? `${s.count} PS within ${p.radiusM} m: the export writes their mean`
+          : "No PS within the radius: the export skips this point";
+      } else { found.textContent="…"; found.title="Counting the PS within the radius"; }
       const remove=document.createElement("button"); remove.type="button"; remove.className="ts-remove";
       remove.textContent="×"; remove.title=`Remove ${p.id}`; remove.setAttribute("aria-label", `Remove ${p.id}`);
       remove.addEventListener("click", ()=>{
-        this.points.splice(i,1); this.selected=Math.min(this.selected, this.points.length-1);
-        this.renderList(); this.drawPoints(); this.controls(); this.message("Point removed.");
+        this.points.splice(i,1);
+        if (this.selected>=this.points.length) this.selected=this.points.length-1;
+        this.listChanged(); this.message("Point removed.");
       });
-      row.append(field("id","100%"), field("lon","100%","0.000001"), field("lat","100%","0.000001"), field("radiusM","100%","10"), remove);
+      row.append(field("id"), field("lon","0.000001"), field("lat","0.000001"), field("radiusM","10"), found, remove);
       list.appendChild(row);
     });
   }
-  /** Highlight point I and show the series of the PS nearest to it. */
+  /** Highlight point I on the map and in the chart. */
   select(i, rerender=true) {
     if (this.selected===i && !rerender) return;
-    this.selected=i; if (rerender) this.renderList(); this.drawPoints();
-    const p=this.points[i]; if (p && this.loaded) { this.pendingAdd=false; this.request("snap",{lon:p.lon, lat:p.lat}); }
+    this.selected=i; if (rerender) this.renderList(); this.drawPoints(); this.renderChart();
   }
 
-  /** Displacement of the inspected PS against time. */
+  /** Series of the listed points: one in blue, or each in grey with their mean in pink. */
   renderChart() {
-    const meta=this.el("ts-chart-meta"), holder=this.el("ts-chart"); holder.replaceChildren();
-    const s=this.inspected;
-    if (!s) { meta.textContent="Click a scatterer to see its displacement."; holder.classList.add("empty"); return; }
-    holder.classList.remove("empty");
-    meta.textContent=`PS ${s.index.toLocaleString("en-US")} · ${Number(s.rate).toFixed(2)} mm/yr · ${Math.round(s.distanceM)} m from the click`;
-    const days=asArray(s.days).map(Number), values=asArray(s.values).map(Number);
-    const finite=values.filter(Number.isFinite);
-    if (days.length<2 || !finite.length) return;
-    const W=320, H=150, L=34, R=8, T=8, B=22;
-    const t1=Math.max(...days), y0=Math.min(0,...finite), y1=Math.max(0,...finite), pad=Math.max((y1-y0)*.08, 1);
+    const meta=this.el("ts-chart-meta"), holder=this.el("ts-chart"), legend=this.el("ts-chart-legend");
+    holder.replaceChildren(); legend.replaceChildren();
+    const stale=!this.series || this.series.revision!==this.revision;
+    const items=this.points.map((p,i)=>({point:p, index:i, s:this.seriesOf(i)})).filter(x=>x.s && x.s.count>0);
+    holder.classList.toggle("empty", !items.length);
+    if (!this.points.length) { meta.textContent="Add points to see the series the export will write."; return; }
+    if (stale) { meta.textContent="Updating…"; return; }
+    if (!items.length) { meta.textContent="No PS within the radius of the listed points."; return; }
+
+    const days=asArray(this.series.days).map(Number);
+    const values=items.map(x=>asArray(x.s.values).map(v=>v===null ? NaN : Number(v)));
+    const mean=days.map((_,t)=>{ const column=values.map(v=>v[t]).filter(Number.isFinite); return column.length ? column.reduce((a,b)=>a+b,0)/column.length : NaN; });
+    const highlighted=items.findIndex(x=>x.index===this.selected);
+    const single=items.length===1;
+    meta.textContent=single
+      ? `${items[0].point.id} · mean of ${items[0].s.count} PS within ${items[0].point.radiusM} m`
+      : `${items.length} points · mean of their series`;
+
+    const all=values.flat().filter(Number.isFinite);
+    if (days.length<2 || !all.length) return;
+    const W=320, H=160, L=34, R=8, T=8, B=22;
+    const t1=Math.max(...days), y0=Math.min(0,...all), y1=Math.max(0,...all), pad=Math.max((y1-y0)*.08, 1);
     const lo=y0-pad, hi=y1+pad;
     const x=v=>L+v/Math.max(t1,1e-6)*(W-L-R), y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
-    const svg=svgNode("svg",{viewBox:`0 0 ${W} ${H}`, class:"ts-chart-svg", role:"img", "aria-label":"Displacement of the selected PS"});
-    [lo+pad, 0, hi-pad].filter((v,i,a)=>a.indexOf(v)===i).forEach(v=>{
+    const svg=svgNode("svg",{viewBox:`0 0 ${W} ${H}`, class:"ts-chart-svg", role:"img",
+      "aria-label":single ? `Displacement of ${items[0].point.id}` : `Displacement of ${items.length} points and their mean`});
+    [y0, 0, y1].filter((v,i,a)=>a.indexOf(v)===i).forEach(v=>{
       svg.appendChild(svgNode("line",{x1:L, x2:W-R, y1:y(v), y2:y(v), class:v===0 ? "zero" : "grid"}));
       const label=svgNode("text",{x:L-5, y:y(v)+3.5, class:"tick", "text-anchor":"end"}); label.textContent=v.toFixed(0); svg.appendChild(label);
     });
-    const start=new Date(`${s.firstDate}T00:00:00Z`), end=new Date(start.getTime()+t1*864e5);
+    const start=new Date(`${this.series.firstDate}T00:00:00Z`), end=new Date(start.getTime()+t1*864e5);
     [[L,"start",start],[W-R,"end",end]].forEach(([px,anchor,date])=>{
       const label=svgNode("text",{x:px, y:H-6, class:"tick", "text-anchor":anchor});
       label.textContent=date.toISOString().slice(0,10); svg.appendChild(label);
     });
-    const path=days.map((d,i)=>Number.isFinite(values[i]) ? `${x(d).toFixed(1)},${y(values[i]).toFixed(1)}` : null).filter(Boolean);
-    svg.appendChild(svgNode("polyline",{points:path.join(" "), class:"series"}));
-    days.forEach((d,i)=>{ if (Number.isFinite(values[i])) svg.appendChild(svgNode("circle",{cx:x(d), cy:y(values[i]), r:1.8, class:"dot"})); });
+    const line=(v, cls, dots)=>{
+      const path=days.map((d,t)=>Number.isFinite(v[t]) ? `${x(d).toFixed(1)},${y(v[t]).toFixed(1)}` : null).filter(Boolean);
+      const node=svgNode("polyline",{points:path.join(" "), class:cls}); svg.appendChild(node);
+      if (dots) days.forEach((d,t)=>{ if (Number.isFinite(v[t])) svg.appendChild(svgNode("circle",{cx:x(d), cy:y(v[t]), r:1.8, class:`${cls}-dot`})); });
+      return node;
+    };
+    if (single) {
+      line(values[0], "series", true);
+    } else {
+      values.forEach((v,k)=>{ if (k!==highlighted) { const node=line(v, "member", false); const title=svgNode("title"); title.textContent=items[k].point.id; node.appendChild(title); } });
+      line(mean, "mean", true);
+      if (highlighted>=0) line(values[highlighted], "series", false);
+    }
     holder.appendChild(svg);
+    const key=(cls, text)=>{ const item=document.createElement("span"); item.className=`ts-key ${cls}`; item.textContent=text; legend.appendChild(item); };
+    if (single) key("series", `${items[0].point.id}`);
+    else {
+      key("member", "Each point");
+      key("mean", `Mean of ${items.length}`);
+      if (highlighted>=0) key("series", items[highlighted].point.id);
+    }
   }
 
   /** Handle the TsPickerData event sent by MATLAB. */
   receive(data) {
     this.busy=false;
-    if (!data?.ok) { this.pendingAdd=false; this.message(data?.message || "Operation failed.", true); this.controls(); return; }
-    if (data.action==="load") {
-      this.loaded=true; this.map.points=matrixRows(data.points); this.limit=Number(data.rateLimit)||1;
-      this.points=asArray(data.list).map(p=>({id:String(p.id), lon:Number(p.lon), lat:Number(p.lat), radiusM:Number(p.radiusM)}));
-      this.selected=-1; this.inspected=null;
-      this.el("ts-legend-min").textContent=`−${this.limit.toFixed(1)}`;
-      this.el("ts-legend-max").textContent=`+${this.limit.toFixed(1)}`;
-      this.el("ts-summary").textContent=`${Number(data.pointCount).toLocaleString("en-US")} PS · ${data.dateCount} dates · ${data.firstDate} → ${data.lastDate} · ${data.valueType}`;
-      this.fit(); this.renderList(); this.renderChart(); this.drawPoints();
+    if (!data?.ok) {
+      this.message(data?.message || "Operation failed.", true);
+    } else {
+      if (data.action==="load") {
+        this.loaded=true; this.map.points=matrixRows(data.points); this.limit=Number(data.rateLimit)||1;
+        this.points=asArray(data.list).map(p=>this.payloadPoint(p));
+        this.selected=-1;
+        this.el("ts-legend-min").textContent=`−${this.limit.toFixed(1)}`;
+        this.el("ts-legend-max").textContent=`+${this.limit.toFixed(1)}`;
+        this.el("ts-summary").textContent=`${Number(data.pointCount).toLocaleString("en-US")} PS · ${data.dateCount} dates · ${data.firstDate} → ${data.lastDate} · ${data.valueType}`;
+        this.fit(); this.listChanged();
+      }
+      if (data.action==="snap" && data.point) {
+        this.addPoint(Number(data.point.lon), Number(data.point.lat));
+        data.message=`Added PS ${Number(data.point.index).toLocaleString("en-US")} · ${Number(data.point.rate).toFixed(2)} mm/yr · ${Math.round(data.point.distanceM)} m from the click.`;
+      }
+      if (data.action==="series" && this.requested && Number(data.revision)===this.requested.revision && this.requested.revision===this.revision) {
+        const items=new Array(this.points.length);
+        asArray(data.series).forEach((s,k)=>{ items[this.requested.indices[k]]={count:Number(s.count), values:asArray(s.values)}; });
+        this.series={revision:this.revision, days:asArray(data.days), firstDate:data.firstDate, items};
+        this.renderList(); this.renderChart();
+      }
+      if (data.action==="import" && !data.cancelled) {
+        this.points=asArray(data.list).map(p=>this.payloadPoint(p));
+        this.selected=-1; this.listChanged();
+        if (this.points.length) this.map.fitRows(this.points.map(p=>[p.lon,p.lat]));
+      }
+      if (data.message) this.message(data.message);
     }
-    if (data.action==="snap" && data.point) {
-      this.inspected={...data.point, ...data.series};
-      if (this.pendingAdd) { this.addPoint(Number(data.point.lon), Number(data.point.lat)); data.message=`Added PS ${Number(data.point.index).toLocaleString("en-US")}.`; }
-      this.pendingAdd=false; this.renderChart(); this.drawPoints();
-    }
-    if (data.action==="import" && !data.cancelled) {
-      this.points=asArray(data.list).map(p=>({id:String(p.id), lon:Number(p.lon), lat:Number(p.lat), radiusM:Number(p.radiusM)}));
-      this.selected=-1; this.renderList(); this.drawPoints();
-      if (this.points.length) this.map.fitRows(this.points.map(p=>[p.lon,p.lat]));
-    }
-    if (data.message) this.message(data.message);
     this.controls();
+    if (this.seriesPending || (this.loaded && this.requested && this.requested.revision!==this.revision && !this.seriesTimer)) this.requestSeries();
   }
 }

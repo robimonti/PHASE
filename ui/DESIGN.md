@@ -202,6 +202,7 @@ States: hover (background shift, no movement), active (darker), focus-visible (r
 - The hub home uses the run-monitor language: a ring for the workflow (n of 3 steps), the next step as a callout with its action, and one card per step with done / suggested / not started marks.
 - The same status card, smaller, shows Sentinel-1 downloads in Preprocessing.
 - Every StaMPS tool is an HTML page fed by MATLAB events, TS Points included (`ts-picker.js`, `TsPicker` / `TsPickerData`): no MATLAB panel is drawn over the page.
+- The TS Points chart shows what the export writes: each point is the mean of the PS within its radius (`phase_stamps.tsPointSeries`, same selection as `ts_export_batch`). One point is drawn in blue; several are drawn in grey with their mean in pink and the highlighted row in blue. The list shows how many PS each radius holds; 0 means the export skips that point.
 
 ### Fields
 - Text, number, date and select controls are **filled**: `--field-fill` on the card, no border, `--radius-field`; hover darkens the fill, focus turns it white with the blue ring. Number fields have no spin buttons (arrow keys still step).

@@ -162,8 +162,15 @@
       TS.ps.forEach((p, i) => { const d = ((p.lon - request.lon) * 78000) ** 2 + ((p.lat - request.lat) * 111320) ** 2; if (d < bestD) { bestD = d; best = i; } });
       const p = TS.ps[best];
       reply.point = { index: best + 1, lon: p.lon, lat: p.lat, rate: p.rate, distanceM: Math.sqrt(bestD) };
-      reply.series = { firstDate: "2019-01-04", days: TS.days,
-        values: TS.days.map(d => p.rate * d / 365.25 + p.amp * Math.sin(2 * Math.PI * d / 365.25) + Math.sin(d * 7.3) * 0.8) };
+    } else if (request.action === "series") {
+      // Mean of the PS within each radius, as ts_export_batch writes it.
+      const value = (p, d) => p.rate * d / 365.25 + p.amp * Math.sin(2 * Math.PI * d / 365.25) + Math.sin(d * 7.3 + p.amp) * 0.8;
+      Object.assign(reply, { firstDate: "2019-01-04", days: TS.days, revision: request.revision,
+        series: request.points.map(q => {
+          const near = TS.ps.filter(p => ((p.lon - q.lon) * 78000) ** 2 + ((p.lat - q.lat) * 111320) ** 2 <= q.radiusM ** 2);
+          return { id: q.id, count: near.length,
+            values: near.length ? TS.days.map(d => near.reduce((sum, p) => sum + value(p, d), 0) / near.length) : [] };
+        }) });
     } else if (request.action === "export") {
       reply.message = `${request.points.length} time series exported to project results.`;
     } else if (request.action === "save") {

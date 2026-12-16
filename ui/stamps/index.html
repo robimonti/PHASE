@@ -339,7 +339,7 @@
                 <button id="ts-save" class="button ghost" type="button">Save CSV</button>
               </div>
             </div>
-            <div class="ts-list-head" aria-hidden="true"><span>ID</span><span>Longitude</span><span>Latitude</span><span>Radius m</span><span></span></div>
+            <div class="ts-list-head" aria-hidden="true"><span>ID</span><span>Longitude</span><span>Latitude</span><span>Radius m</span><span title="PS within the radius">PS</span><span></span></div>
             <ol id="ts-list" class="ts-list"></ol>
             <div class="ts-add-row">
               <input id="ts-lon" class="ts-cell" type="number" step="0.000001" placeholder="Longitude" aria-label="Longitude to add">
@@ -350,6 +350,7 @@
             <div class="ts-chart-card">
               <div class="ts-chart-head"><h3>Displacement [mm]</h3><span id="ts-chart-meta"></span></div>
               <div id="ts-chart" class="ts-chart empty"></div>
+              <div id="ts-chart-legend" class="ts-chart-legend"></div>
             </div>
             <button id="ts-export" class="button primary" type="button">Export selected point</button>
             <p id="ts-message" class="map-message" role="status"></p>

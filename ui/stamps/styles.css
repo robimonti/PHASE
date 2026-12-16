@@ -79,7 +79,7 @@
 .cds-token { display: block; width: 100%; margin-top: 6px; font-family: var(--font-mono); }
 
 /* TS Points: map with the point list, series chart and export beside it */
-.ts-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--space-4); align-items: start; }
+.ts-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--space-4); align-items: start; }
 @media (max-width: 1150px) { .ts-layout { grid-template-columns: 1fr; } }
 .ts-map-card { overflow: hidden; }
 .ts-map-bar { display: flex; padding: var(--space-3) var(--space-4); align-items: center; gap: var(--space-3); flex-wrap: wrap; border-bottom: 1px solid var(--separator); }
@@ -100,7 +100,7 @@
 .ts-panel-actions { display: flex; gap: 2px; }
 .ts-panel-actions .button { min-height: var(--control-h-sm); padding: 0 var(--space-2); font-size: 12px; }
 
-.ts-list-head, .ts-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1fr) 64px 22px; gap: 4px; align-items: center; }
+.ts-list-head, .ts-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr) 48px 30px 22px; gap: 4px; align-items: center; }
 .ts-list-head { padding: 0 6px; color: var(--text-tertiary); font: 500 10px/14px var(--font-ui); letter-spacing: .02em; }
 .ts-list { display: grid; max-height: 260px; margin: -6px 0 0; padding: 0; overflow-y: auto; gap: 2px; list-style: none; }
 .ts-row { padding: 3px 6px; border-radius: var(--radius-sm); cursor: default; }
@@ -143,7 +143,22 @@
 .ts-chart-svg .zero { stroke: rgba(0, 0, 0, .25); stroke-dasharray: 3 3; }
 .ts-chart-svg .tick { fill: var(--text-tertiary); font: 400 9px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 .ts-chart-svg .series { fill: none; stroke: var(--phase-blue); stroke-width: 1.4; stroke-linejoin: round; }
-.ts-chart-svg .dot { fill: var(--phase-blue); }
+.ts-chart-svg .series-dot { fill: var(--phase-blue); }
+/* Several points: each in grey, their mean in pink, the highlighted one in blue */
+.ts-chart-svg .member { fill: none; stroke: rgba(60, 60, 67, .28); stroke-width: 1; stroke-linejoin: round; }
+.ts-chart-svg .member:hover { stroke: rgba(60, 60, 67, .6); }
+.ts-chart-svg .mean { fill: none; stroke: var(--phase-pink); stroke-width: 2; stroke-linejoin: round; }
+.ts-chart-svg .mean-dot { fill: var(--phase-pink); }
+.ts-chart-legend { display: flex; min-height: 15px; margin-top: var(--space-1); flex-wrap: wrap; gap: var(--space-3); color: var(--text-secondary); font: 400 11px/15px var(--font-ui); }
+.ts-chart-legend:empty { display: none; }
+.ts-key { display: inline-flex; align-items: center; gap: 6px; }
+.ts-key::before { width: 14px; height: 2px; border-radius: 1px; content: ""; }
+.ts-key.series::before { background: var(--phase-blue); }
+.ts-key.member::before { height: 1px; background: rgba(60, 60, 67, .4); }
+.ts-key.mean::before { background: var(--phase-pink); }
+/* PS within the radius of each point; none means the export skips it */
+.ts-found { color: var(--text-secondary); font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.ts-found.none { color: var(--warning-text, #9A6700); }
 .ts-panel > .button.primary { width: 100%; }
 #ts-message { margin: 0; }
 #ts-message.warning { color: var(--danger-text); }
