@@ -67,7 +67,7 @@ switch projDim
             colormap(gx,jet);
             clim(gx,[v_min, v_max]);
             colorbar(gx);
-            title(gx,sprintf('LOS displacement on %s (2D)', datestr(t_dateIN(t))), 'FontSize', 18);
+            title(gx,sprintf([phase_model.displacementLabel().name ' on %s (2D)'], datestr(t_dateIN(t))), 'FontSize', 18);
             hold(gx, 'off');
             % R2026a-compat: getframe on invisible figures hangs; use
             % print('-RGBImage') which goes through the print pipeline.
@@ -161,7 +161,7 @@ switch projDim
             colormap(gx,jet);
             clim(gx,[v_min, v_max]);
             colorbar(gx);
-            title(gx,sprintf('LOS displacement on %s (1D)', datestr(t_dateIN(t))), 'FontSize', 18);
+            title(gx,sprintf([phase_model.displacementLabel().name ' on %s (1D)'], datestr(t_dateIN(t))), 'FontSize', 18);
             hold(gx, 'off');
             % R2026a-compat: getframe on invisible figures hangs; use
             % print('-RGBImage') which goes through the print pipeline.

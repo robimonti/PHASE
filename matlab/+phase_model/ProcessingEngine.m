@@ -393,6 +393,19 @@ classdef ProcessingEngine < dynamicprops
                 % - 2.3) Reference area of the displacements: the one of a
                 % re-referenced export (its _series.json), else the StaMPS one
                 [folderIN, filenameIN, ~] = fileparts(filepathIN);
+                % Figures and reports name the modelled quantity: line of
+                % sight, or east, north or up for combined series.
+                inputMeta = phase_stamps.seriesMetadata(folderIN, filenameIN);
+                if isfield(inputMeta, 'quantity')
+                    phase_model.displacementLabel('set', inputMeta.quantity);
+                else
+                    phase_model.displacementLabel('reset');
+                end
+                labelReset = onCleanup(@() phase_model.displacementLabel('reset')); %#ok<NASGU>
+                quantityLabel = phase_model.displacementLabel();
+                if ~quantityLabel.isLos
+                    fprintf('Modelled quantity: %s.\n', lower(quantityLabel.name));
+                end
                 filepathREF = fullfile(fileparts(folderIN), 'input_StaMPS.mat');
                 [ref_centre_lonlat, ref_radius] = phase_model.exportReference(filepathIN);
 
@@ -1224,7 +1237,7 @@ classdef ProcessingEngine < dynamicprops
                 hold off
                 xlim([t_dateIN(1), t_dateIN(end)]);
                 xlabel('Time')
-                ylabel('LOS displacement [mm]')
+                ylabel([quantityLabel.name ' [mm]'])
                 set(gca, 'FontSize', 15)
                 title(sprintf('Average scene displacement - %i PS', length(PSidIN_AOI)), 'FontSize', 20)
                 legend('Mean displ.', 'Linear trend', 'Location', 'northeast')
@@ -1273,7 +1286,7 @@ classdef ProcessingEngine < dynamicprops
                     geoplot(lonlatAOI(:,2), lonlatAOI(:,1), 'k-', 'LineWidth', 2);
                     geoscatter(lonlatIN_AOI_FIN(:,2), lonlatIN_AOI_FIN(:,1), markerSize, avg_velocity, 'filled');
                     c = colorbar;
-                    c.Label.String = 'Average LOS velocity [mm/year]';
+                    c.Label.String = ['Average ' strrep(lower(quantityLabel.name),'displacement','velocity') ' [mm/year]'];
                     set(gca, 'FontSize', 15)
                     title('Average velocity over AOI', 'FontSize', 20);
                     fig4_filename = fullfile(figsDir, 'AOI_AvgVelocity.png');
@@ -1439,9 +1452,8 @@ classdef ProcessingEngine < dynamicprops
                     modelSeries.gridSize = size(x_grid);
                     modelSeries.gridOrigin = [min(x_grid(:)) min(y_grid(:))];
                 end
-                exportMeta = phase_stamps.seriesMetadata(fileparts(filepathIN), filenameIN);
-                if isfield(exportMeta, 'quantity')
-                    modelSeries.quantity = exportMeta.quantity;
+                if isfield(inputMeta, 'quantity')
+                    modelSeries.quantity = inputMeta.quantity;
                 else
                     modelSeries.quantity = 'line-of-sight displacement';
                 end
@@ -1513,7 +1525,7 @@ classdef ProcessingEngine < dynamicprops
                             flip(temp_slice_inc, 1), R, 'CoordRefSysCode', epsgCode);
                     end
                     fprintf('GeoTIFFs exported with EPSG:%d.\n',epsgCode);
-                    end
+                end
 
                 pause(10)
                 app.notifyProgress(80, 'Extrapolating time series...');
@@ -1581,7 +1593,7 @@ classdef ProcessingEngine < dynamicprops
                         plot(t_dateFIN, displEXTR{i}, '-ko', 'LineWidth', 1.5, 'MarkerSize', 4, 'MarkerFaceColor', 'k');
                         grid on;
                         xlabel('Time');
-                        ylabel('LOS displacement [mm]');
+                        ylabel([quantityLabel.name ' [mm]']);
                         set(gca, 'FontSize', 15);
                         title(sprintf('Modelled displacement for point %s (%.3f, %.3f)', idEXTR{i}, latEXTR(i), lonEXTR(i)), 'Interpreter', 'none', 'FontSize', 20);
                         xtickangle(45);
@@ -1742,7 +1754,7 @@ classdef ProcessingEngine < dynamicprops
                 subtitle1_s2 = ['Each PS displacement time series is obtained subtracting the value ' ...
                     'of the modelled trend displacement at the first epoch, to the whole time series.'];
                 subtitle2_s2 = 'Coordinates are WGS84 [deg] and project UTM [m]; see the EPSG code in General.';
-                subtitle3_s2 = 'Displacement is given along the satellite Line Of Sight (LOS) [mm].';
+                subtitle3_s2 = ['Displacement is given ' quantityLabel.sentence ' [mm].'];
                 subtitle4_s2 = 'Persistent Scatterer data - inside the AOI';
 
                 % combine all data into a cell array for the second sheet
@@ -1801,7 +1813,7 @@ classdef ProcessingEngine < dynamicprops
                         'plus residual spline (DET) or collocation (STC). See files/customModel/custom_model.json for formula and parameters.'];
                 end
                 subtitle2_s3 = 'Coordinates are WGS84 [deg] and project UTM [m]; see the EPSG code in General.';
-                subtitle3_s3 = 'Displacement is given along the satellite Line Of Sight (LOS) [mm]. The average velocity is in [mm/year].';
+                subtitle3_s3 = ['Displacement is given ' quantityLabel.sentence ' [mm]. The average velocity is in [mm/year].'];
                 subtitle4_s3 = 'Persistent Scatterer modelled data - inside the AOI';
 
                 % combine all data into a cell array for the third sheet
@@ -1865,7 +1877,7 @@ classdef ProcessingEngine < dynamicprops
                     subtitle1_s4 = ['Custom two-stage local uncertainty includes parameter/residual cross covariance and temporal referencing. ' ...
                         'Conditional on covariance/spline settings and outlier mask; excludes hyperparameter uncertainty, spline bias and model discrepancy.'];
                 end
-                subtitle3_s4 = 'Prediction standard deviation is in LOS millimetres [mm].';
+                subtitle3_s4 = ['Prediction standard deviation is in ' quantityLabel.unit ' [mm].'];
                 subtitle4_s4 = 'Persistent Scatterer modelled data uncertainty - inside the AOI';
 
                 % combine all data into a cell array for the third sheet

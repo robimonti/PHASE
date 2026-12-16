@@ -40,8 +40,9 @@ nNodes = size(first.xy,1);
 nModels = numel(models);
 
 % Common epochs.
+% A regular step throughout: the temporal model of PHASE Model assumes it,
+% so the last days of the common period after the last step are left out.
 dates = report.commonStart:caldays(options.stepDays):report.commonEnd;
-if dates(end) < report.commonEnd, dates(end+1) = report.commonEnd; end
 nEpochs = numel(dates);
 
 % Every model on the common nodes and epochs.

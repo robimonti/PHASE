@@ -1009,7 +1009,7 @@ end % source all the softwares and prepare the data
             phase_stamps.writeSeriesExport(fullfile(cd_fullpath,'EXPORT'), export_name, ...
                 struct('lon',export_res(:,1),'lat',export_res(:,2), ...
                 'velocity',export_res(:,3),'timeDays',time_days, ...
-                'displacement',export_res(:,4:end)));
+                'displacement',export_res(:,4:end),'timeOrigin',D));
 
             seriesInfo = struct( ...
                 'quantity','line-of-sight displacement', ...
@@ -1093,19 +1093,10 @@ end % source all the softwares and prepare the data
             export_res = [lonlat(indices_w,1) lonlat(indices_w,2) ph_w_ts];
 
             % TABLE CREATION AND EXPORT
-            point = (1:size(export_res, 1))';  % export first part of the table
-            lon = export_res(:,1);
-            lat = export_res(:,2);
-            infos_points = table(point, lon, lat);
-            writetable(infos_points, strcat(cd_fullpath, '/EXPORT/', export_name, '_phW.xlsx'), 'Range', 'A2:C500000');
-
-            daily_displ = export_res(:,3:end);  % export second part of the table
-            table_p2 = [time_days; daily_displ];
-            displacements = table(table_p2);
-            writetable(displacements, strcat(cd_fullpath, '/EXPORT/', export_name, '_phW.xlsx'), 'Range', 'D1');
-
-            displ_table_all = readtable(strcat('./EXPORT/', export_name, '_phW.xlsx'));
-            writetable(displ_table_all, strcat('./EXPORT/', export_name, '_phW.csv'), 'WriteMode', 'overwrite');
+            point = (1:size(export_res, 1))';
+            phase_stamps.writeSeriesTable(fullfile(cd_fullpath,'EXPORT',[export_name '_phW']), ...
+                {'point','lon','lat'},[point export_res(:,1:2)], ...
+                time_days,export_res(:,3:end),D);
 
             wrappedMetadata = struct('quantity','raw wrapped phase', ...
                 'unit','radian','source',phase_name, ...

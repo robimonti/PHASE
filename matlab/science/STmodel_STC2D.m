@@ -1493,8 +1493,8 @@ for t = 1:length(t_full)
     geoscatter(lat_ps, lon_ps, markerSize_STC2D/4, 'filled', 'MarkerEdgeColor', 'k', 'MarkerFaceColor', 'none');
 
     colormap(jet); clim([v_min, v_max]);
-    c = colorbar; c.Label.String = 'LOS Displacement [mm]'; c.Label.FontSize = 15;
-    title(sprintf('LOS Displacement on %s (2D)', datestr(dates_full(t))), 'FontSize', 18);
+    c = colorbar; c.Label.String = [phase_model.displacementLabel().name ' [mm]']; c.Label.FontSize = 15;
+    title(sprintf([phase_model.displacementLabel().name ' on %s (2D)'], datestr(dates_full(t))), 'FontSize', 18);
     hold off;
     % R2026a-safe frame capture, targeting the named gif figure
     im = print(gif_fig, '-RGBImage');

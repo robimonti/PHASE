@@ -40,9 +40,12 @@ else
     newName = sprintf('%s_%s%02d',sourceName,kind,k);
 end
 
+metadata = phase_stamps.seriesMetadata(exportFolder,sourceName);
+if ~isfield(series,'timeOrigin') && isfield(metadata,'timeOrigin')
+    series.timeOrigin = metadata.timeOrigin;
+end
 paths = phase_stamps.writeSeriesExport(exportFolder,newName,series);
 
-metadata = phase_stamps.seriesMetadata(exportFolder,sourceName);
 metadataValue.sourceExport = sourceName;
 metadataValue.created = char(datetime('now','Format','yyyy-MM-dd''T''HH:mm:ss'));
 metadata.(metadataField) = metadataValue;

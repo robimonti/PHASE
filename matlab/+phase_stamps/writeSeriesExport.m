@@ -2,14 +2,16 @@ function paths = writeSeriesExport(exportFolder, exportName, series)
 %WRITESERIESEXPORT Write a PSI displacement export (XLSX and CSV).
 %   PATHS = phase_stamps.writeSeriesExport(EXPORTFOLDER, EXPORTNAME,
 %   SERIES) writes EXPORTFOLDER/EXPORTNAME.xlsx and .csv in the layout
-%   read by PHASE Model: row 2 holds the point header and, from column 5,
-%   the epochs in days; each following row holds point number, lon, lat,
-%   velocity (mm/year) and the displacements (mm).
+%   read by PHASE Model: row 1 names the columns (point, lon, lat,
+%   velocity_mm_per_year and the date of each epoch), row 2 holds, from
+%   column 5, the epochs in days; each following row holds point number,
+%   lon, lat, velocity (mm/year) and the displacements (mm).
 %
 %   SERIES fields: lon, lat, velocity (column vectors), timeDays (row
 %   vector) and displacement (points x epochs); optional pointId (default
-%   1..N). Existing files of the same name are replaced. PATHS has the
-%   fields xlsx and csv.
+%   1..N) and timeOrigin (date of day 0, datetime or 'yyyy-MM-dd'; without
+%   it the columns are named day_<n>). Existing files of the same name are
+%   replaced. PATHS has the fields xlsx and csv.
 %
 %   See also phase_project.readSeriesExport, phase_stamps.runProcessing.
 
@@ -33,15 +35,9 @@ end
 
 paths = struct('xlsx',fullfile(exportFolder,[exportName '.xlsx']), ...
     'csv',fullfile(exportFolder,[exportName '.csv']));
-% A shorter table written into an existing workbook would leave stale cells.
-if isfile(paths.xlsx), builtin('delete',paths.xlsx); end
-
-infos_points = table(point, lon, lat, vel);
-writetable(infos_points, paths.xlsx, 'Range', 'A2:D500000');
-table_p2 = [timeDays; displacement];
-displacements = table(table_p2);
-writetable(displacements, paths.xlsx, 'Range', 'E1');
-
-displ_table_all = readtable(paths.xlsx);
-writetable(displ_table_all, paths.csv, 'WriteMode', 'overwrite');
+timeOrigin = [];
+if isfield(series,'timeOrigin'), timeOrigin = series.timeOrigin; end
+phase_stamps.writeSeriesTable(fullfile(exportFolder,exportName), ...
+    {'point','lon','lat','velocity_mm_per_year'},[point lon lat vel], ...
+    timeDays,displacement,timeOrigin);
 end

@@ -25,6 +25,7 @@ descending = synthetic('dsc',datetime(2024,1,8),xy,lonlat,grid,40.2,191.6,'right
 
 % Two geometries, no north motion: exact east and up.
 result = phase_combine.combine({ascending,descending});
+assert(isscalar(unique(days(diff(result.dates)))), 'Epochs must be evenly spaced.');
 assert(strcmp(result.mode,'2D') && isequal(result.components,{'east','up'}),'2D mode expected.');
 t = days(result.dates - result.dates(1));
 expected = truth(t(end));

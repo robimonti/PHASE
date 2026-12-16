@@ -1828,10 +1828,10 @@ for t = 1:length(t_full)
     clim([v_min, v_max]);
 
     c = colorbar;
-    c.Label.String = 'LOS Displacement [mm]';
+    c.Label.String = [phase_model.displacementLabel().name ' [mm]'];
     c.Label.FontSize = 15;
 
-    title(sprintf('LOS Displacement on %s (2D)', ...
+    title(sprintf([phase_model.displacementLabel().name ' on %s (2D)'], ...
         datestr(dates_full(t))), 'FontSize', 18);
 
     hold off;

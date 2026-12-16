@@ -34,6 +34,19 @@
   `DISPLACEMENT_MODELS/combined_NNN` as series PHASE Model can read
   (`combined_east`, `combined_up`, `combined_north`, with standard
   deviations), GeoTIFFs for 2D grids, a quality table and `combination.json`.
+- PSI exports (CSV and XLSX, also the wrapped-phase `_phW` export, derived
+  exports and combined series) name their columns: row 1 is `point, lon,
+  lat, velocity_mm_per_year` followed by the date of each epoch
+  (`yyyy-MM-dd`), instead of `Var1…Var4, table_p2_1…`; row 2 keeps the
+  epochs in days. The layout read by PHASE Model is unchanged.
+- Displacement Modeling names the modelled quantity in figures, colour bars
+  and the Excel report from the export metadata: a vertical, east-west or
+  north-south series made by "Combine geometries" is labelled as such
+  instead of "LOS displacement".
+  Combined series are on evenly spaced epochs (the last days of the common
+  period after the last step are left out), as the temporal model needs.
+  Their CSV/XLSX series hold only the nodes the combination resolved; the
+  GeoTIFFs keep the whole grid.
 - Displacement Modeling writes `files/mat/modelSeries.mat` with every run:
   output points, epochs, modelled displacement, standard deviation,
   geometry and projection, the input of the combination.
