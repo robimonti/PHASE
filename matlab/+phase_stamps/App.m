@@ -961,7 +961,7 @@ classdef App < handle
                     case 'series'
                         data.days=series.day(:)'-series.day(1);
                         data.firstDate=char(datetime(series.day(1),'ConvertFrom','datenum','Format','yyyy-MM-dd'));
-                        data.series=struct('id',{},'count',{},'values',{});
+                        data.series=struct('id',{},'count',{},'values',{},'low',{},'high',{},'rate',{});
                         if isfield(payload,'points')&&~isempty(payload.points)
                             data.series=phase_stamps.tsPointSeries(series,pointListFromPage(payload));
                         end

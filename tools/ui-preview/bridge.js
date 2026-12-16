@@ -73,9 +73,17 @@
       return { view: "nav", active: params.get("active") || "project", version: "v7.5.0",
         updateEnabled: true, ...progress };
     }
+    const ago = days => new Date(Date.now() - days * 864e5).toISOString().slice(0, 19);
+    const recent = [
+      { name: "Venezia lagoon DSC 95", path: "/Users/demo/PHASE_projects/Venezia_DSC_095", opened: ago(1) },
+      { name: "Ancona landslide monitoring 2018–2024", path: "/Volumes/Data/InSAR/very/long/folder/structure/Ancona_landslide_ASC_015", opened: ago(4) },
+      { name: "Test PHASE 7", path: "/Users/demo/Documents/Test_PHASE7", opened: ago(30) },
+    ];
+    if (scenario === "stress") recent.push(...recent.map((r, i) => ({ ...r, name: `${r.name} copy ${i + 1}`, opened: ago(60 + i) })));
     return project
-      ? { view: "home", ...PROJECT, ...progress }
-      : { view: "home", projectName: "", projectPath: "", inputCount: "—", datasetCount: "—", exportCount: "—", ...progress };
+      ? { view: "home", ...PROJECT, ...progress, recent }
+      : { view: "home", projectName: "", projectPath: "", inputCount: "—", datasetCount: "—", exportCount: "—", ...progress,
+          recent: [{ name: PROJECT.projectName, path: PROJECT.projectPath, opened: ago(0) }, ...recent] };
   }
 
   const LOG = [
@@ -168,8 +176,12 @@
       Object.assign(reply, { firstDate: "2019-01-04", days: TS.days, revision: request.revision,
         series: request.points.map(q => {
           const near = TS.ps.filter(p => ((p.lon - q.lon) * 78000) ** 2 + ((p.lat - q.lat) * 111320) ** 2 <= q.radiusM ** 2);
+          const at = d => near.map(p => value(p, d));
           return { id: q.id, count: near.length,
-            values: near.length ? TS.days.map(d => near.reduce((sum, p) => sum + value(p, d), 0) / near.length) : [] };
+            values: near.length ? TS.days.map(d => at(d).reduce((a, b) => a + b, 0) / near.length) : [],
+            low: near.length ? TS.days.map(d => Math.min(...at(d))) : [],
+            high: near.length ? TS.days.map(d => Math.max(...at(d))) : [],
+            rate: near.length ? near.reduce((a, p) => a + p.rate, 0) / near.length : null };
         }) });
     } else if (request.action === "export") {
       reply.message = `${request.points.length} time series exported to project results.`;

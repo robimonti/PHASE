@@ -46,6 +46,14 @@
     </div>
   </section>
 
+  <section id="recent" class="recent hidden" aria-labelledby="recent-title">
+    <div class="section-row">
+      <h2 id="recent-title" class="section-title">Recent projects</h2>
+      <span class="section-note">Opened in PHASE on this computer.</span>
+    </div>
+    <ul id="recent-list" class="recent-list"></ul>
+  </section>
+
   <div class="section-row">
     <h2 class="section-title">Workflow</h2>
     <span class="section-note">Project data and results stay in the project folder. PHASE code stays in the shared installation.</span>
@@ -151,6 +159,36 @@ function setup(htmlComponent) {
     });
     document.querySelectorAll('[data-rail]').forEach(item => {
       item.className = done.includes(item.dataset.rail) ? 'done' : item.dataset.rail === next ? 'next' : '';
+    });
+    renderRecent(data.recent);
+  }
+  /** "today", "yesterday", "3 days ago" or the date, from an ISO time. */
+  function openedText(value) {
+    const when = new Date(value);
+    if (Number.isNaN(when.getTime())) return '';
+    const startOf = date => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    const days = Math.round((startOf(new Date()) - startOf(when)) / 864e5);
+    if (days <= 0) return `Opened today at ${when.toLocaleTimeString('en-GB', {hour: '2-digit', minute: '2-digit'})}`;
+    if (days === 1) return 'Opened yesterday';
+    if (days < 7) return `Opened ${days} days ago`;
+    return `Opened ${when.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'})}`;
+  }
+  /** Projects opened before, except the current one; a click opens one. */
+  function renderRecent(value) {
+    const items = !value ? [] : Array.isArray(value) ? value : [value];
+    const list = document.getElementById('recent-list');
+    list.replaceChildren();
+    document.getElementById('recent').classList.toggle('hidden', !items.length);
+    items.forEach(item => {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'recent-item'; button.title = `Open ${item.path}`;
+      const name = document.createElement('strong'); name.textContent = item.name || 'Untitled project';
+      const path = document.createElement('span'); path.className = 'recent-path'; path.textContent = `\u200E${item.path}\u200E`;
+      const opened = document.createElement('span'); opened.className = 'recent-opened'; opened.textContent = openedText(item.opened);
+      button.append(name, path, opened);
+      button.addEventListener('click', () => { htmlComponent.Data = {action: 'recent', path: item.path, nonce: Date.now()}; });
+      row.appendChild(button); list.appendChild(row);
     });
   }
   document.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click',() => {

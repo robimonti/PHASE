@@ -79,7 +79,7 @@
 .cds-token { display: block; width: 100%; margin-top: 6px; font-family: var(--font-mono); }
 
 /* TS Points: map with the point list, series chart and export beside it */
-.ts-layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: var(--space-4); align-items: start; }
+.ts-layout { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: var(--space-4); align-items: start; }
 @media (max-width: 1150px) { .ts-layout { grid-template-columns: 1fr; } }
 .ts-map-card { overflow: hidden; }
 .ts-map-bar { display: flex; padding: var(--space-3) var(--space-4); align-items: center; gap: var(--space-3); flex-wrap: wrap; border-bottom: 1px solid var(--separator); }
@@ -100,7 +100,7 @@
 .ts-panel-actions { display: flex; gap: 2px; }
 .ts-panel-actions .button { min-height: var(--control-h-sm); padding: 0 var(--space-2); font-size: 12px; }
 
-.ts-list-head, .ts-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr) 48px 30px 22px; gap: 4px; align-items: center; }
+.ts-list-head, .ts-row { display: grid; grid-template-columns: 46px minmax(0, 1fr) minmax(0, 1fr) 48px 30px 40px 22px; gap: 4px; align-items: center; }
 .ts-list-head { padding: 0 6px; color: var(--text-tertiary); font: 500 10px/14px var(--font-ui); letter-spacing: .02em; }
 .ts-list { display: grid; max-height: 260px; margin: -6px 0 0; padding: 0; overflow-y: auto; gap: 2px; list-style: none; }
 .ts-row { padding: 3px 6px; border-radius: var(--radius-sm); cursor: default; }
@@ -158,7 +158,15 @@
 .ts-key.mean::before { background: var(--phase-pink); }
 /* PS within the radius of each point; none means the export skips it */
 .ts-found { color: var(--text-secondary); font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
-.ts-found.none { color: var(--warning-text, #9A6700); }
+.ts-found.none { color: var(--warning-text); }
+/* Mean LOS rate of the PS within the radius: blue away from the satellite, red towards */
+.ts-rate { color: var(--text-secondary); font: 500 11px/1 var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+.ts-rate.down { color: #1F5FBF; }
+.ts-rate.up { color: #B3261E; }
+.ts-chart-svg .band { fill: rgba(53, 101, 207, .14); stroke: none; }
+.ts-key.band::before { height: 8px; border-radius: 2px; background: rgba(53, 101, 207, .2); }
+.ts-message-action { padding: 0; border: 0; background: none; color: var(--phase-blue-text); font: inherit; font-weight: 600; cursor: pointer; }
+.ts-message-action:hover { text-decoration: underline; }
 .ts-panel > .button.primary { width: 100%; }
 #ts-message { margin: 0; }
 #ts-message.warning { color: var(--danger-text); }

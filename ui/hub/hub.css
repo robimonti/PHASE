@@ -243,3 +243,29 @@ body.dataset-bar {
   font: 500 12px/1 var(--font-ui);
 }
 .dataset-bar button:hover { background: rgba(53, 101, 207, .16); }
+
+/* Recent projects: one quiet row of cards above the workflow */
+.recent { margin-bottom: var(--space-5); }
+.recent-list { display: grid; margin: 0; padding: 0; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-3); list-style: none; }
+.recent-item {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-3) 44px;
+  gap: 2px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M1.75 4.25c0-.83.67-1.5 1.5-1.5h3l1.5 1.5h5c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5h-9.5c-.83 0-1.5-.67-1.5-1.5z' fill='%23E8EEF9' stroke='%233565CF' stroke-width='1.2' stroke-linejoin='round'/%3E%3C/svg%3E") 16px 14px / 18px 18px no-repeat;
+  box-shadow: var(--shadow-card, 0 1px 2px rgba(0, 0, 0, .06)), 0 0 0 .5px rgba(0, 0, 0, .06);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease);
+}
+.recent-item:hover { box-shadow: 0 4px 14px rgba(0, 0, 0, .08), 0 0 0 .5px rgba(0, 0, 0, .08); }
+.recent-item:active { transform: scale(.985); }
+.recent-item:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.recent-item strong { overflow: hidden; font: 600 13px/18px var(--font-ui); text-overflow: ellipsis; white-space: nowrap; }
+.recent-path { overflow: hidden; color: var(--text-secondary); font: 400 11px/16px var(--font-mono); text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.recent-opened { color: var(--text-tertiary); font: 400 11px/16px var(--font-ui); }
+@media (prefers-reduced-motion: reduce) { .recent-item { transition: none; } .recent-item:active { transform: none; } }

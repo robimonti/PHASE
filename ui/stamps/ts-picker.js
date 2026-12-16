@@ -9,7 +9,8 @@
  * Chart: one point shows its series; several points show each series in
  * grey, their mean in pink and the highlighted point in blue. The series of
  * a point is the mean of the PS within its radius, exactly as
- * ts_export_batch writes it (phase_stamps.tsPointSeries).
+ * ts_export_batch writes it (phase_stamps.tsPointSeries); the shaded band
+ * spans the smallest and largest PS of that radius at each date.
  */
 class PhaseTsPickerView {
   /** Bind the page controls; SENDEVENT(name, payload) talks to MATLAB. */
@@ -138,8 +139,14 @@ class PhaseTsPickerView {
     this.el("ts-export").textContent = this.points.length>1 ? `Export ${this.points.length} points` : "Export selected point";
     this.el("ts-map").classList.toggle("busy", this.busy);
   }
-  message(text, warning=false) {
+  /** Status line; ACTION {label, run} adds a button such as Undo. */
+  message(text, warning=false, action=null) {
     const node=this.el("ts-message"); node.textContent=text; node.classList.toggle("warning", warning);
+    if (action) {
+      const button=document.createElement("button"); button.type="button"; button.className="ts-message-action";
+      button.textContent=action.label; button.addEventListener("click", ()=>action.run(), {once:true});
+      node.append(" ", button);
+    }
   }
 
   /** Circles for the listed points: their search radius, the highlighted one in white. */
@@ -178,16 +185,29 @@ class PhaseTsPickerView {
         found.title=s.count ? `${s.count} PS within ${p.radiusM} m: the export writes their mean`
           : "No PS within the radius: the export skips this point";
       } else { found.textContent="…"; found.title="Counting the PS within the radius"; }
+      const rate=document.createElement("span"); rate.className="ts-rate";
+      if (s && s.count && Number.isFinite(s.rate)) {
+        rate.textContent=formatRate(s.rate); rate.classList.toggle("down", s.rate<=-0.05); rate.classList.toggle("up", s.rate>=0.05);
+        rate.title=`Mean LOS rate of the ${s.count} PS within ${p.radiusM} m`;
+      } else rate.textContent=s ? "—" : "";
       const remove=document.createElement("button"); remove.type="button"; remove.className="ts-remove";
       remove.textContent="×"; remove.title=`Remove ${p.id}`; remove.setAttribute("aria-label", `Remove ${p.id}`);
-      remove.addEventListener("click", ()=>{
-        this.points.splice(i,1);
-        if (this.selected>=this.points.length) this.selected=this.points.length-1;
-        this.listChanged(); this.message("Point removed.");
-      });
-      row.append(field("id"), field("lon","0.000001"), field("lat","0.000001"), field("radiusM","10"), found, remove);
+      remove.addEventListener("click", ()=>this.remove(i));
+      row.append(field("id"), field("lon","0.000001"), field("lat","0.000001"), field("radiusM","10"), found, rate, remove);
       list.appendChild(row);
     });
+  }
+  /** Remove point I; the status line offers Undo until the next change. */
+  remove(i) {
+    const [point]=this.points.splice(i,1);
+    if (this.selected>=this.points.length) this.selected=this.points.length-1;
+    this.listChanged();
+    const revision=this.revision;
+    this.message(`${point.id} removed.`, false, {label:"Undo", run:()=>{
+      if (this.revision!==revision) return;
+      this.points.splice(Math.min(i, this.points.length), 0, point); this.selected=i;
+      this.listChanged(); this.message(`${point.id} restored.`);
+    }});
   }
   /** Highlight point I on the map and in the chart. */
   select(i, rerender=true) {
@@ -207,15 +227,19 @@ class PhaseTsPickerView {
     if (!items.length) { meta.textContent="No PS within the radius of the listed points."; return; }
 
     const days=asArray(this.series.days).map(Number);
-    const values=items.map(x=>asArray(x.s.values).map(v=>v===null ? NaN : Number(v)));
+    const numbers=list=>asArray(list).map(v=>v===null ? NaN : Number(v));
+    const values=items.map(x=>numbers(x.s.values));
     const mean=days.map((_,t)=>{ const column=values.map(v=>v[t]).filter(Number.isFinite); return column.length ? column.reduce((a,b)=>a+b,0)/column.length : NaN; });
     const highlighted=items.findIndex(x=>x.index===this.selected);
     const single=items.length===1;
+    // Spread of the PS behind the blue series: smallest to largest at each date.
+    const banded=single ? 0 : highlighted;
+    const band=banded>=0 && items[banded].s.count>1 ? {low:numbers(items[banded].s.low), high:numbers(items[banded].s.high)} : null;
     meta.textContent=single
       ? `${items[0].point.id} · mean of ${items[0].s.count} PS within ${items[0].point.radiusM} m`
       : `${items.length} points · mean of their series`;
 
-    const all=values.flat().filter(Number.isFinite);
+    const all=values.flat().concat(band ? [...band.low, ...band.high] : []).filter(Number.isFinite);
     if (days.length<2 || !all.length) return;
     const W=320, H=160, L=34, R=8, T=8, B=22;
     const t1=Math.max(...days), y0=Math.min(0,...all), y1=Math.max(0,...all), pad=Math.max((y1-y0)*.08, 1);
@@ -238,6 +262,11 @@ class PhaseTsPickerView {
       if (dots) days.forEach((d,t)=>{ if (Number.isFinite(v[t])) svg.appendChild(svgNode("circle",{cx:x(d), cy:y(v[t]), r:1.8, class:`${cls}-dot`})); });
       return node;
     };
+    if (band) {
+      const upper=[], lower=[];
+      days.forEach((d,t)=>{ if (Number.isFinite(band.low[t]) && Number.isFinite(band.high[t])) { upper.push(`${x(d).toFixed(1)},${y(band.high[t]).toFixed(1)}`); lower.unshift(`${x(d).toFixed(1)},${y(band.low[t]).toFixed(1)}`); } });
+      if (upper.length>1) svg.appendChild(svgNode("polygon",{points:[...upper, ...lower].join(" "), class:"band"}));
+    }
     if (single) {
       line(values[0], "series", true);
     } else {
@@ -253,6 +282,7 @@ class PhaseTsPickerView {
       key("mean", `Mean of ${items.length}`);
       if (highlighted>=0) key("series", items[highlighted].point.id);
     }
+    if (band) key("band", `Range of its ${items[banded].s.count} PS`);
   }
 
   /** Handle the TsPickerData event sent by MATLAB. */
@@ -276,7 +306,7 @@ class PhaseTsPickerView {
       }
       if (data.action==="series" && this.requested && Number(data.revision)===this.requested.revision && this.requested.revision===this.revision) {
         const items=new Array(this.points.length);
-        asArray(data.series).forEach((s,k)=>{ items[this.requested.indices[k]]={count:Number(s.count), values:asArray(s.values)}; });
+        asArray(data.series).forEach((s,k)=>{ items[this.requested.indices[k]]={count:Number(s.count), values:asArray(s.values), low:asArray(s.low), high:asArray(s.high), rate:s.rate===null ? NaN : Number(s.rate)}; });
         this.series={revision:this.revision, days:asArray(data.days), firstDate:data.firstDate, items};
         this.renderList(); this.renderChart();
       }
@@ -291,3 +321,6 @@ class PhaseTsPickerView {
     if (this.seriesPending || (this.loaded && this.requested && this.requested.revision!==this.revision && !this.seriesTimer)) this.requestSeries();
   }
 }
+
+/** LOS rate as signed text with one decimal, e.g. "−3.2". */
+function formatRate(value) { const text=Math.abs(value).toFixed(1); return value<0 && text!=="0.0" ? `−${text}` : text; }

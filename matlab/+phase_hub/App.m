@@ -86,6 +86,11 @@ classdef App < handle
             obj.ProjectRoot = paths.root;
             obj.Project = project;
             obj.UIFigure.Name = ['PHASE · ' char(string(project.name))];
+            try
+                phase_hub.recentProjects('add',paths.root,project.name);
+            catch
+                % The list is a convenience: a preference error must not block opening.
+            end
             obj.updateHome();
             obj.refreshDatasets();
             obj.showSection('project');
@@ -301,6 +306,8 @@ classdef App < handle
             switch action
                 case 'open'
                     obj.chooseProject();
+                case 'recent'
+                    obj.openRecentProject(data);
                 case 'new'
                     obj.createProject();
                 case 'updates'
@@ -362,7 +369,14 @@ classdef App < handle
                 'projectPath','','inputCount','—', ...
                 'datasetCount','—','exportCount','—', ...
                 'preprocessingComplete',false,'stampsComplete',false, ...
-                'modelComplete',false,'recommended','preprocessing');
+                'modelComplete',false,'recommended','preprocessing', ...
+                'recent',struct('name',{},'path',{},'opened',{}));
+            try
+                recent = phase_hub.recentProjects();
+                state.recent = recent(~strcmp({recent.path},obj.ProjectRoot));
+            catch
+                % Unreadable preference: show no recent projects.
+            end
             if ~isempty(obj.ProjectRoot)
                 p = phase_project.paths(obj.ProjectRoot);
                 progress = phase_project.workflowStatus(obj.ProjectRoot);
@@ -466,6 +480,21 @@ classdef App < handle
             %CHOOSEPROJECT Ask for a project folder and open it.
             selected = uigetdir(pwd,'Select a PHASE project');
             if isequal(selected,0), return; end
+            try
+                obj.openProject(selected);
+            catch ME
+                uialert(obj.UIFigure,ME.message,'Cannot open project');
+            end
+        end
+
+        function openRecentProject(obj,data)
+            %OPENRECENTPROJECT Open a project picked from the recent list.
+            %   Only paths that phase_hub.recentProjects still lists are
+            %   accepted.
+            if ~isfield(data,'path'), return; end
+            selected = char(string(data.path));
+            recent = phase_hub.recentProjects();
+            if ~any(strcmp({recent.path},selected)), return; end
             try
                 obj.openProject(selected);
             catch ME
