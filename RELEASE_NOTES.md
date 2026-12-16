@@ -17,4 +17,6 @@ Update PHASE from the hub (**Check for updates**), close MATLAB and relaunch fro
 
 The updated English manual includes current hub/module screenshots, ERA5 access, assessment guidance and the earlier covariance/uncertainty corrections. The editable LaTeX source is attached separately. Local test scripts, datasets and credentials are not distributed.
 
+For a new installation, download the installer assets below. Do not clone the repository or use **Code → Download ZIP** as an installer.
+
 MATLAB and ESA SNAP remain external prerequisites. The macOS Apple Silicon DMG includes the pinned native StaMPS/TRAIN runtime; it is ad-hoc signed, not Apple-notarized. Use **System Settings → Privacy & Security → Open Anyway** if Gatekeeper blocks the verified official installer. Linux has automated build/runtime checks; no new real-data end-to-end Linux PSI acceptance test is claimed. Numerical and synthetic regressions do not establish atmospheric accuracy on every field dataset: inspect the removed component and independent evaluation areas.
