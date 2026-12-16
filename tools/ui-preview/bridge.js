@@ -33,6 +33,33 @@
     sendEventToMATLAB(name, data) {
       forward(name, data);
       if (module === "stamps" && name === "TsPicker") setTimeout(() => this.receive("TsPickerData", tsPickerReply(data)), 250);
+      if (module === "stamps" && name === "CdsSetup") this.cdsSetup(data);
+    }
+    /** ERA5 setup as MATLAB runs it: packages (installed the first time), CDS check, save. */
+    cdsSetup(request) {
+      const later = (ms, fn) => setTimeout(fn, ms);
+      if (request.action === "status") {
+        later(300, () => this.receive("CdsSetupData", this.cdsSaved
+          ? { ok: true, configured: true, source: "profile", message: "An API key is saved in your user profile. Test the connection to check it with CDS." }
+          : { ok: true, configured: false, source: "none", message: "No API key yet. Paste your CDS API key, then verify and save it." }));
+        return;
+      }
+      const progress = (stage, state, detail) => this.receive("CdsSetupProgress", { stage, state, detail });
+      progress("packages", "running", "Checking the ERA5 Python packages");
+      let t = 600;
+      if (!this.cdsPackages) {
+        ["Collecting cdsapi<0.8,>=0.7.7", "Collecting netCDF4<2,>=1.6", "Downloading netCDF4-1.7.2-cp311-cp311-macosx_11_0_arm64.whl (2.6 MB)",
+         "Collecting scipy", "Downloading scipy-1.14.1-cp311-cp311-macosx_14_0_arm64.whl (23.1 MB)", "Installing collected packages: cftime, scipy, netCDF4, cdsapi",
+         "Collecting pyaps3==0.3.7", "Successfully installed pyaps3-0.3.7"].forEach(line => { t += 700; later(t, () => progress("packages", "installing", line)); });
+      }
+      t += 500; later(t, () => { this.cdsPackages = true; progress("packages", "done", "ERA5 Python packages ready"); progress("verify", "running", "Checking the API key with CDS"); });
+      t += 1500; later(t, () => {
+        const bad = request.action === "save" && /fail/i.test(request.token || "");
+        if (!bad && request.action === "save") this.cdsSaved = true;
+        this.receive("CdsSetupData", bad
+          ? { ok: false, stage: "verify", message: "CDS rejected the API key. Copy it again from your CDS profile page. Nothing was saved." }
+          : { ok: true, configured: true, source: "profile", message: `CDS accepted the API key${request.action === "save" ? " and PHASE saved it in your user profile" : ""}. Remember to accept the ERA5 licence on the CDS website: this check does not download data.` });
+      });
     }
     /** What MATLAB does with sendEventToHTMLSource (or Data = for DataChanged). */
     receive(name, data) {

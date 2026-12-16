@@ -76,7 +76,39 @@
 .atmosphere-table th { position: sticky; top: 0; background: var(--bg-sunken); color: var(--text-secondary); font-weight: 500; }
 .atmosphere-table td, .atmosphere-table th { padding: 7px 10px; border-bottom: 1px solid var(--separator); text-align: left; }
 .atmosphere-card details { margin-top: var(--space-4); }
-.cds-token { display: block; width: 100%; margin-top: 6px; font-family: var(--font-mono); }
+/* ERA5 access: steps, key field, live stages and the outcome */
+.era5-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); }
+.era5-badge { display: inline-flex; flex: none; height: 24px; padding: 0 10px; align-items: center; gap: 6px; border-radius: var(--radius-full); background: var(--bg-sunken); color: var(--text-secondary); font: 600 11px/1 var(--font-ui); white-space: nowrap; }
+.era5-badge::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+.era5-badge[data-state="ready"] { background: var(--success-fill); color: var(--success-text); }
+.era5-badge[data-state="missing"] { background: var(--warning-fill); color: var(--warning-text); }
+.era5-badge[data-state="error"] { background: var(--danger-fill); color: var(--danger-text); }
+.era5-badge[data-state="checking"]::before { animation: phase-pulse 1.4s var(--ease) infinite; }
+.atmosphere-card ol.era5-steps { display: grid; margin: var(--space-4) 0; padding: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); list-style: none; }
+.era5-steps li { display: grid; margin: 0; padding: var(--space-3); grid-template-columns: 24px minmax(0, 1fr); gap: var(--space-3); border-radius: var(--radius-md); background: var(--bg-sunken); }
+.era5-steps strong { display: block; margin-bottom: 2px; color: var(--text); font: 600 13px/18px var(--font-ui); }
+.era5-steps span:not(.era5-step-number) { display: block; color: var(--text-secondary); font: 400 12px/17px var(--font-ui); }
+.era5-steps a { color: var(--phase-blue-text); font-weight: 500; text-decoration: none; }
+.era5-steps a:hover { text-decoration: underline; }
+.era5-step-number { display: grid; width: 24px; height: 24px; place-items: center; border-radius: 50%; background: var(--bg-surface); box-shadow: 0 0 0 .5px rgba(0, 0, 0, .12); color: var(--phase-blue-text); font: 700 12px/1 var(--font-ui); }
+.era5-key { margin-bottom: var(--space-3); }
+.era5-key .field-label { display: block; margin-bottom: 6px; }
+.era5-key-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.era5-key-field { position: relative; flex: 1 1 320px; min-width: 0; }
+.era5-key-field .cds-token { padding-right: 58px; font-family: var(--font-mono); letter-spacing: .02em; }
+.era5-reveal { position: absolute; top: 3px; right: 3px; height: calc(var(--control-h) - 6px); padding: 0 var(--space-2); border: 0; border-radius: calc(var(--radius-field) - 2px); background: transparent; color: var(--phase-blue-text); font: 500 12px/1 var(--font-ui); cursor: pointer; }
+.era5-reveal:hover:not(:disabled) { background: var(--field-fill-hover); }
+.era5-reveal:disabled { color: var(--text-disabled); cursor: default; }
+.atmosphere-card ol.era5-progress { margin: var(--space-3) 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--bg-sunken); }
+.era5-progress .run-stage { grid-template-columns: 18px minmax(0, 1fr) auto; margin: 0; }
+.era5-progress .run-stage-text { min-width: 0; }
+.era5-progress .run-stage-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.era5-progress time { color: var(--text-tertiary); font: 400 11px/17px var(--font-mono); font-variant-numeric: tabular-nums; }
+.era5-callout { margin: var(--space-3) 0; }
+.era5-callout.warning { background: var(--warning-fill); box-shadow: inset 0 0 0 1px var(--warning-line); }
+.era5-callout.warning strong { color: var(--warning-text); }
+.era5-callout.danger span { font-family: var(--font-ui); }
+@media (max-width: 1100px) { .atmosphere-card ol.era5-steps { grid-template-columns: 1fr; } }
 
 /* TS Points: map with the point list, series chart and export beside it */
 .ts-layout { display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: var(--space-4); align-items: start; }

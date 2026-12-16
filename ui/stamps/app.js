@@ -52,6 +52,7 @@ function setup(htmlComponent) {
     PhaseUI.atmosphereView?.map.retryTiles(asArray(event.Data.keys));
   });
   htmlComponent.addEventListener("CdsSetupData", event => PhaseUI.atmosphereView?.cdsReceive(event.Data));
+  htmlComponent.addEventListener("CdsSetupProgress", event => PhaseUI.atmosphereView?.cdsProgress(event.Data));
   htmlComponent.addEventListener("AtmosphereData", event => PhaseUI.atmosphereView?.receive(event.Data));
   htmlComponent.addEventListener("RadarGridMap", event => PhaseUI.gridView?.receive(event.Data));
   htmlComponent.addEventListener("RadarGridExport", event => PhaseUI.gridView?.exported(event.Data));
@@ -339,7 +340,6 @@ function markDirty() {
 
 /** Hide the random-selection field that does not apply to the selection method. */
 function isItemVisible(item) {
-  if (item.id === "era5_cache") return PhaseUI.config.tropo_method === "a_era5";
   if (item.id === "percent_rand") {
     return textValue(PhaseUI.config.select_method).toUpperCase() !== "DENSITY";
   }

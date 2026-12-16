@@ -1,15 +1,15 @@
-"""Copernicus CDS token setup for the ERA5 correction of PHASE.
+"""Copernicus CDS API key setup for the ERA5 correction of PHASE.
 
 Called by matlab/+phase_stamps/cdsSetup.m as
 
     python cds_setup.py status|save|test
 
 and prints one JSON line {ok, message, configured?, source?}. For 'save' the
-token is read from stdin as {"token": ...}: it never appears on a command
+API key is read from stdin as {"token": ...}: it never appears on a command
 line, in a project or in a log. It is stored in ~/.phase/cds.json, protected
 with Windows DPAPI or readable only by the user elsewhere, and only after the
 CDS server accepted it. An existing CDS setup (CDSAPI_KEY or ~/.cdsapirc) is
-used when PHASE has no token of its own; it is never modified.
+used when PHASE has no key of its own; it is never modified.
 """
 import argparse
 import base64
@@ -49,7 +49,7 @@ def protect(data, decrypt=False):
 
 
 def saved_token():
-    """Token saved by PHASE for this user and system, or None."""
+    """API key saved by PHASE for this user and system, or None."""
     path = config_path()
     if not path.is_file():
         return None
@@ -85,7 +85,7 @@ def store_token(token):
 
 
 def resolved_token():
-    """PHASE's token, else the one of the existing CDS configuration."""
+    """PHASE's API key, else the one of the existing CDS configuration."""
     token = saved_token()
     if token:
         return token
@@ -113,20 +113,22 @@ def authenticate(token=None):
 
 
 def status():
-    """Say whether a token is configured, without contacting CDS."""
+    """Say whether an API key is configured, without contacting CDS."""
     own = config_path().is_file()
     rc_file = Path(os.environ.get('CDSAPI_RC', str(Path.home() / '.cdsapirc')))
     external = bool(os.environ.get('CDSAPI_KEY')) or rc_file.is_file()
     if own:
-        source = 'PHASE user profile'
+        source = 'profile'
     elif external:
-        source = 'Existing CDS configuration'
+        source = 'cdsapirc'
     else:
-        source = 'Not configured'
-    if own or external:
-        message = 'A configuration is present; test the connection to verify authentication.'
+        source = 'none'
+    if own:
+        message = 'An API key is saved in your user profile. Test the connection to check it with CDS.'
+    elif external:
+        message = 'Using your existing CDS configuration (~/.cdsapirc or CDSAPI_KEY). Test the connection to check it with CDS.'
     else:
-        message = 'Paste your CDS personal access token to configure ERA5.'
+        message = 'No API key yet. Paste your CDS API key, then verify and save it.'
     return {'ok': True, 'configured': own or external, 'source': source, 'message': message}
 
 
@@ -134,28 +136,31 @@ def run(action, token=None):
     """Perform ACTION ('status', 'save' or 'test') and return the JSON answer."""
     if action == 'status':
         return status()
+    if action == 'test' and not status()['configured']:
+        return {'ok': False, 'stage': 'verify', 'configured': False, 'source': 'none',
+                'message': 'No API key is saved yet. Paste your CDS API key, then choose Verify and save.'}
     if action == 'save':
         token = (token or '').strip()
         if not re.fullmatch(r'[A-Za-z0-9._~+/=-]{16,1024}', token):
-            return {'ok': False, 'message': 'Paste only the current personal access token, without key:, spaces or the old UID:KEY format.'}
+            return {'ok': False, 'stage': 'verify', 'message': 'This does not look like a CDS API key. Paste only the key shown on your CDS profile page, without "key:", spaces or the old UID:KEY format.'}
     try:
         # Third-party exceptions/logs may carry headers or account information.
         with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             authenticate(token if action == 'save' else None)
         if action == 'save':
             store_token(token)
-        return {'ok': True, 'configured': True, 'message':
-                'CDS authentication verified' + (' and token saved in your user profile.' if action == 'save' else '.') +
-                ' Dataset licence acceptance is a separate manual step; this check does not download ERA5 data.'}
+        return {'ok': True, 'configured': True, 'source': 'profile' if action == 'save' else status()['source'],
+                'message': 'CDS accepted the API key' + (' and PHASE saved it in your user profile.' if action == 'save' else '.') +
+                ' Remember to accept the ERA5 licence on the CDS website: this check does not download data.'}
     except Exception as exc:
         code = getattr(getattr(exc, 'response', None), 'status_code', None)
         if code in (401, 403):
-            message = 'CDS rejected authentication. Check your current personal access token and account.'
+            message = 'CDS rejected the API key. Copy it again from your CDS profile page.'
         elif isinstance(exc, (OSError, ValueError)):
-            message = 'CDS configuration or connection could not be verified. Check your token, network and user-profile permissions.'
+            message = 'The API key could not be checked. Check your internet connection and the permissions of your user profile.'
         else:
-            message = 'CDS connection could not be verified. Check internet access, CDS service availability and Python dependencies.'
-        return {'ok': False, 'message': message + ' Existing saved credentials were not replaced.'}
+            message = 'CDS could not be reached. Check your internet connection and the CDS service status, then retry.'
+        return {'ok': False, 'stage': 'verify', 'message': message + (' Nothing was saved.' if action == 'save' else '')}
 
 
 if __name__ == '__main__':

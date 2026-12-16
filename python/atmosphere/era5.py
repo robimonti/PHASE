@@ -255,7 +255,7 @@ def failure_message(exc):
         hint = ('CDS refused the request because the ERA5 pressure-level licence has not been '
                 'accepted for this account. Accept it on the dataset download page and retry.')
     elif status == 401 or 'authentication' in text or 'unauthori' in text:
-        hint = 'CDS rejected the credentials. Save and test your personal access token again.'
+        hint = 'CDS rejected the credentials. Verify and save your CDS API key again in Atmospheric correction.'
     elif status == 403:
         hint = ('CDS refused the request (HTTP 403). Usually the ERA5 pressure-level licence '
                 'has not been accepted for this account.')

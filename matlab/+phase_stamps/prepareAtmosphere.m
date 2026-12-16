@@ -83,8 +83,7 @@ save(geometry,'lon','lat','height','incidenceDeg','pairs','-v7');
 
 % Request: UTC time of each acquisition and where to cache ERA5 files.
 [times,sources] = phase_stamps.acquisitionTimes(cfg,ps.day);
-cache = cfg.era5_cache;
-if isempty(cache), cache = fullfile(prefdir,'PHASE','era5'); end
+cache = fullfile(prefdir,'PHASE','era5'); % per user, outside projects
 request = struct('geometry',geometry,'output',fullfile(workDir,tca), ...
     'wavelengthM',cfg.lambda,'acquisitionUtc',{times},'timeSources',{sources},'cache',cache);
 requestFile = fullfile(folder,'era5_request.json');

@@ -69,16 +69,37 @@
       <div id="error-banner" class="banner error hidden"></div>
 
       <div id="atmosphere-panel" class="hidden">
-          <section id="atmosphere-era5-help" class="form-card atmosphere-card hidden">
-            <h2>Set up ERA5 access</h2>
-            <ol><li><a href="https://cds.climate.copernicus.eu/profile" target="_blank" rel="noopener noreferrer">Open your CDS account</a> and copy your personal access token.</li>
-            <li><a href="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels?tab=download" target="_blank" rel="noopener noreferrer">Accept the ERA5 pressure-level dataset licence</a> in the CDS download form.</li>
-            <li>Paste the token below, then verify and save it.</li></ol>
-            <label for="atmosphere-cds-token">CDS personal access token</label>
-            <input id="atmosphere-cds-token" type="password" maxlength="1024" autocomplete="off" spellcheck="false" placeholder="Paste token (never stored in the project)" class="cds-token">
-            <div class="atmosphere-actions"><button id="atmosphere-cds-save" class="button primary">Verify and save token</button><button id="atmosphere-cds-test" class="button secondary">Test saved connection</button></div>
-            <p id="atmosphere-cds-status" role="status">Checking configuration…</p>
-            <p class="field-help">Credentials are saved only for your user account, outside projects and exports. An existing CDS configuration is also supported. Connection testing verifies authentication, not dataset licence acceptance or download completion.</p>
+          <section id="atmosphere-era5-help" class="form-card atmosphere-card era5-setup hidden" aria-labelledby="era5-title">
+            <div class="era5-head">
+              <div>
+                <h2 id="era5-title">ERA5 access</h2>
+                <p>ERA5 weather data come from the Copernicus Climate Data Store (CDS). A free CDS account and its API key are needed once per computer.</p>
+              </div>
+              <span id="atmosphere-cds-badge" class="era5-badge" data-state="checking">Checking…</span>
+            </div>
+            <ol class="era5-steps">
+              <li><span class="era5-step-number">1</span><div><strong>Copy your API key</strong><span><a href="https://cds.climate.copernicus.eu/profile" target="_blank" rel="noopener noreferrer">Open your CDS profile</a> (create an account if needed) and copy the API key.</span></div></li>
+              <li><span class="era5-step-number">2</span><div><strong>Accept the ERA5 licence</strong><span><a href="https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels?tab=download" target="_blank" rel="noopener noreferrer">Open the ERA5 pressure-level download form</a> and accept the licence at the bottom.</span></div></li>
+              <li><span class="era5-step-number">3</span><div><strong>Paste the key and verify it</strong><span>PHASE checks it with CDS before saving it. The first time it also installs the ERA5 Python packages.</span></div></li>
+            </ol>
+            <div class="era5-key">
+              <label class="field-label" for="atmosphere-cds-token">CDS API key</label>
+              <div class="era5-key-row">
+                <div class="era5-key-field">
+                  <input id="atmosphere-cds-token" type="password" maxlength="1024" autocomplete="off" spellcheck="false" placeholder="Paste your API key" class="cds-token">
+                  <button id="atmosphere-cds-reveal" class="era5-reveal" type="button" aria-pressed="false" aria-label="Show the API key">Show</button>
+                </div>
+                <button id="atmosphere-cds-save" class="button primary" type="button">Verify and save</button>
+                <button id="atmosphere-cds-test" class="button secondary" type="button">Test connection</button>
+              </div>
+            </div>
+            <ol id="atmosphere-cds-progress" class="run-stages era5-progress hidden" aria-label="ERA5 setup progress">
+              <li class="run-stage pending" data-cds-stage="packages"><span class="run-stage-mark"></span><span class="run-stage-text"><span class="run-stage-label">ERA5 Python packages</span><span class="run-stage-detail" data-cds-detail></span></span><time data-cds-time></time></li>
+              <li class="run-stage pending" data-cds-stage="verify"><span class="run-stage-mark"></span><span class="run-stage-text"><span class="run-stage-label">Check the API key with CDS</span><span class="run-stage-detail" data-cds-detail></span></span><time data-cds-time></time></li>
+              <li class="run-stage pending" data-cds-stage="save"><span class="run-stage-mark"></span><span class="run-stage-text"><span class="run-stage-label">Save it in your user profile</span><span class="run-stage-detail" data-cds-detail></span></span><time data-cds-time></time></li>
+            </ol>
+            <div id="atmosphere-cds-status" class="run-callout era5-callout" role="status"><span>Checking the configuration…</span></div>
+            <p class="field-help">The key stays in your user profile (~/.phase), never in projects, exports or logs. An existing CDS setup (~/.cdsapirc) also works. The check confirms the key, not the licence: ERA5 downloads fail until the licence is accepted.</p>
           </section>
         <section class="form-card atmosphere-card">
           <h2>Estimation and evaluation areas</h2>

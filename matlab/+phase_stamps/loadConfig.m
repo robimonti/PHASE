@@ -22,6 +22,8 @@ raw = load(matPath);
 cfg = raw;
 % Diagnostic maps now belong to the dedicated interactive results panel.
 if isfield(cfg,'export_grid_diagnostics'),cfg=rmfield(cfg,'export_grid_diagnostics');end
+% ERA5 files are always cached in the user profile (prefdir/PHASE/era5).
+if isfield(cfg,'era5_cache'),cfg=rmfield(cfg,'era5_cache');end
 defaultNames = fieldnames(defaults);
 for k = 1:numel(defaultNames)
     name = defaultNames{k};

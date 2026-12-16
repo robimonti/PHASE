@@ -4,8 +4,9 @@
  * Atmospheric correction panel of the PSI hub (shown under the
  * "Atmospheric correction" settings group).
  *
- * - ERA5 access: guided CDS token setup (CdsSetup <-> CdsSetupData). The
- *   token field is cleared as soon as the token is sent.
+ * - ERA5 access: guided CDS API key setup (CdsSetup <-> CdsSetupProgress,
+ *   CdsSetupData). The key field is cleared as soon as the key is sent; the
+ *   stages (packages, CDS check, save) show what is happening, with time.
  * - Areas: drawing of the linear estimation area and of the independent
  *   evaluation area (config fields atmosphere_estimation_polygon and
  *   atmosphere_validation_polygon), saved with the configuration.
@@ -61,6 +62,15 @@ class PhaseAtmosphereView {
     }));
     this.el("cds-save").onclick = () => this.cdsRequest("save");
     this.el("cds-test").onclick = () => this.cdsRequest("test");
+    this.el("cds-token").addEventListener("keydown", event => { if (event.key === "Enter") this.cdsRequest("save"); });
+    this.el("cds-reveal").onclick = () => {
+      const field = this.el("cds-token"), show = field.type === "password";
+      field.type = show ? "text" : "password";
+      this.el("cds-reveal").textContent = show ? "Hide" : "Show";
+      this.el("cds-reveal").setAttribute("aria-pressed", String(show));
+      this.el("cds-reveal").setAttribute("aria-label", show ? "Hide the API key" : "Show the API key");
+    };
+    this.cdsTimer = null;     // ticks the elapsed time of the active stage
 
     // Areas.
     this.el("role").onchange = () => { this.map.cancelDrawing(); this.drawAreas(); };
@@ -86,29 +96,130 @@ class PhaseAtmosphereView {
     this.el("layer").onchange = () => this.request("AtmosphereLoad");
   }
 
-  /** Save or test the CDS token (ACTION 'save', 'test' or 'status'). */
+  /** Save or test the CDS API key (ACTION 'save', 'test' or 'status'). */
   cdsRequest(action) {
-    if (this.cdsBusy || this.busy || this.running) return;
-    const token = this.el("cds-token").value;
-    this.el("cds-token").value = "";
-    if (action === "save" && !token.trim()) {
-      this.el("cds-status").textContent = "Paste your personal access token first.";
+    // Reading the status is always allowed; checks wait for other work.
+    if (this.cdsBusy || (action !== "status" && (this.busy || this.running))) return;
+    const field = this.el("cds-token");
+    const key = field.value.trim();
+    if (action === "save" && !key) {
+      this.cdsCallout("warning", "Paste your API key first", "Copy it from your CDS profile page (step 1).");
+      field.focus();
       return;
     }
+    field.value = "";
+    field.type = "password"; this.el("cds-reveal").textContent = "Show";
     this.cdsBusy = true;
     this.controls();
-    this.el("cds-status").textContent = action === "status" ? "Checking configuration…"
-      : "Verifying CDS authentication (the first time, PHASE also installs the ERA5 Python packages)…";
-    this.send("CdsSetup", action === "save" ? {action, token} : {action});
+    if (action === "status") {
+      this.cdsCallout("", "Checking the configuration…", "");
+    } else {
+      this.cdsStages(action);
+      this.cdsCallout("", action === "save" ? "Setting up ERA5 access…" : "Testing the connection…",
+        "Keep this page open. The first time, installing the Python packages can take a few minutes.");
+    }
+    this.send("CdsSetup", action === "save" ? {action, token: key} : {action});
   }
 
-  /** Show the answer of a CDS request. */
+  /** Reset the stage list for ACTION: the save stage only when saving. */
+  cdsStages(action) {
+    const list = this.el("cds-progress");
+    list.classList.remove("hidden");
+    list.querySelectorAll("[data-cds-stage]").forEach(item => {
+      const skipped = item.dataset.cdsStage === "save" && action !== "save";
+      item.className = `run-stage ${skipped ? "skipped" : "pending"}`;
+      item.querySelector("[data-cds-detail]").textContent = skipped ? "Not needed for a connection test" : "";
+      item.querySelector("[data-cds-time]").textContent = "";
+      item.dataset.started = "";
+    });
+    this.cdsStage("packages", "running", "Checking PyAPS, CDS API, NetCDF4 and SciPy");
+  }
+
+  /** Mark STAGE as STATE ('running', 'installing', 'done' or 'failed'). */
+  cdsStage(stage, state, detail) {
+    const item = this.el("cds-progress").querySelector(`[data-cds-stage="${stage}"]`);
+    if (!item) return;
+    const active = state === "running" || state === "installing";
+    item.className = `run-stage ${active ? "active" : state === "done" ? "done" : state === "failed" ? "failed" : "pending"}`;
+    if (detail !== undefined) item.querySelector("[data-cds-detail]").textContent = detail;
+    if (active && !item.dataset.started) item.dataset.started = String(Date.now());
+    if (!active && item.dataset.started) {
+      item.querySelector("[data-cds-time]").textContent = elapsedText(Date.now() - Number(item.dataset.started));
+    }
+    clearInterval(this.cdsTimer);
+    if (active) {
+      const tick = () => { item.querySelector("[data-cds-time]").textContent = elapsedText(Date.now() - Number(item.dataset.started)); };
+      tick(); this.cdsTimer = setInterval(tick, 1000);
+    }
+  }
+
+  /** Progress sent by MATLAB while it installs packages or asks CDS. */
+  cdsProgress(data) {
+    if (!data) return;
+    if (this.el("cds-progress").classList.contains("hidden")) this.cdsStages("save");
+    if (data.stage === "packages") {
+      const detail = data.state === "installing" ? `Installing (first time only): ${data.detail}`
+        : data.state === "done" ? "Installed and verified" : data.detail;
+      this.cdsStage("packages", data.state, detail);
+      if (data.state === "installing") this.cdsCallout("", "Installing the ERA5 Python packages…",
+        "First time only. This usually takes one to three minutes; the full pip output is in the MATLAB command window.");
+    } else if (data.stage === "verify") {
+      this.cdsStage("packages", "done", "Installed and verified");
+      this.cdsStage("verify", data.state, data.detail);
+      this.cdsCallout("", "Checking the API key with CDS…", "This needs an internet connection and takes a few seconds.");
+    }
+  }
+
+  /** Show the answer of a CDS request: badge, stages and callout. */
   cdsReceive(data) {
     this.cdsBusy = false;
     this.cdsChecked = true;
+    clearInterval(this.cdsTimer);
     this.el("cds-token").value = "";
-    this.el("cds-status").textContent = data?.message || "CDS setup unavailable.";
+    const ok = Boolean(data?.ok), configured = Boolean(data?.configured);
+    const source = data?.source || "";
+    const badge = this.el("cds-badge");
+    const progress = this.el("cds-progress");
+    const asked = !progress.classList.contains("hidden");
+    if (asked) {
+      if (ok) {
+        this.cdsStage("packages", "done", "Installed and verified");
+        this.cdsStage("verify", "done", "CDS accepted the key");
+        const save = progress.querySelector('[data-cds-stage="save"]');
+        if (!save.classList.contains("skipped")) this.cdsStage("save", "done", "Stored in ~/.phase, readable only by you");
+      } else {
+        const failed = data?.stage === "packages" ? "packages" : "verify";
+        this.cdsStage(failed, "failed", failed === "packages" ? "Installation failed" : "Not accepted");
+        const save = progress.querySelector('[data-cds-stage="save"]');
+        if (!save.classList.contains("skipped")) {
+          save.className = "run-stage skipped";
+          save.querySelector("[data-cds-detail]").textContent = "Nothing was saved";
+        }
+      }
+    }
+    if (ok && configured) {
+      badge.dataset.state = "ready"; badge.textContent = source === "cdsapirc" ? "Ready · existing CDS setup" : "Ready";
+      this.cdsCallout(asked ? "success" : "", asked ? "ERA5 access is ready" : (source === "cdsapirc" ? "Existing CDS setup found" : "API key saved"),
+        data?.message || "");
+    } else if (ok) {
+      badge.dataset.state = "missing"; badge.textContent = "Not set up";
+      this.cdsCallout("", "No API key yet", "Paste your CDS API key above, then choose Verify and save.");
+    } else {
+      badge.dataset.state = configured ? "ready" : "error"; badge.textContent = configured ? "Saved · check failed" : "Not set up";
+      this.cdsCallout("danger", data?.stage === "packages" ? "Python packages not installed" : "The API key was not accepted",
+        data?.message || "ERA5 setup unavailable.");
+    }
     this.controls();
+  }
+
+  /** Status callout: KIND '', 'success', 'warning' or 'danger'. */
+  cdsCallout(kind, title, text) {
+    const node = this.el("cds-status");
+    node.className = `run-callout era5-callout${kind ? ` ${kind}` : ""}`;
+    node.replaceChildren();
+    const heading = document.createElement("strong"); heading.textContent = title;
+    node.appendChild(heading);
+    if (text) { const body = document.createElement("span"); body.textContent = text; node.appendChild(body); }
   }
 
   /** Configuration field of the area being edited. */
@@ -187,7 +298,10 @@ class PhaseAtmosphereView {
   /** Enable the controls that make sense now. */
   controls() {
     const idle = !this.busy && !this.running && !this.cdsBusy;
-    for (const name of ["cds-token", "cds-save", "cds-test"]) this.el(name).disabled = !idle;
+    for (const name of ["cds-token", "cds-save", "cds-test", "cds-reveal"]) this.el(name).disabled = !idle;
+    const configured = this.el("cds-badge").dataset.state === "ready";
+    this.el("cds-test").classList.toggle("hidden", !configured);
+    this.el("cds-save").textContent = configured ? "Verify and replace" : "Verify and save";
     for (const name of ["draw", "finish", "clear", "load", "role"]) this.el(name).disabled = !idle;
     for (const name of ["compare", "export", "epoch", "layer"]) {
       this.el(name).disabled = !idle || !this.available || this.map.drawing;
@@ -322,4 +436,10 @@ function atmosphereChart(times, series, labels) {
     svg.appendChild(t);
   }
   return svg;
+}
+
+/** Elapsed time as "4 s" or "1 min 12 s". */
+function elapsedText(ms) {
+  const seconds = Math.max(0, Math.round(ms / 1000));
+  return seconds < 60 ? `${seconds} s` : `${Math.floor(seconds / 60)} min ${String(seconds % 60).padStart(2, "0")} s`;
 }

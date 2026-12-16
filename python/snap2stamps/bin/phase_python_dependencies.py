@@ -87,7 +87,7 @@ def ensure_geotiff(install=True):
 
 
 def check_era5():
-    """Import everything the ERA5 correction and the CDS token check use.
+    """Import everything the ERA5 correction and the CDS API key check use.
 
     PyAPS is pinned to 0.3.7 because PHASE replaces only its GRIB reader with
     the NetCDF adapter in python/atmosphere/era5_netcdf.py.

@@ -21,9 +21,21 @@
   acquisition-time provenance. Its Python packages are installed on first use,
   not by the installers or the updater. ERA5 errors name the cause (e.g. the
   dataset licence not accepted) without echoing CDS messages.
-- Added guided CDS token setup, authentication testing and per-user
-  credential storage; tokens are passed to Python over stdin and are never
-  saved in project configuration, exports or command arguments.
+- Added a guided ERA5 access card (CDS API key): the key is checked with CDS
+  before it is saved in the user profile, and the first-time installation of
+  the ERA5 Python packages and the CDS check are shown as live stages with
+  elapsed time and the latest pip line, followed by a clear outcome. Keys are
+  passed to Python over stdin and are never saved in project configuration,
+  exports, logs or command arguments.
+- Removed the ERA5 cache folder option: verified ERA5 files are always cached
+  per user (`prefdir/PHASE/era5`), outside projects. Older configurations that
+  still contain the option load unchanged.
+- Redesigned the interface on a shared design system: run monitor with stages,
+  project home with recent projects and AOI thumbnails, module lockups, filled
+  form fields, TS Points as a page (series of the listed points with their
+  mean and spread, rate per point, undo, chart cursor), rate histograms under
+  the TS Points and Reference area maps, and a figure gallery of PHASE Model
+  results.
 - Fixed the inverted stable-area exclusion mask in the pinned TRAIN linear
   estimator; retained the original least-squares model and an original-source
   backup.

@@ -180,7 +180,7 @@ States: hover (background shift, no movement), active (darker), focus-visible (r
 - Previous / Next at the bottom of configuration pages.
 
 ### Dialogs
-- Use MATLAB `uiconfirm` / `uialert` for blocking decisions (as today). HTML dialogs only for in-page tasks (e.g. CDS token), built on `<dialog>` with focus trap and `Escape` to close.
+- Use MATLAB `uiconfirm` / `uialert` for blocking decisions (as today). HTML dialogs only for in-page tasks (e.g. a confirmation inside a tool page), built on `<dialog>` with focus trap and `Escape` to close.
 - Title states the decision; primary button names the action ("Delete coreg folder"), not "OK".
 
 ### Status, progress, logs, errors
@@ -265,3 +265,12 @@ Check every screen with the preview's **Worst-case data** scenario (`scenario=st
 - `ui/shared/phase.css` is loaded first by every `index.html`; existing module variables are mapped to the new tokens during migration (e.g. `--blue: var(--phase-blue)`) so old rules keep working.
 - Verify new CSS features against the Chromium embedded in MATLAB R2023a before use.
 - Every UI change: preview harness + real MATLAB run on Windows and macOS; no change to MATLAB events or payloads.
+
+### ERA5 access card
+
+Long, blocking first-use work (pip installs, a remote check) is shown as a
+`.run-stages` list inside the card, fed by `CdsSetupProgress {stage, state,
+detail}` events from MATLAB, with a page-side elapsed timer (MATLAB is busy
+while pip runs, the page is not). The outcome is a `.run-callout` (success,
+warning or danger) and a status badge in the card header. Secrets are typed in
+a password field with a Show/Hide toggle and cleared as soon as they are sent.

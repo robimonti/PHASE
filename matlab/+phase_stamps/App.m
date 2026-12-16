@@ -206,7 +206,11 @@ classdef App < handle
                     case 'cdsopenlink'
                         obj.openCdsPage(payload);
                     case 'cdssetup'
-                        if obj.IsRunning, return; end
+                        if obj.IsRunning && ~strcmp(char(string(payload.action)),'status')
+                            sendEventToHTMLSource(obj.HTML,'CdsSetupData',struct('ok',false, ...
+                                'stage','verify','message','Wait for the processing to finish, then retry.'));
+                            return
+                        end
                         obj.cdsOperation(payload);
                     case {'atmosphereload','atmospherecompare','atmosphereexport'}
                         obj.atmosphereOperation(lower(name),payload);
@@ -321,7 +325,7 @@ classdef App < handle
                 error('PHASE_StaMPS:missingBrowseField', 'Browse action has no target field.');
             end
             fieldName = char(string(payload.field));
-            if ~any(strcmp(fieldName, {'installation_folder','project_path','era5_cache'}))
+            if ~any(strcmp(fieldName, {'installation_folder','project_path'}))
                 error('PHASE_StaMPS:invalidBrowseField', 'Unsupported path field: %s', fieldName);
             end
             startFolder = obj.WorkDir;
@@ -769,31 +773,47 @@ classdef App < handle
         end
 
         function cdsOperation(obj,payload)
-            %CDSOPERATION Save, test or report the Copernicus CDS token.
+            %CDSOPERATION Save, test or report the Copernicus CDS API key.
             %   PAYLOAD.action is status, save or test; PAYLOAD.token is the
-            %   token typed by the user (save only). The token goes to Python
-            %   through stdin and is never logged. Answers with CdsSetupData.
+            %   API key typed by the user (save only). The key goes to Python
+            %   through stdin and is never logged. Progress of the package
+            %   installation and of the CDS check goes to the page as
+            %   CdsSetupProgress; the answer is CdsSetupData.
             %
             %   See also phase_stamps.cdsSetup.
             action = char(string(payload.action));
             token = '';
             if isfield(payload,'token'), token = payload.token; end
+            progress = @(stage,state,detail) obj.sendCdsProgress(stage,state,detail);
             try
-                result = phase_stamps.cdsSetup(action,token);
+                result = phase_stamps.cdsSetup(action,token,progress);
             catch ME
-                % Errors raised here never contain the token. A failed
+                % Errors raised here never contain the key. A failed
                 % package installation goes to the log in full (pip output);
                 % anything else gets a generic hint.
                 if strcmp(ME.identifier,'PHASE:ERA5Dependencies')
                     obj.appendLog(ME.message);
-                    message = 'The ERA5 Python packages could not be installed: see the log.';
+                    message = ['The ERA5 Python packages could not be installed. ' ...
+                        'Check your internet connection; the pip output is in Run monitor.'];
+                    stage = 'packages';
                 else
-                    message = 'CDS setup could not be completed. Check Python and user-profile permissions.';
+                    message = 'The setup could not be completed. Check Python and the permissions of your user profile.';
+                    stage = 'verify';
                 end
-                result = struct('ok',false,'message',message);
+                result = struct('ok',false,'stage',stage,'message',message);
             end
             clear token payload
             sendEventToHTMLSource(obj.HTML,'CdsSetupData',result);
+        end
+
+        function sendCdsProgress(obj,stage,state,detail)
+            %SENDCDSPROGRESS Tell the page how the ERA5 setup is going.
+            try
+                sendEventToHTMLSource(obj.HTML,'CdsSetupProgress', ...
+                    struct('stage',stage,'state',state,'detail',char(string(detail))));
+                drawnow limitrate
+            catch
+            end
         end
 
         function openCdsPage(~,payload)

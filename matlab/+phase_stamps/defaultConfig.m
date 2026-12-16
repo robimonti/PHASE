@@ -68,7 +68,6 @@ cfg.tropo_method = 'a_gacos';
 cfg.atmosphere_comparison = false;
 cfg.atmosphere_estimation_polygon = zeros(0,2); % [lon lat] vertices; empty = whole AOI
 cfg.atmosphere_validation_polygon = zeros(0,2); % [lon lat] vertices; empty = no evaluation
-cfg.era5_cache = ''; % Empty: per-user ERA5 cache, outside the project.
 
 cfg.select_reest_gamma_flag = 'y';
 cfg.drop_ifg_index = '[]';
