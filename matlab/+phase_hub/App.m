@@ -635,7 +635,10 @@ classdef App < handle
             if installed
                 titleText='Update installed';icon='success';
                 message=sprintf('PHASE %s is ready. Your project has been reopened.',result.tag);
-                if isempty(obj.ProjectRoot),message=sprintf('PHASE %s is ready.',result.tag);end
+                if isempty(obj.ProjectRoot)
+                    message=sprintf('PHASE %s is ready.',result.tag);
+                    if ~isempty(result.project),message=[message ' The previous project is no longer available; choose it from the project page.'];end
+                end
             else
                 titleText='PHASE update';icon='error';
                 message=sprintf('%s\n\nRestart log: %s',result.message,result.log);

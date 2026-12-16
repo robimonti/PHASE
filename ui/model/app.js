@@ -22,9 +22,9 @@ const ModelUI = {
 /** uihtml entry point: connect the MATLAB bridge and request the first state. */
 function setup(htmlComponent) {
   ModelUI.bridge = htmlComponent;
-  htmlComponent.addEventListener("SaveForRestart", () => {
+  htmlComponent.addEventListener("SaveForRestart", event => {
     collectVisibleForm(false);
-    send("SaveForRestart", { ...payload(), dirty: Boolean(ModelUI.localDirty || ModelUI.state?.dirty) });
+    send("SaveForRestart", { ...payload(), requestId: event.Data.requestId, dirty: Boolean(ModelUI.localDirty || ModelUI.state?.dirty) });
   });
   htmlComponent.addEventListener("DataChanged", () => receiveState(htmlComponent.Data));
   htmlComponent.addEventListener("PhaseLog", event => appendLog(event.Data));

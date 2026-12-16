@@ -35,9 +35,9 @@ const PhaseUI = {
 /** uihtml entry point: connect the MATLAB bridge and request the first state. */
 function setup(htmlComponent) {
   PhaseUI.bridge = htmlComponent;
-  htmlComponent.addEventListener("SaveForRestart", () => {
+  htmlComponent.addEventListener("SaveForRestart", event => {
     collectVisibleForm();
-    send("SaveForRestart", { ...payload(), dirty: Boolean(PhaseUI.localDirty) });
+    send("SaveForRestart", { ...payload(), requestId: event.Data.requestId, dirty: Boolean(PhaseUI.localDirty) });
   });
   htmlComponent.addEventListener("DataChanged", () => receiveState(htmlComponent.Data));
   htmlComponent.addEventListener("PhaseLog", event => appendLog(event.Data));

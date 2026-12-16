@@ -25,6 +25,7 @@ classdef App < handle
     properties (SetAccess = private)
         IsPageReady = false     % True once the HTML page has reported Ready
         RestartSaveState = ''   % Acknowledgement from the live HTML page
+        RestartSaveToken = ''   % Reject replies from a cancelled/older request
         RestartSaveError = ''   % Validation error; restart must remain cancelled
         % --- User interface ---------------------------------------------
         UIFigure                % Figure hosting the interface
@@ -176,12 +177,14 @@ classdef App < handle
             end
             if ~obj.IsPageReady,return;end
             obj.RestartSaveState='waiting';obj.RestartSaveError='';
-            sendEventToHTMLSource(obj.HTML,'SaveForRestart',struct());
+            obj.RestartSaveToken=char(java.util.UUID.randomUUID());
+            sendEventToHTMLSource(obj.HTML,'SaveForRestart',struct('requestId',obj.RestartSaveToken));
             started=tic;
             while strcmp(obj.RestartSaveState,'waiting')&&toc(started)<10
                 drawnow;pause(0.02);
             end
             if ~strcmp(obj.RestartSaveState,'saved')
+                obj.RestartSaveState='failed';obj.RestartSaveToken='';
                 detail=obj.RestartSaveError;
                 if isempty(detail),detail='The page did not confirm its settings were saved.';end
                 error('PHASE:RestartSaveFailed','%s MATLAB has not been closed.',detail);
@@ -227,6 +230,8 @@ classdef App < handle
                 payload = event.HTMLEventData;
                 switch name
                     case 'saveforrestart'
+                        if ~strcmp(obj.RestartSaveState,'waiting')||~isfield(payload,'requestId')|| ...
+                                ~strcmp(char(payload.requestId),obj.RestartSaveToken),return;end
                         try
                             dirty=isfield(payload,'dirty')&&logical(payload.dirty);
                             if dirty||obj.IsDirty,obj.saveFromPayload(payload);end
