@@ -33,7 +33,7 @@ def write_json(path, value):
     """Atomically publish worker status without exposing partial JSON."""
     path = Path(path)
     temporary = path.with_suffix('.tmp')
-    temporary.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding='utf-8')
+    temporary.write_text(json.dumps(value, ensure_ascii=True, indent=2), encoding='utf-8')
     os.replace(temporary, path)
 
 
@@ -139,6 +139,7 @@ def prepare(prefix, parent_pid, project):
         process = subprocess.Popen([sys.executable, str(job / 'restart_phase.py'), 'run',
                                     '--request', str(job / 'request.json')], cwd=prefix,
                                    stdin=subprocess.DEVNULL, stdout=stream, stderr=stream,
+                                   env=dict(os.environ, PYTHONIOENCODING='utf-8'),
                                    **detached_options())
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
@@ -246,12 +247,12 @@ def main():
     args = parser.parse_args()
     try:
         if args.action == 'prepare':
-            print(json.dumps(prepare(args.prefix, args.pid, args.project), ensure_ascii=False))
+            print(json.dumps(prepare(args.prefix, args.pid, args.project), ensure_ascii=True))
         else:
             run_job(read_json(args.request))
         return 0
     except Exception as error:
-        print(json.dumps({'error': str(error)}, ensure_ascii=False))
+        print(json.dumps({'error': str(error)}, ensure_ascii=True))
         return 1
 
 
