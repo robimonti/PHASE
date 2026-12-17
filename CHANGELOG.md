@@ -1,6 +1,6 @@
 # Changelog
 
-## v7.6.0 — Unreleased
+## v7.6.0 — 2026-12-17
 
 - Line-of-sight geometry in the exports, the first step towards combining
   ascending and descending datasets:
@@ -97,14 +97,18 @@
   PS map of Displacement Modeling takes the orbit from the export's
   geometry, so descending datasets are no longer drawn as "no orbit".
 - Review fixes before release:
-  - Combine geometries: the standard deviations of the combined series are
-    conservative. The models give no covariance between epochs, so the
-    displacement referenced to the first common epoch gets the variance
-    s(t)² + s(t0)² of each model, an upper bound for positively
-    correlated (smooth) series; the first epoch is exactly 0 ± 0. Before,
-    the first epoch was 0 with a non-zero standard deviation. The method is
-    written in `combination.json`. Rigorous propagation with the temporal
-    covariance of the models is planned for 7.6.1.
+  - Full conditional covariance propagation for Automatic/Custom DET/STC,
+    1D/2D: model runs export predictionCovariance.mat with the coefficient
+    or collocation factors of the existing estimator. Combine geometries
+    applies the actual spatial/time interpolation and reference subtraction
+    to the joint covariance, retaining cross-node/cross-epoch terms. The
+    first epoch is exactly 0 ± 0; velocity errors use the full temporal
+    covariance. Different acquisition datasets are assumed independent.
+    Earlier model runs without covariance factors must be rerun before
+    combining. No conservative marginal-variance approximation is used.
+  - Unknown antenna side blocks combination until the user explicitly
+    confirms Right-looking or Left-looking for that model; the choice is
+    recorded. Verified SNAP antenna_pointing remains automatic.
   - Combine geometries requires a verified common reference area: models
     with different reference areas, or with the whole processed area or an
     unknown reference, are refused unless "Combine although the reference

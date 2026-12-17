@@ -29,14 +29,31 @@ if numel(models) < 2
     return
 end
 first = models{1};
-for k=1:numel(models)
-    m=models{k};
-    if ~isfield(m,'covariance') || ~isfield(m.covariance,'sampleCount') || m.covariance.sampleCount~=numel(m.displacement)
-        report=add(report,'error',sprintf('%s has no complete prediction covariance. Rerun Displacement Modeling with PHASE 7.6.0 or later.',m.label));
+% Covariance-free legacy results cannot silently fall back to marginal errors.
+sourceKeys = cell(1, numel(models));
+for k = 1:numel(models)
+    model = models{k};
+    if ~isfield(model, 'covariance') || ~isfield(model.covariance, 'sampleCount') || ...
+            model.covariance.sampleCount ~= numel(model.displacement)
+        report = add(report, 'error', sprintf( ...
+            '%s has no complete prediction covariance. Rerun Displacement Modeling with PHASE 7.6.0 or later.', model.label));
     end
-    if ~isfield(m,'lookSideVerified') || ~m.lookSideVerified
-        report=add(report,'error',sprintf('%s: the antenna look side is not verified. Select and confirm Right-looking or Left-looking for this model.',m.label));
+    if ~isfield(model, 'lookSideVerified') || ~model.lookSideVerified
+        report = add(report, 'error', sprintf( ...
+            '%s: the antenna look side is not verified. Select Right-looking or Left-looking for this model.', model.label));
     end
+    source = char(string(model.sourceExport));
+    if ~isempty(source)
+        source = char(java.io.File(source).getCanonicalPath());
+        if ispc
+            source = lower(source);
+        end
+        if any(strcmp(sourceKeys(1:k-1), source))
+            report = add(report, 'error', ['Two models use the same source export. ' ...
+                'Different fits of the same observations are not independent acquisition datasets.']);
+        end
+    end
+    sourceKeys{k} = source;
 end
 
 % Same kind of model and the same projection.

@@ -19,11 +19,17 @@ end
 loaded = load(file,'modelSeries');
 model = loaded.modelSeries;
 model.folder = outputFolder;
-if isfield(model,'covarianceFile') && isfile(fullfile(outputFolder,'files','mat',model.covarianceFile))
-    factors=load(fullfile(outputFolder,'files','mat',model.covarianceFile),'predictionCovariance');
-    model.covariance=factors.predictionCovariance;
+% Keep factors separate from the compact model-series metadata on disk.
+if isfield(model, 'covarianceFile')
+    covariancePath = fullfile(outputFolder, 'files', 'mat', model.covarianceFile);
+    if isfile(covariancePath)
+        factors = load(covariancePath, 'predictionCovariance');
+        model.covariance = factors.predictionCovariance;
+    end
 end
-if ~isfield(model,'lookSideVerified'),model.lookSideVerified=false;end
+if ~isfield(model, 'lookSideVerified')
+    model.lookSideVerified = false;
+end
 [parent,model.name] = fileparts(outputFolder);
 model.project = '';
 try

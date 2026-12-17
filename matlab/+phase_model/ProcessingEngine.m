@@ -1457,14 +1457,18 @@ classdef ProcessingEngine < dynamicprops
                 else
                     modelSeries.quantity = 'line-of-sight displacement';
                 end
-                if exist('predictionCovariance','var') && isfield(predictionCovariance,'sampleCount')
-                    if predictionCovariance.sampleCount~=numel(displAOI_FIN)
-                        error('PHASE:CovarianceShape','Prediction covariance does not match model output.');
+                % Retain complete error factors beside the compact output-series file.
+                if exist('predictionCovariance', 'var') && isfield(predictionCovariance, 'sampleCount')
+                    if predictionCovariance.sampleCount ~= numel(displAOI_FIN)
+                        error('PHASE:CovarianceShape', ...
+                            'Prediction covariance does not match model output.');
                     end
-                    save(fullfile(filesDir,'mat','predictionCovariance.mat'),'predictionCovariance','-v7.3');
-                    modelSeries.covarianceFile='predictionCovariance.mat';
+                    save(fullfile(filesDir, 'mat', 'predictionCovariance.mat'), ...
+                        'predictionCovariance', '-v7.3');
+                    modelSeries.covarianceFile = 'predictionCovariance.mat';
                 end
-                modelSeries.lookSideVerified=isfield(geometryIN,'lookSideVerified') && geometryIN.lookSideVerified;
+                modelSeries.lookSideVerified = isfield(geometryIN, 'lookSideVerified') ...
+                    && geometryIN.lookSideVerified;
                 save(fullfile(filesDir, 'mat', 'modelSeries.mat'), 'modelSeries');
 
                 % - 7.10b) Line-of-sight geometry of the output points, the
