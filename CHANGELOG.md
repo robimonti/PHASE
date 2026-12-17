@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- Update restart: the worker's Python runs isolated (`-I`) and without the
+  `PYTHON*` variables a MATLAB session may carry, and only its JSON reply is
+  read, so start-up messages no longer break the handshake. When the
+  automatic restart still cannot be prepared, PHASE offers to close MATLAB:
+  the downloaded update is installed the next time PHASE starts. The error
+  now quotes what the worker printed.
+- SNAP memory guard: on machines with more than 16 GiB of RAM it only caps
+  the tile cache (`-c`) at 70 % of the GPT heap, as SNAP recommends, and the
+  threads (`-q`) at the number of cores; it no longer adds `-x`. Smaller
+  machines keep the conservative guard. `PHASE_SNAP_MEMORY_GUARD=off`
+  disables it. Each change is logged with its reason.
+- Preprocessing: clearer SAR tracks. The top bar shows the active track
+  (a selector only with two or more), "+ Add track" opens a dialog that
+  explains what a track is and the three steps that follow, and a new,
+  empty track shows what to do next until its images arrive.
+
 ## v7.6.0 — 2026-12-17
 
 - Line-of-sight geometry in the exports, the first step towards combining

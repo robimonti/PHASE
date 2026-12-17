@@ -614,7 +614,7 @@ classdef App < handle
             end
             progress=uiprogressdlg(obj.UIFigure,'Title','Restart PHASE', ...
                 'Message','Saving PHASE settings and preparing restart...','Indeterminate','on');
-            cleanup=onCleanup(@()delete(progress)); %#ok<NASGU>
+            cleanup=onCleanup(@()delete(progress));
             apps={obj.PreprocessingApp,obj.StampsApp,obj.ModelApp};
             for k=1:numel(apps)
                 if ~isempty(apps{k})&&isvalid(apps{k}),apps{k}.saveForRestart();end
@@ -622,7 +622,23 @@ classdef App < handle
             if obj.hasActiveWork()
                 error('PHASE:RestartBusy','An operation started while restart was being prepared. MATLAB has not been closed.');
             end
-            phase_hub.scheduleRestart(obj.InstallRoot,obj.ProjectRoot);
+            try
+                phase_hub.scheduleRestart(obj.InstallRoot,obj.ProjectRoot);
+            catch ME
+                % The staged update is applied by the PHASE launcher at the
+                % next start, so closing MATLAB still installs it. Only the
+                % automatic reopening is lost.
+                delete(progress);
+                choice=uiconfirm(obj.UIFigure,sprintf([ ...
+                    'PHASE could not prepare the automatic restart:\n%s\n\n' ...
+                    'The update stays downloaded and verified. It is installed the next ' ...
+                    'time PHASE starts. Close MATLAB now, then open PHASE from its shortcut.'], ...
+                    ME.message),'Install at next start', ...
+                    'Options',{'Close MATLAB','Later'}, ...
+                    'DefaultOption','Close MATLAB','CancelOption','Later','Icon','warning');
+                if strcmp(choice,'Close MATLAB'),quit;end
+                return
+            end
             % quit respects MATLAB finish.m; the worker times out without
             % replacing files when the user cancels or MATLAB does not exit.
             quit;

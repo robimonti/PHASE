@@ -70,6 +70,23 @@ def pid_alive(pid):
         return True
 
 
+def clean_environment():
+    """Child environment without the Python settings MATLAB may have injected.
+
+    An in-process MATLAB Python (pyenv) can leave PYTHONHOME/PYTHONPATH in
+    the session environment; another interpreter then starts with the wrong
+    standard library or prints start-up errors instead of the JSON reply.
+    """
+    environment = {key: value for key, value in os.environ.items()
+                   if key.upper() not in PYTHON_VARIABLES}
+    environment['PYTHONIOENCODING'] = 'utf-8'
+    return environment
+
+
+PYTHON_VARIABLES = ('PYTHONHOME', 'PYTHONPATH', 'PYTHONSTARTUP', 'PYTHONUSERBASE',
+                    'PYTHONEXECUTABLE', 'PYTHONNOUSERSITE')
+
+
 def detached_options():
     """Detach the worker from MATLAB's lifetime and console on each platform."""
     if os.name == 'nt':
@@ -136,12 +153,12 @@ def prepare(prefix, parent_pid, project):
     write_json(job / 'request.json', request)
     log = job / 'restart.log'
     with log.open('ab') as stream:
-        process = subprocess.Popen([sys.executable, str(job / 'restart_phase.py'), 'run',
+        process = subprocess.Popen([sys.executable, '-I', str(job / 'restart_phase.py'), 'run',
                                     '--request', str(job / 'request.json')], cwd=prefix,
                                    stdin=subprocess.DEVNULL, stdout=stream, stderr=stream,
-                                   env=dict(os.environ, PYTHONIOENCODING='utf-8'),
-                                   **detached_options())
-    deadline = time.monotonic() + 10
+                                   env=clean_environment(), **detached_options())
+    # Antivirus scanning of the freshly copied worker can delay its start.
+    deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
         if (job / 'ready.json').is_file():
             ready = read_json(job / 'ready.json')
@@ -161,7 +178,7 @@ def launch(prefix, log):
                if os.name == 'nt' else detached_options())
     with Path(log).open('ab') as stream:
         child = subprocess.Popen(launcher_command(prefix), cwd=prefix, stdin=subprocess.DEVNULL,
-                                 stdout=stream, stderr=stream, **options)
+                                 stdout=stream, stderr=stream, env=clean_environment(), **options)
     print('PHASE launcher started: PID ' + str(child.pid), flush=True)
     time.sleep(1)
     status = child.poll()

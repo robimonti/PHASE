@@ -258,5 +258,12 @@
 .track-dialog h2 { margin: 0 0 var(--space-2); font: 600 15px/20px var(--font-ui); }
 .track-dialog p { margin: 0 0 var(--space-4); color: var(--text-secondary); font: 400 12px/17px var(--font-ui); }
 .track-dialog .field { display: grid; gap: 6px; margin-bottom: var(--space-4); }
+.track-dialog { width: min(520px, 92vw); }
+.track-intro p { margin-bottom: var(--space-3); }
+.track-intro em { font-style: normal; color: var(--text); }
+.track-steps { margin: 0 0 var(--space-3); padding-left: 18px; display: grid; gap: var(--space-2); color: var(--text-secondary); font: 400 12px/17px var(--font-ui); }
+.track-steps strong { color: var(--text); font-weight: 600; }
+.track-dialog p.track-hint { margin-bottom: var(--space-4); color: var(--text-tertiary); }
+.track-single { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 var(--space-2) 0 0; color: var(--text); font: 500 12px/26px var(--font-ui); }
 .track-dialog .field-description { color: var(--text-tertiary); font: var(--type-caption); }
 .track-dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }

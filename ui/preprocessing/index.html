@@ -18,11 +18,12 @@
     <header class="topbar">
       <div class="topbar-center">
         <div id="track-control" class="track-control hidden">
-          <label class="path-label" for="track-select">SAR track</label>
+          <label class="path-label" for="track-select" title="A track is one orbit or sensor of this area, for example ascending or descending">SAR track · orbit</label>
           <div class="track-row">
-            <select id="track-select" aria-label="SAR track"></select>
-            <button id="track-add" class="button ghost compact" type="button" title="Add an orbit or sensor of the same area">Add track…</button>
-            <button id="track-rename" class="button ghost compact hidden" type="button">Rename…</button>
+            <select id="track-select" aria-label="Active SAR track"></select>
+            <span id="track-single" class="track-single hidden"></span>
+            <button id="track-add" class="button ghost compact" type="button" title="Process another orbit or sensor of this area, for example descending as well as ascending">+ Add track</button>
+            <button id="track-rename" class="button ghost compact hidden" type="button" title="Rename the active track">Rename</button>
           </div>
         </div>
         <div class="workdir-block">
@@ -41,16 +42,24 @@
 
     <dialog id="track-dialog" class="track-dialog" aria-labelledby="track-dialog-title">
       <form method="dialog" id="track-form">
-        <h2 id="track-dialog-title">Add a SAR track</h2>
-        <p id="track-dialog-text">A project covers one area. Each track (an orbit or a sensor) has its own image stack; StaMPS datasets and models of every track stay in this project, ready to be combined. The new track starts from this track's settings.</p>
-        <label class="field" id="track-current-row"><span class="field-label-row"><span>Name of the current data</span></span>
-          <input id="track-current-name" type="text" value="Track 1" autocomplete="off">
-          <span class="field-description">The images and results already in this project become this track. No file is moved.</span></label>
-        <label class="field"><span class="field-label-row"><span id="track-name-label">New track name</span></span>
-          <input id="track-name" type="text" placeholder="e.g. S1 descending 168" autocomplete="off"></label>
+        <h2 id="track-dialog-title">Add another track</h2>
+        <div id="track-dialog-text" class="track-intro">
+          <p>A track is the image stack of one orbit or sensor over this area, for example <em>ascending 15</em> and <em>descending 168</em>. Each track is processed on its own; their models are then combined into east–west and vertical motion.</p>
+          <ol class="track-steps">
+            <li><strong>Name the tracks</strong> below. Nothing is moved or deleted.</li>
+            <li><strong>PHASE switches to the new, empty track.</strong> Import or download its images and run Preprocessing and StaMPS as usual. The settings are copied from the current track; the master image is chosen again.</li>
+            <li><strong>Model each track</strong> with the same AOI and grid, then use <em>Combine geometries</em> in Displacement Modeling.</li>
+          </ol>
+          <p class="track-hint">Switch between tracks at any time with the selector at the top.</p>
+        </div>
+        <label class="field" id="track-current-row"><span class="field-label-row"><span>Images already in this project</span></span>
+          <input id="track-current-name" type="text" placeholder="e.g. S1 ascending 15" autocomplete="off">
+          <span class="field-description">Name of the track you have processed so far (Track 1 if empty).</span></label>
+        <label class="field"><span class="field-label-row"><span id="track-name-label">New track</span></span>
+          <input id="track-name" type="text" placeholder="e.g. S1 descending 168" autocomplete="off" required></label>
         <div class="track-dialog-actions">
           <button id="track-cancel" class="button ghost" type="button">Cancel</button>
-          <button id="track-confirm" class="button primary" type="submit">Add track</button>
+          <button id="track-confirm" class="button primary" type="submit">Add and switch</button>
         </div>
       </form>
     </dialog>
@@ -85,6 +94,9 @@
       <div id="dirty-banner" class="banner warning hidden">
         <div><strong>Unsaved changes</strong><span>Start preprocessing will save the visible configuration automatically.</span></div>
         <button id="banner-save" type="button">Save now</button>
+      </div>
+      <div id="track-banner" class="banner info hidden">
+        <div><strong id="track-banner-title">New track</strong><span>No images yet. Import or download the images of this orbit, then run preprocessing as usual. The other tracks are unchanged; switch to them from the selector at the top.</span></div>
       </div>
       <div id="error-banner" class="banner error hidden"></div>
 

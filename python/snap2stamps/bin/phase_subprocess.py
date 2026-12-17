@@ -84,34 +84,56 @@ def _physical_memory():
     return 8 * 1024 ** 3  # Conservative fallback if RAM cannot be queried.
 
 
-def _gpt_heap_bytes(gpt):
-    """GPT -Xmx heap from gpt.vmoptions (5 GiB by default)."""
+def _gpt_heap_bytes(gpt, physical):
+    """GPT -Xmx heap from gpt.vmoptions; the JVM default (1/4 of RAM) if unset."""
     options = Path(str(gpt)).with_name("gpt.vmoptions")
     try:
         content = options.read_text(encoding="utf-8", errors="replace")
     except OSError:
-        return 5 * 1024 ** 3
+        content = ""
     values = re.findall(r"(?m)^\s*-Xmx\s*(\d+(?:\.\d+)?\s*[KMG])\s*$", content, re.I)
-    return (_size_bytes(values[-1]) if values else None) or 5 * 1024 ** 3
+    heap = _size_bytes(values[-1]) if values else None
+    return min(heap or physical // 4, physical)
 
 
-def safe_gpt_command(command, physical_bytes=None, heap_bytes=None):
-    """Keep tile cache and concurrency below the device's SNAP memory budget.
+# Up to this much RAM the original conservative guard applies: these are
+# the laptops on which SNAP exhausted memory next to MATLAB.
+SMALL_MACHINE_BYTES = 16 * 1024 ** 3
+# SNAP's own guidance: tile cache about 70 % of the GPT heap.
+CACHE_SHARE_OF_HEAP = 0.70
 
-    The PHASE project configuration is not rewritten; the effective values are
-    logged for each GPT invocation. This changes performance, not processing
-    operators or scientific parameters.
+
+def safe_gpt_command(command, physical_bytes=None, heap_bytes=None, cpu_count=None):
+    """Keep GPT tile cache and threads within what the device can hold.
+
+    On machines with more than 16 GiB of RAM only impossible requests are
+    corrected: a tile cache above 70 % of the GPT heap (it would end in an
+    out-of-memory error) and more threads than processor cores. On smaller
+    machines the cache, threads and tile clearing (-x) stay conservative.
+    PHASE_SNAP_MEMORY_GUARD=off disables every change. The PHASE project
+    configuration is not rewritten; each change is logged. This changes
+    performance, not processing operators or scientific parameters.
     """
     adjusted = list(command)
     if not adjusted or Path(str(adjusted[0])).name.lower() not in {"gpt", "gpt.exe", "gpt.bat"}:
         return adjusted, ""
+    if os.environ.get("PHASE_SNAP_MEMORY_GUARD", "").strip().lower() in {"off", "0", "false", "no"}:
+        return adjusted, ""
     physical = physical_bytes if physical_bytes is not None else _physical_memory()
-    heap = heap_bytes if heap_bytes is not None else _gpt_heap_bytes(adjusted[0])
+    heap = heap_bytes if heap_bytes is not None else _gpt_heap_bytes(adjusted[0], physical)
+    cores = cpu_count if cpu_count is not None else (os.cpu_count() or 4)
     mebibyte = 1024 ** 2
-    budget = min(int(physical * 0.08), int(heap * 0.20))
-    safe_mebibytes = max(128, 2 ** max(7, (budget // mebibyte).bit_length() - 1))
+    small = physical <= SMALL_MACHINE_BYTES
+    if small:
+        budget = min(int(physical * 0.08), int(heap * 0.20))
+        safe_mebibytes = max(128, 2 ** max(7, (budget // mebibyte).bit_length() - 1))
+        safe_threads = min(cores, 2 if physical <= 12 * 1024 ** 3 else 4)
+        reason = "%d GiB RAM" % round(physical / 1024 ** 3)
+    else:
+        safe_mebibytes = max(128, int(heap * CACHE_SHARE_OF_HEAP) // mebibyte)
+        safe_threads = max(1, cores)
+        reason = "70%% of GPT heap %d GiB" % round(heap / 1024 ** 3)
     safe_cache = safe_mebibytes * mebibyte
-    safe_threads = 2 if physical <= 12 * 1024 ** 3 else 4 if physical <= 24 * 1024 ** 3 else 8
     changes = []
     for flag in ("-c", "-q"):
         if flag not in adjusted:
@@ -132,8 +154,9 @@ def safe_gpt_command(command, physical_bytes=None, heap_bytes=None):
             if requested > safe_threads:
                 adjusted[index] = str(safe_threads)
         if str(adjusted[index]) != original:
-            changes.append("%s %s → %s" % (flag, original, adjusted[index]))
-    if "-x" not in adjusted:
+            limit = reason if flag == "-c" else "%d cores" % cores if not small else reason
+            changes.append("%s %s → %s (%s)" % (flag, original, adjusted[index], limit))
+    if small and "-x" not in adjusted:
         adjusted.append("-x")
         changes.append("-x (clear completed tile rows)")
     notice = "PHASE SNAP memory guard: " + ", ".join(changes) if changes else ""

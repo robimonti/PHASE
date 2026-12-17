@@ -1086,15 +1086,24 @@ function renderTracks() {
   byId("track-control").classList.toggle("hidden", !tracks.available);
   const list = asArray(tracks.list);
   const busy = Boolean(PhaseUI.state?.running) || Boolean(PhaseUI.state?.transfer?.active) || Boolean(PhaseUI.state?.update?.busy);
+  // A selector only when there is something to choose; otherwise the name.
   const select = byId("track-select");
-  select.innerHTML = list.length
-    ? list.map(track => `<option value="${escapeHtml(track.id)}">${escapeHtml(track.name)}</option>`).join("")
-    : `<option value="">Single track</option>`;
+  const several = list.length > 1;
+  select.classList.toggle("hidden", !several);
+  select.innerHTML = list.map(track => `<option value="${escapeHtml(track.id)}">${escapeHtml(track.name)}</option>`).join("");
   select.value = tracks.active || "";
-  select.disabled = busy || list.length < 2;
+  select.disabled = busy;
+  const active = list.find(track => track.id === tracks.active);
+  const single = byId("track-single");
+  single.classList.toggle("hidden", several);
+  single.textContent = active?.name || "One track";
   byId("track-add").disabled = busy;
   byId("track-rename").classList.toggle("hidden", !list.length);
   byId("track-rename").disabled = busy;
+  // A new track starts empty: say what to do next until it has images.
+  const empty = several && asArray(PhaseUI.state?.slaves).length === 0 && !PhaseUI.state?.running;
+  byId("track-banner").classList.toggle("hidden", !empty);
+  byId("track-banner-title").textContent = `Track ${active?.name || ""}`.trim();
 }
 
 /** Open the track dialog to add a track or rename the active one. */
@@ -1104,13 +1113,13 @@ function openTrackDialog(mode) {
   const dialog = byId("track-dialog");
   dialog.dataset.mode = mode;
   const adding = mode === "add";
-  byId("track-dialog-title").textContent = adding ? "Add a SAR track" : "Rename the track";
+  byId("track-dialog-title").textContent = adding ? "Add another track" : "Rename the track";
   byId("track-dialog-text").classList.toggle("hidden", !adding);
   byId("track-current-row").classList.toggle("hidden", !adding || list.length > 0);
-  byId("track-name-label").textContent = adding ? "New track name" : "Track name";
+  byId("track-name-label").textContent = adding ? "New track" : "Track name";
   const active = list.find(track => track.id === tracks.active);
   byId("track-name").value = adding ? "" : (active?.name || "");
-  byId("track-confirm").textContent = adding ? "Add track" : "Rename";
+  byId("track-confirm").textContent = adding ? "Add and switch" : "Rename";
   dialog.showModal();
   byId("track-name").focus();
 }
