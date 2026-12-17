@@ -78,13 +78,10 @@ def clean_environment():
     standard library or prints start-up errors instead of the JSON reply.
     """
     environment = {key: value for key, value in os.environ.items()
-                   if key.upper() not in PYTHON_VARIABLES}
+                   if not key.upper().startswith('PYTHON')}
     environment['PYTHONIOENCODING'] = 'utf-8'
     return environment
 
-
-PYTHON_VARIABLES = ('PYTHONHOME', 'PYTHONPATH', 'PYTHONSTARTUP', 'PYTHONUSERBASE',
-                    'PYTHONEXECUTABLE', 'PYTHONNOUSERSITE')
 
 
 def detached_options():
