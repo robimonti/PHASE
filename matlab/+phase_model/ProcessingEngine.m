@@ -379,6 +379,11 @@ classdef ProcessingEngine < dynamicprops
                 PSidIN = seriesIN.pointId;
                 lonlatIN = [seriesIN.lon, seriesIN.lat];
 
+                % Line-of-sight geometry of the input PS (incidence and
+                % heading), carried to the outputs; never required.
+                geometryIN = phase_project.readSeriesGeometry(filepathIN, seriesIN);
+                fprintf('%s\n', geometryIN.message);
+
 
                 % - 2.2) Import the shapefile of the AOI
                 % Loaded later by phase_model.readAoiShapefile so the
@@ -388,6 +393,19 @@ classdef ProcessingEngine < dynamicprops
                 % - 2.3) Reference area of the displacements: the one of a
                 % re-referenced export (its _series.json), else the StaMPS one
                 [folderIN, filenameIN, ~] = fileparts(filepathIN);
+                % Figures and reports name the modelled quantity: line of
+                % sight, or east, north or up for combined series.
+                inputMeta = phase_stamps.seriesMetadata(folderIN, filenameIN);
+                if isfield(inputMeta, 'quantity')
+                    phase_model.displacementLabel('set', inputMeta.quantity);
+                else
+                    phase_model.displacementLabel('reset');
+                end
+                labelReset = onCleanup(@() phase_model.displacementLabel('reset')); %#ok<NASGU>
+                quantityLabel = phase_model.displacementLabel();
+                if ~quantityLabel.isLos
+                    fprintf('Modelled quantity: %s.\n', lower(quantityLabel.name));
+                end
                 filepathREF = fullfile(fileparts(folderIN), 'input_StaMPS.mat');
                 [ref_centre_lonlat, ref_radius] = phase_model.exportReference(filepathIN);
 
@@ -564,12 +582,23 @@ classdef ProcessingEngine < dynamicprops
                     'FaceColor', '#FFFF9F', 'EdgeColor', 'black', 'LineWidth', 1);
                 legendHandles(end+1) = aoiPlot(1);
                 legendLabels{end+1} = 'AOI';
-                if contains(filepathIN, 'ASC')
+                % Orbit from the export's geometry; the dataset name
+                % (ASC_/DSC_/DES_ folders) for exports without one.
+                if geometryIN.available
+                    orbitIN = geometryIN.orbit;
+                elseif contains(filepathIN, 'ASC')
+                    orbitIN = 'ascending';
+                elseif contains(filepathIN, {'DSC','DES'})
+                    orbitIN = 'descending';
+                else
+                    orbitIN = '';
+                end
+                if strcmp(orbitIN, 'ascending')
                     % detected ASC orbit data
                     legendHandles(end+1) = geoscatter(lonlatIN(:,2), lonlatIN(:,1), 30, 'r', 'filled', 'MarkerEdgeColor', 'k');
                     legendHandles(end+1) = geoscatter(lonlatIN_AOI(:,2), lonlatIN_AOI(:,1), 30, 'm', 'filled', 'MarkerEdgeColor', 'k');
                     title('Imported PS - ASC orbit', 'FontSize', 20)
-                elseif contains(filepathIN, 'DSC')
+                elseif strcmp(orbitIN, 'descending')
                     % detected DSC orbit data
                     legendHandles(end+1) = geoscatter(lonlatIN(:,2), lonlatIN(:,1), 30, 'Color', [30 144 255]/255, 'MarkerEdgeColor', 'k');
                     legendHandles(end+1) = geoscatter(lonlatIN_AOI(:,2), lonlatIN_AOI(:,1), 30, 'c', 'filled', 'MarkerEdgeColor', 'k');
@@ -971,14 +1000,14 @@ classdef ProcessingEngine < dynamicprops
                     case 'spatialDET'
                         switch projDim
                             case '1D'
-                                [lonlatIN_AOI_DET1D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_DET1D, stdAOI_DET1D, displEXTR] = ...
+                                [lonlatIN_AOI_DET1D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_DET1D, stdAOI_DET1D, displEXTR, predictionCovariance] = ...
                                     STmodel_DET1D_custom(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, centerline_data, ...
                                     figsDir, minMonths, gS_input_path, gS_output_path, gS_job_path, gS_synth_path, ...
                                     detectedOS, varNoise_DET1D, varNoise_manual_DET1D, num_spl_method_DET1D, spline_method_DET1D, ...
                                     num_spl_row_manual_DET1D, num_spl_col_manual_DET1D, lambda_method_DET1D, lambda_manual_DET1D, ...
                                     utmZone, xyIN_AOI, step_t_ST, detrendMethodST, useInclinedMeansST, polyDegreeST, markerSize, xy_EXTR, customConfig, outputDir);
                             case '2D'
-                                [lonlatIN_AOI_DET2D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_DET2D, stdAOI_DET2D, displEXTR] = ...
+                                [lonlatIN_AOI_DET2D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_DET2D, stdAOI_DET2D, displEXTR, predictionCovariance] = ...
                                     STmodel_DET2D_custom(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, x_grid, y_grid, figsDir, minMonths, ...
                                     gS_input_path, gS_output_path, gS_job_path, detectedOS, varNoise_DET2D, varNoise_manual_DET2D, ...
                                     num_spl_method_DET2D, spline_method_DET2D, num_spl_row_manual_DET2D, num_spl_col_manual_DET2D, ...
@@ -993,12 +1022,12 @@ classdef ProcessingEngine < dynamicprops
                     case 'spatialSTC'
                         switch projDim
                             case '1D'
-                                [lonlatIN_AOI_STC1D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_STC1D, stdAOI_STC1D, displEXTR] = ...
+                                [lonlatIN_AOI_STC1D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_STC1D, stdAOI_STC1D, displEXTR, predictionCovariance] = ...
                                     STmodel_STC1D_custom(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, centerline_data, figsDir, minMonths, ...
                                     gS_input_path, gS_output_path, gS_job_path, detectedOS, dtCov_STC1D, dsCov_STC1D, utmZone, xyIN_AOI, step_t_ST, ...
                                     detrendMethodST, useInclinedMeansST, polyDegreeST, tCovModel_STC1D, sCovModel_STC1D, markerSize, xy_EXTR, customConfig, outputDir);
                             case '2D'
-                                [lonlatIN_AOI_STC2D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_STC2D, stdAOI_STC2D, displEXTR] = ...
+                                [lonlatIN_AOI_STC2D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_STC2D, stdAOI_STC2D, displEXTR, predictionCovariance] = ...
                                     STmodel_STC2D_custom(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, x_grid, y_grid, useInclinedMeansST, figsDir, minMonths, ...
                                     gS_input_path, gS_output_path, gS_job_path, detectedOS, dtCov_STC2D, dsCov_STC2D, utmZone, xyIN_AOI, xyAOI, step_t_ST, ...
                                     detrendMethodST, polyDegreeST, tCovModel_STC2D, sCovModel_STC2D, markerSize, xy_EXTR, customConfig, outputDir);
@@ -1018,14 +1047,14 @@ classdef ProcessingEngine < dynamicprops
                     case 'spatialDET'
                         switch projDim
                             case '1D'
-                                [lonlatIN_AOI_DET1D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_DET1D, stdAOI_DET1D, displEXTR] = ...
+                                [lonlatIN_AOI_DET1D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_DET1D, stdAOI_DET1D, displEXTR, predictionCovariance] = ...
                                     STmodel_DET1D(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, centerline_data, ...
                                     figsDir, minMonths, gS_input_path, gS_output_path, gS_job_path, gS_synth_path, ...
                                     detectedOS, varNoise_DET1D, varNoise_manual_DET1D, num_spl_method_DET1D, spline_method_DET1D, ...
                                     num_spl_row_manual_DET1D, num_spl_col_manual_DET1D, lambda_method_DET1D, lambda_manual_DET1D, ...
                                     utmZone, xyIN_AOI, step_t_ST, detrendMethodST, useInclinedMeansST, polyDegreeST, markerSize, xy_EXTR, scientificOptions);
                             case '2D'
-                                [lonlatIN_AOI_DET2D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_DET2D, stdAOI_DET2D, displEXTR] = ...
+                                [lonlatIN_AOI_DET2D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_DET2D, stdAOI_DET2D, displEXTR, predictionCovariance] = ...
                                     STmodel_DET2D(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, x_grid, y_grid, figsDir, minMonths, ...
                                     gS_input_path, gS_output_path, gS_job_path, detectedOS, varNoise_DET2D, varNoise_manual_DET2D, ...
                                     num_spl_method_DET2D, spline_method_DET2D, num_spl_row_manual_DET2D, num_spl_col_manual_DET2D, ...
@@ -1040,12 +1069,12 @@ classdef ProcessingEngine < dynamicprops
                     case 'spatialSTC'
                         switch projDim
                             case '1D'
-                                [lonlatIN_AOI_STC1D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_STC1D, stdAOI_STC1D, displEXTR] = ...
+                                [lonlatIN_AOI_STC1D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_STC1D, stdAOI_STC1D, displEXTR, predictionCovariance] = ...
                                     STmodel_STC1D(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, centerline_data, figsDir, minMonths, ...
                                     gS_input_path, gS_output_path, gS_job_path, detectedOS, dtCov_STC1D, dsCov_STC1D, utmZone, xyIN_AOI, step_t_ST, ...
                                     detrendMethodST, useInclinedMeansST, polyDegreeST, tCovModel_STC1D, sCovModel_STC1D, markerSize, xy_EXTR, scientificOptions);
                             case '2D'
-                                [lonlatIN_AOI_STC2D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_STC2D, stdAOI_STC2D, displEXTR] = ...
+                                [lonlatIN_AOI_STC2D, t_dateTS, t_relTS, displAOI_TS, displAOI_TS_STC2D, stdAOI_STC2D, displEXTR, predictionCovariance] = ...
                                     STmodel_STC2D(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, x_grid, y_grid, useInclinedMeansST, figsDir, minMonths, ...
                                     gS_input_path, gS_output_path, gS_job_path, detectedOS, dtCov_STC2D, dsCov_STC2D, utmZone, xyIN_AOI, xyAOI, step_t_ST, ...
                                     detrendMethodST, polyDegreeST, tCovModel_STC2D, sCovModel_STC2D, markerSize, xy_EXTR, scientificOptions);
@@ -1208,7 +1237,7 @@ classdef ProcessingEngine < dynamicprops
                 hold off
                 xlim([t_dateIN(1), t_dateIN(end)]);
                 xlabel('Time')
-                ylabel('LOS displacement [mm]')
+                ylabel([quantityLabel.name ' [mm]'])
                 set(gca, 'FontSize', 15)
                 title(sprintf('Average scene displacement - %i PS', length(PSidIN_AOI)), 'FontSize', 20)
                 legend('Mean displ.', 'Linear trend', 'Location', 'northeast')
@@ -1257,7 +1286,7 @@ classdef ProcessingEngine < dynamicprops
                     geoplot(lonlatAOI(:,2), lonlatAOI(:,1), 'k-', 'LineWidth', 2);
                     geoscatter(lonlatIN_AOI_FIN(:,2), lonlatIN_AOI_FIN(:,1), markerSize, avg_velocity, 'filled');
                     c = colorbar;
-                    c.Label.String = 'Average LOS velocity [mm/year]';
+                    c.Label.String = ['Average ' strrep(lower(quantityLabel.name),'displacement','velocity') ' [mm/year]'];
                     set(gca, 'FontSize', 15)
                     title('Average velocity over AOI', 'FontSize', 20);
                     fig4_filename = fullfile(figsDir, 'AOI_AvgVelocity.png');
@@ -1329,6 +1358,29 @@ classdef ProcessingEngine < dynamicprops
                                    'AnomPeak', num2cell(anomaly.peakContrast), ... % AOI-relative contrast
                                    'AnomClass', anomaly.class);         % Model anomaly
 
+                % Line-of-sight geometry at the output points (NaN when the
+                % input export has none): incidence, heading and the unit
+                % vector from the ground to the satellite.
+                if geometryIN.available
+                    incidenceFIN = phase_project.pointGeometry(lonlatIN(:,1), lonlatIN(:,2), ...
+                        geometryIN.incidenceDeg, lonlatIN_AOI_FIN(:,1), lonlatIN_AOI_FIN(:,2));
+                    headingFIN = repmat(geometryIN.headingDeg, size(incidenceFIN));
+                    losFIN = phase_project.losVector(incidenceFIN, geometryIN.headingDeg, geometryIN.lookSide);
+                else
+                    incidenceFIN = NaN(size(lonlatIN_AOI_FIN,1),1);
+                    headingFIN = incidenceFIN;
+                    losFIN = NaN(numel(incidenceFIN),3);
+                end
+                [PHASEresults.IncAngle] = deal(0); [PHASEresults.Heading] = deal(0);
+                [PHASEresults.LOS_E] = deal(0); [PHASEresults.LOS_N] = deal(0); [PHASEresults.LOS_U] = deal(0);
+                for i = 1:numel(PHASEresults)
+                    PHASEresults(i).IncAngle = incidenceFIN(i);
+                    PHASEresults(i).Heading = headingFIN(i);
+                    PHASEresults(i).LOS_E = losFIN(i,1);
+                    PHASEresults(i).LOS_N = losFIN(i,2);
+                    PHASEresults(i).LOS_U = losFIN(i,3);
+                end
+
                 % Create a FieldNameMap for .dbf field names
                 FieldNameMap = containers.Map;
                 FieldNameMap('PSid') = 'ID_new';
@@ -1337,6 +1389,7 @@ classdef ProcessingEngine < dynamicprops
                 FieldNameMap('AvgVel') = 'Avg_Vel';
                 FieldNameMap('AvgStd') = 'Avg_Std';
                 FieldNameMap('AnomPeak') = 'Anom_Peak';
+                FieldNameMap('IncAngle') = 'Inc_Angle';
 
                 % Add displacement fields for each date
                 for j = 1:size(displAOI_FIN, 2)
@@ -1378,6 +1431,57 @@ classdef ProcessingEngine < dynamicprops
 
                 % - 7.10) Export the .mat file with the same structure as shapefile
                 save(fullfile(filesDir, 'mat', 'PHASEresults.mat'), 'PHASEresults');
+
+                % - 7.10a) Model results in one machine-readable file, the
+                % input of the ascending/descending combination
+                % (phase_combine): output points, epochs, modelled
+                % displacement and its standard deviation, geometry, CRS
+                % and the source export
+                modelSeries = struct('formatVersion', 2, ...
+                    'projDim', projDim, 'procType', procType, ...
+                    'epsgCode', epsgCode, 'pointId', PSidIN_FIN(:), ...
+                    'lonlat', lonlatIN_AOI_FIN, 'xy', xyIN_AOI_FIN, ...
+                    'dates', t_dateFIN(:)', 'displacement', displAOI_FIN, ...
+                    'std', stdAOI_FIN, 'incidenceDeg', incidenceFIN, ...
+                    'headingDeg', geometryIN.headingDeg, 'orbit', geometryIN.orbit, ...
+                    'lookSide', geometryIN.lookSide, 'sourceExport', filepathIN, ...
+                    'referenceLonLat', ref_centre_lonlat, 'referenceRadius', ref_radius, ...
+                    'gridResolution', NaN, 'gridSize', [NaN NaN], 'gridOrigin', [NaN NaN]);
+                if strcmp(projDim, '2D') && exist('x_grid', 'var') && ~isempty(x_grid)
+                    modelSeries.gridResolution = grid_resolution;
+                    modelSeries.gridSize = size(x_grid);
+                    modelSeries.gridOrigin = [min(x_grid(:)) min(y_grid(:))];
+                end
+                if isfield(inputMeta, 'quantity')
+                    modelSeries.quantity = inputMeta.quantity;
+                else
+                    modelSeries.quantity = 'line-of-sight displacement';
+                end
+                % Retain complete error factors beside the compact output-series file.
+                if exist('predictionCovariance', 'var') && isfield(predictionCovariance, 'sampleCount')
+                    if predictionCovariance.sampleCount ~= numel(displAOI_FIN)
+                        error('PHASE:CovarianceShape', ...
+                            'Prediction covariance does not match model output.');
+                    end
+                    save(fullfile(filesDir, 'mat', 'predictionCovariance.mat'), ...
+                        'predictionCovariance', '-v7.3');
+                    modelSeries.covarianceFile = 'predictionCovariance.mat';
+                end
+                modelSeries.lookSideVerified = isfield(geometryIN, 'lookSideVerified') ...
+                    && geometryIN.lookSideVerified;
+                modelSeries.lookSideSource = geometryIN.lookSideSource;
+                save(fullfile(filesDir, 'mat', 'modelSeries.mat'), 'modelSeries');
+
+                % - 7.10b) Line-of-sight geometry of the output points, the
+                % input of a later ascending/descending combination
+                if geometryIN.available
+                    geometry_table = table(PSidIN_FIN(:), lonlatIN_AOI_FIN(:,1), lonlatIN_AOI_FIN(:,2), ...
+                        xyIN_AOI_FIN(:,1), xyIN_AOI_FIN(:,2), incidenceFIN, headingFIN, ...
+                        losFIN(:,1), losFIN(:,2), losFIN(:,3), ...
+                        'VariableNames', {'point','lon','lat','x_utm','y_utm','incidence_deg', ...
+                        'heading_deg','los_east','los_north','los_up'});
+                    writetable(geometry_table, fullfile(filesDir, strcat(filenameOUT, '_los_geometry.csv')));
+                end
 
 
                 % - 7.11) Export multi-band GeoTIFF for 2D gridded models
@@ -1427,8 +1531,14 @@ classdef ProcessingEngine < dynamicprops
                         'CoordRefSysCode',epsgCode);
                     geotiffwrite(filenameOUT_tiff_std,tiff_matrix_std,R, ...
                         'CoordRefSysCode',epsgCode);
-                    fprintf('GeoTIFFs exported with EPSG:%d.\n',epsgCode);
+                    if geometryIN.available
+                        temp_slice_inc = NaN(n_rows, n_cols);
+                        temp_slice_inc(inAOI_xy) = incidenceFIN;
+                        geotiffwrite(fullfile(filesDir, strcat(filenameOUT, '_incidence.tif')), ...
+                            flip(temp_slice_inc, 1), R, 'CoordRefSysCode', epsgCode);
                     end
+                    fprintf('GeoTIFFs exported with EPSG:%d.\n',epsgCode);
+                end
 
                 pause(10)
                 app.notifyProgress(80, 'Extrapolating time series...');
@@ -1496,7 +1606,7 @@ classdef ProcessingEngine < dynamicprops
                         plot(t_dateFIN, displEXTR{i}, '-ko', 'LineWidth', 1.5, 'MarkerSize', 4, 'MarkerFaceColor', 'k');
                         grid on;
                         xlabel('Time');
-                        ylabel('LOS displacement [mm]');
+                        ylabel([quantityLabel.name ' [mm]']);
                         set(gca, 'FontSize', 15);
                         title(sprintf('Modelled displacement for point %s (%.3f, %.3f)', idEXTR{i}, latEXTR(i), lonEXTR(i)), 'Interpreter', 'none', 'FontSize', 20);
                         xtickangle(45);
@@ -1560,7 +1670,22 @@ classdef ProcessingEngine < dynamicprops
                     'Project time span', '';
                     ['Observation Period: ', OUTobsPeriod], '';        % observation period
                     ['Observation Length: ', OUTdays], '';             % length in days
+                    '', '';                                            % blank row
+                    'Line-of-sight geometry', '';
                 };
+                if geometryIN.available
+                    knownInc = geometryIN.incidenceDeg(isfinite(geometryIN.incidenceDeg));
+                    dataSheet1 = [dataSheet1; {
+                        ['Orbit: ', geometryIN.orbit, ' (right-looking)'], '';
+                        sprintf('Heading [deg]: %.2f', geometryIN.headingDeg), '';
+                        sprintf('Incidence angle [deg]: %.2f - %.2f (mean %.2f)', ...
+                            min(knownInc), max(knownInc), mean(knownInc)), '';
+                        'Displacement sign: positive towards the satellite', '';
+                        sprintf('Per-point geometry: files/%s_los_geometry.csv', filenameOUT), '';
+                        }];
+                else
+                    dataSheet1 = [dataSheet1; {'Not available: the input export has no geometry file and its StaMPS folder was not found.', ''}];
+                end
 
                 % handle StaMPS parameters if available
                 if OUTstampsParamsAvailable
@@ -1642,7 +1767,7 @@ classdef ProcessingEngine < dynamicprops
                 subtitle1_s2 = ['Each PS displacement time series is obtained subtracting the value ' ...
                     'of the modelled trend displacement at the first epoch, to the whole time series.'];
                 subtitle2_s2 = 'Coordinates are WGS84 [deg] and project UTM [m]; see the EPSG code in General.';
-                subtitle3_s2 = 'Displacement is given along the satellite Line Of Sight (LOS) [mm].';
+                subtitle3_s2 = ['Displacement is given ' quantityLabel.sentence ' [mm].'];
                 subtitle4_s2 = 'Persistent Scatterer data - inside the AOI';
 
                 % combine all data into a cell array for the second sheet
@@ -1701,7 +1826,7 @@ classdef ProcessingEngine < dynamicprops
                         'plus residual spline (DET) or collocation (STC). See files/customModel/custom_model.json for formula and parameters.'];
                 end
                 subtitle2_s3 = 'Coordinates are WGS84 [deg] and project UTM [m]; see the EPSG code in General.';
-                subtitle3_s3 = 'Displacement is given along the satellite Line Of Sight (LOS) [mm]. The average velocity is in [mm/year].';
+                subtitle3_s3 = ['Displacement is given ' quantityLabel.sentence ' [mm]. The average velocity is in [mm/year].'];
                 subtitle4_s3 = 'Persistent Scatterer modelled data - inside the AOI';
 
                 % combine all data into a cell array for the third sheet
@@ -1765,7 +1890,7 @@ classdef ProcessingEngine < dynamicprops
                     subtitle1_s4 = ['Custom two-stage local uncertainty includes parameter/residual cross covariance and temporal referencing. ' ...
                         'Conditional on covariance/spline settings and outlier mask; excludes hyperparameter uncertainty, spline bias and model discrepancy.'];
                 end
-                subtitle3_s4 = 'Prediction standard deviation is in LOS millimetres [mm].';
+                subtitle3_s4 = ['Prediction standard deviation is in ' quantityLabel.unit ' [mm].'];
                 subtitle4_s4 = 'Persistent Scatterer modelled data uncertainty - inside the AOI';
 
                 % combine all data into a cell array for the third sheet

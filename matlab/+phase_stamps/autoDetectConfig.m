@@ -5,7 +5,8 @@ function [cfg, detected, messages] = autoDetectConfig(cfg, workDir)
 %   master date (from the INSAR_* export), the first date and time span,
 %   the heading and wavelength (from the SNAP .diff.par files) and the
 %   satellite UTC time (from the SNAP master product). DETECTED lists the
-%   fields changed; MESSAGES explains them.
+%   fields changed; MESSAGES explains them. In a project with several
+%   tracks the dataset's own stack is read (phase_project.datasetTrack).
 
 detected = {};
 messages = {};
@@ -24,7 +25,17 @@ candidates = {};
 modernRoot = phase_project.findRoot(workDir);
 if ~isempty(modernRoot)
     modernPaths = phase_project.paths(modernRoot);
-    candidates{end+1} = modernPaths.preprocessing;
+    % A dataset of a project with several tracks reads its own stack.
+    track = phase_project.datasetTrack(workDir);
+    if ~isempty(track) && any(strcmp({modernPaths.tracks.id},track))
+        candidates{end+1} = phase_project.paths(modernRoot,track).preprocessing;
+    else
+        candidates{end+1} = modernPaths.preprocessing;
+    end
+    if ~isfield(cfg,'project_track') || ~strcmp(char(string(cfg.project_track)),track)
+        cfg.project_track = track;
+        detected{end+1} = 'project_track';
+    end
     if ~isfield(cfg,'project_path') || ~samePath(cfg.project_path,modernRoot)
         cfg.project_path = modernRoot;
         detected{end+1} = 'project_path';

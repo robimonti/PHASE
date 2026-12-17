@@ -1153,11 +1153,16 @@ classdef ProcessingEngine < handle
                         if contains(upper(dim_text), 'ASCENDING')
                             orbit_type = 'ASC';
                         elseif contains(upper(dim_text), 'DESCENDING')
-                            orbit_type = 'DES';
+                            orbit_type = 'DSC';
                         end
 
                         % 3. Automatically Construct the Target Folder Name!
-                        stamps_folder = sprintf('%s_%s_%s', orbit_type, date_str_start, date_str_end);
+                        track = phase_preprocessing.activeTrack(app.ProjectRoot);
+                        if isempty(track)
+                            stamps_folder = sprintf('%s_%s_%s', orbit_type, date_str_start, date_str_end);
+                        else
+                            stamps_folder = sprintf('%s_%s_%s_%s', orbit_type, track.id, date_str_start, date_str_end);
+                        end
                         updateOutput(app, ['Dynamically generated StaMPS folder name: ' stamps_folder]);
 
                         project_parent_path_full = phase_preprocessing.stampsFolder(app.ProjectRoot);
@@ -1165,6 +1170,10 @@ classdef ProcessingEngine < handle
                         if ~isfolder(stamps_folder_full)
                             mkdir(stamps_folder_full);
                             updateOutput(app, ['Created StaMPS dataset folder: ' stamps_folder_full]);
+                        end
+                        if ~isempty(track)
+                            phase_project.writeJson(fullfile(stamps_folder_full,'phase_track.json'), ...
+                                struct('id',track.id,'name',track.name));
                         end
                         % PHASE launches the StaMPS module from its
                         % canonical installation. No PHASE_StaMPS.mlapp is copied
@@ -1926,11 +1935,16 @@ classdef ProcessingEngine < handle
                         if contains(upper(dim_text), 'ASCENDING')
                             orbit_type = 'ASC';
                         elseif contains(upper(dim_text), 'DESCENDING')
-                            orbit_type = 'DES';
+                            orbit_type = 'DSC';
                         end
 
                         % 3. Automatically Construct the Target Folder Name!
-                        stamps_folder = sprintf('%s_%s_%s', orbit_type, date_str_start, date_str_end);
+                        track = phase_preprocessing.activeTrack(app.ProjectRoot);
+                        if isempty(track)
+                            stamps_folder = sprintf('%s_%s_%s', orbit_type, date_str_start, date_str_end);
+                        else
+                            stamps_folder = sprintf('%s_%s_%s_%s', orbit_type, track.id, date_str_start, date_str_end);
+                        end
                         updateOutput(app, ['Dynamically generated StaMPS folder name: ' stamps_folder]);
 
                         project_parent_path_full = phase_preprocessing.stampsFolder(app.ProjectRoot);
@@ -1938,6 +1952,10 @@ classdef ProcessingEngine < handle
                         if ~isfolder(stamps_folder_full)
                             mkdir(stamps_folder_full);
                             updateOutput(app, ['Created StaMPS dataset folder: ' stamps_folder_full]);
+                        end
+                        if ~isempty(track)
+                            phase_project.writeJson(fullfile(stamps_folder_full,'phase_track.json'), ...
+                                struct('id',track.id,'name',track.name));
                         end
                         % PHASE launches the StaMPS module from its
                         % canonical installation. No PHASE_StaMPS.mlapp is copied

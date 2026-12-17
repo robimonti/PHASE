@@ -345,7 +345,8 @@ workDirCleanup = onCleanup(@() restoreWorkDir(app.WorkDir)); %#ok<NASGU>
         else
             stamps_path = which('StaMPS_CONFIG.ps1');
         end
-        s2s_export_path = phase_stamps.exportPath(project_path, master_date);
+        s2s_export_path = phase_stamps.exportPath(project_path, master_date, ...
+            phase_project.datasetTrack(app.WorkDir));
         areaConfig=phase_stamps.loadConfig(app.WorkDir);
         [psiMask,psiAreaInfo]=phase_stamps.preparePsiArea(areaConfig,app.WorkDir);
         prepArguments={};
@@ -931,7 +932,6 @@ end % source all the softwares and prepare the data
             end
 
         elseif contains(ph_output, 'wrapped')
-            ref_centre_lonlat = ref_centre_lonlat_w;
             stamps(stamps_first_step,5)
         end
 
@@ -1008,10 +1008,9 @@ end % source all the softwares and prepare the data
             phase_stamps.writeSeriesExport(fullfile(cd_fullpath,'EXPORT'), export_name, ...
                 struct('lon',export_res(:,1),'lat',export_res(:,2), ...
                 'velocity',export_res(:,3),'timeDays',time_days, ...
-                'displacement',export_res(:,4:end)));
+                'displacement',export_res(:,4:end),'timeOrigin',D));
 
-            phase_project.writeJson(fullfile(cd_fullpath,'EXPORT', ...
-                [export_name '_series.json']),struct( ...
+            seriesInfo = struct( ...
                 'quantity','line-of-sight displacement', ...
                 'displacementUnit','mm','velocityUnit','mm/year', ...
                 'valueType',exportValueType, ...
@@ -1020,7 +1019,31 @@ end % source all the softwares and prepare the data
                 'trainCorrectionApplied',strcmp(exportValueType,'v-dao'), ...
                 'step8CorrectionApplied',strcmp(exportValueType,'v-dso'), ...
                 'timeOrigin',char(D,'yyyy-MM-dd'), ...
-                'wavelengthM',lambda));
+                'wavelengthM',lambda);
+            % Line-of-sight geometry of each exported PS (incidence and
+            % heading), for combining ascending and descending datasets.
+            % A missing geometry never blocks the displacement export.
+            geometryFile = fullfile(cd_fullpath,'EXPORT',[export_name '_geometry.csv']);
+            if isfile(geometryFile), delete(geometryFile); end
+            try
+                psGeom = phase_stamps.psGeometry(cd_fullpath,export_res(:,1),export_res(:,2));
+                seriesInfo.geometry = phase_stamps.writeSeriesGeometry( ...
+                    fullfile(cd_fullpath,'EXPORT'),export_name,(1:size(export_res,1))', ...
+                    export_res(:,1),export_res(:,2),psGeom.incidenceDeg,psGeom.headingDeg, ...
+                    psGeom.lookSide);
+                seriesInfo.geometry.lookSideSource = psGeom.lookSideSource;
+                if strcmp(psGeom.lookSide,'left')
+                    updateOutput(app,['Left-looking acquisition (' psGeom.lookSideSource ').']);
+                end
+                if ~all(psGeom.matched)
+                    updateOutput(app,sprintf('Warning: no incidence angle for %d of %d exported PS.', ...
+                        nnz(~psGeom.matched),numel(psGeom.matched)));
+                end
+            catch geometryError
+                updateOutput(app,['Warning: line-of-sight geometry not exported: ' geometryError.message]);
+            end
+            phase_project.writeJson(fullfile(cd_fullpath,'EXPORT', ...
+                [export_name '_series.json']),seriesInfo);
 
             updateOutput(app, '----------------------- STEP 3: Displacement time series export finished -----------------------');
 
@@ -1028,73 +1051,11 @@ end % source all the softwares and prepare the data
 
             updateOutput(app, '----------------------- STEP 3: Wrapped phase export started -----------------------');
 
-            load psver.mat
-
-            psinfo_name = strcat('./ps', num2str(psver), '.mat');
-            phase_name = strcat('./rc', num2str(psver), '.mat');
-
-            loaded_day = load(psinfo_name, 'day');   % load the day variable and name change
-            new_days_name_w = 'day_var_w';
-            eval([new_days_name_w ' = loaded_day.day;']);
-
-            load(psinfo_name, 'lonlat');       % load the lonlat variable
-            load(psinfo_name, 'master_day');   % load the master_day variable
-            load(phase_name);                  % load the variable with the phase values
-
-            [indices_w,ph_w_ts] = phase_stamps.wrappedPhaseSubset( ...
-                lonlat,ph_rc,ref_centre_lonlat_w,ref_radius_w);
-            updateOutput(app,sprintf( ...
-                'Wrapped phase export: %d PS, phase in radians; radius 0 includes all PS.', ...
-                numel(indices_w)));
-
-            % Data preparation for export
-            time_days = ((transpose(day_var_w))-time_zero);  % time and displacement vector with master
-            if size(ph_w_ts,2) ~= numel(time_days)
-                error('PHASE_StaMPS:wrappedDates', ...
-                    'Wrapped phase columns do not match StaMPS acquisition dates.');
-            end
-            % time_master = master_day - time_zero;
-            % for i=1:length(time_days)
-            %     if time_days(i) < time_master
-            %         ph_w_ts_temp(:,i) = ph_w_ts(:,i);
-            %         time_days_temp(i) = time_days(i);
-            %         n = i;
-            %     else
-            %         ph_w_ts_temp(:,n+1) = zeros(size(ph_w_ts,1),1);
-            %         time_days_temp(n+1) = time_master;
-            %         ph_w_ts_temp(:,i+1) = ph_w_ts(:,i);
-            %         time_days_temp(i+1) = time_days(i);
-            %     end
-            % end
-            % ph_w_ts = ph_w_ts_temp;
-            % clear ph_w_ts_temp
-            % time_days = time_days_temp;
-            % clear time_days_temp
-
-            export_res = [lonlat(indices_w,1) lonlat(indices_w,2) ph_w_ts];
-
-            % TABLE CREATION AND EXPORT
-            point = (1:size(export_res, 1))';  % export first part of the table
-            lon = export_res(:,1);
-            lat = export_res(:,2);
-            infos_points = table(point, lon, lat);
-            writetable(infos_points, strcat(cd_fullpath, '/EXPORT/', export_name, '_phW.xlsx'), 'Range', 'A2:C500000');
-
-            daily_displ = export_res(:,3:end);  % export second part of the table
-            table_p2 = [time_days; daily_displ];
-            displacements = table(table_p2);
-            writetable(displacements, strcat(cd_fullpath, '/EXPORT/', export_name, '_phW.xlsx'), 'Range', 'D1');
-
-            displ_table_all = readtable(strcat('./EXPORT/', export_name, '_phW.xlsx'));
-            writetable(displ_table_all, strcat('./EXPORT/', export_name, '_phW.csv'), 'WriteMode', 'overwrite');
-
-            wrappedMetadata = struct('quantity','raw wrapped phase', ...
-                'unit','radian','source',phase_name, ...
-                'referenceRadiusMeters',ref_radius_w, ...
-                'referenceCenterLonLat',ref_centre_lonlat_w, ...
-                'timeAxis','days since configured first date');
-            phase_project.writeJson(fullfile(cd_fullpath,'EXPORT', ...
-                [export_name '_phW.json']),wrappedMetadata);
+            wrappedInfo = phase_stamps.exportWrappedPhase(cd_fullpath,export_name, ...
+                ref_centre_lonlat_w,ref_radius_w,D);
+            updateOutput(app,sprintf(['Wrapped phase export: %d PS, radians, master = 0, ', ...
+                'referenced to %d reference PS; radius 0 includes all PS.'], ...
+                wrappedInfo.exportedPsCount,wrappedInfo.referencePsCount));
 
             updateOutput(app, '----------------------- STEP 3: Wrapped phase export finished -----------------------');
 

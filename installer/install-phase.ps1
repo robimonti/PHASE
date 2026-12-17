@@ -1303,7 +1303,7 @@ function Install-TriangleRuntime {
 
             <!-- Footer sidebar: version and credits -->
             <StackPanel Grid.Row="2" Margin="34,0,24,26">
-                <TextBlock Text="PHASE v7.5.2 preview" FontSize="11" FontWeight="SemiBold" Foreground="#55575B"/>
+                <TextBlock Text="PHASE v7.6.0 preview" FontSize="11" FontWeight="SemiBold" Foreground="#55575B"/>
                 <TextBlock Text="By Roberto Monti and pyccino" FontSize="11" Foreground="#66686C" Margin="0,2,0,0"/>
             </StackPanel>
         </Grid>
@@ -2513,6 +2513,15 @@ function Assert-PhaseStandaloneRuntime {
     param([Parameter(Mandatory)] [string]$PhaseDir)
 
     $required = @(
+        'matlab\+phase_uncertainty\nativeCollocation.m',
+        'matlab\+phase_uncertainty\propagate.m',
+        'matlab\+phase_uncertainty\linear.m',
+        'matlab\+phase_model_custom\covarianceState.m',
+        'matlab\+phase_combine\combine.m',
+        'matlab\+phase_combine\check.m',
+        'matlab\+phase_combine\solve.m',
+        'matlab\+phase_stamps\lookSide.m',
+
         'PHASE_Hub.m',
         'phase_update.py',
         'ui\hub\index.html',

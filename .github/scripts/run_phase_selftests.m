@@ -11,6 +11,8 @@ addpath(phaseRoot, fullfile(phaseRoot,'matlab'), fullfile(phaseRoot,'matlab','to
 tests = {
     'phase_project.selfTest'
     'phase_project.workflowStatusSelfTest'
+    'phase_project.geometrySelfTest'
+    'phase_project.trackSelfTest'
     'phase_preprocessing.selfTest'
     'phase_preprocessing.projectPathsSelfTest'
     'phase_preprocessing.cskBaselinesSelfTest'
@@ -32,6 +34,7 @@ tests = {
     'phase_model_science.residualFieldSelfTest'
     'phase_model_custom.scientificSelfTest'
     'phase_model_custom.filterIntegrationSelfTest'
+    'phase_combine.selfTest'
 };
 results = struct('name',{},'passed',{},'seconds',{},'message',{});
 startFolder = pwd;

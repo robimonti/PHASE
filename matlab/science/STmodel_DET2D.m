@@ -1,4 +1,4 @@
-function [lonlatIN_AOI_DET2D, dates_full, t_full, final_signal_orig, final_signal_out, final_std_out, displEXTR] = ...
+function [lonlatIN_AOI_DET2D, dates_full, t_full, final_signal_orig, final_signal_out, final_std_out, displEXTR, predictionCovariance] = ...
     STmodel_DET2D(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, x_grid, y_grid, figsDir, minMonths, ...
     gS_input_path, gS_output_path, gS_job_path, detectedOS, varNoise_method, varNoise_manual, num_spl_method, ...
     spline_method, num_spl_row_manual, num_spl_col_manual, num_spl_time_manual, lambda_method, lambda_manual, ...
@@ -48,6 +48,8 @@ function [lonlatIN_AOI_DET2D, dates_full, t_full, final_signal_orig, final_signa
 %   final_signal_orig     - modelled signal in observation coordinates
 %   final_signal_out      - modelled signal in query coordinates
 %   final_std_out         - uncertainty
+%   predictionCovariance - optional eighth output: full joint covariance factors
+%                          in the space-fastest exported sample order
 %   displEXTR             - displacement at query coordinates
 
 
@@ -1752,6 +1754,23 @@ final_std_out = reshape(final_std, n_spat, n_times);              % [n_x*n_y x n
 final_signal_out = final_signal_out(xyIN_AOI_flag, :);
 final_std_out = final_std_out(xyIN_AOI_flag, :);
 
+% Retain the same referenced spline basis and coefficient covariance.
+predictionCovariance = struct();
+if nargout >= 8
+    covarianceXY = [x_grid(:), y_grid(:)];
+    covarianceXY = covarianceXY(xyIN_AOI_flag, :);
+    covarianceCount = size(covarianceXY, 1);
+    covarianceQ = [repmat(covarianceXY, numel(t_full), 1), ...
+        zeros(covarianceCount * numel(t_full), 1), repelem(t_full(:), covarianceCount)];
+    covarianceReference = covarianceQ;
+    covarianceReference(:, 4) = t_full(1);
+    covarianceSpline = struct('knots_x', knots_x, 'knots_y', knots_y, ...
+        'knots_t', knots_t, 'num_x', num_x, 'num_y', num_y, 'num_t', num_t);
+    covarianceBasis = phase_model_custom.nativeBasis2D(covarianceQ, covarianceSpline) ...
+        - phase_model_custom.nativeBasis2D(covarianceReference, covarianceSpline);
+    predictionCovariance = phase_uncertainty.linear(covarianceBasis, C_cc);
+end
+
 % verify sizes match
 assert(size(final_signal_out, 1) == size(lonlatIN_AOI_DET2D, 1), ...
     'Mismatch: final_signal_out has %d rows, lonlatIN_AOI_STC2D has %d rows.', ...
@@ -1828,10 +1847,10 @@ for t = 1:length(t_full)
     clim([v_min, v_max]);
 
     c = colorbar;
-    c.Label.String = 'LOS Displacement [mm]';
+    c.Label.String = [phase_model.displacementLabel().name ' [mm]'];
     c.Label.FontSize = 15;
 
-    title(sprintf('LOS Displacement on %s (2D)', ...
+    title(sprintf([phase_model.displacementLabel().name ' on %s (2D)'], ...
         datestr(dates_full(t))), 'FontSize', 18);
 
     hold off;

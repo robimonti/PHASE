@@ -1,4 +1,4 @@
-function [lonlat,dates,times,atPS,onGrid,stdGrid,atQuery] = run( ...
+function [lonlat,dates,times,atPS,onGrid,stdGrid,atQuery,predictionCovariance] = run( ...
     clean,raw,xy,datesIN,timesIN,centerline,xGrid,yGrid,xyAOI,xyQuery,utmZone,config,outputDir,filterFit)
 %RUN Run the custom displacement model after the native outlier filter.
 %   [LONLAT, DATES, TIMES, ATPS, ONGRID, STDGRID, ATQUERY] =
@@ -131,6 +131,11 @@ end
 times=(0:config.step_t_ST:timesIN(end))';
 dates=datesIN(1)+days(times);
 q=expand(gridXY,gridS,times);
+% Retain joint covariance factors without retaining the user function file.
+predictionCovariance = struct();
+if nargout >= 8
+    predictionCovariance = phase_model_custom.covarianceState(q, 0, c, fit, residual);
+end
 prediction=predictBatches(q,0,'Output grid',59,65);
 onGrid=reshape(prediction.total,size(gridXY,1),[]);
 stdGrid=reshape(sqrt(prediction.variance),size(gridXY,1),[]);

@@ -64,6 +64,9 @@ classdef App < handle
         MapPsExtent = zeros(0,2) % Bounding box of the PS in the input file
         MapAoiFootprints = struct([]) % Parts of the AOI shapefile
         MapTileBusy = false     % A satellite-tile download is in progress
+        CombineModels = {}      % Model results chosen for the geometry combination
+        CombineOutput = ''      % Folder of the last geometry combination
+        CombineAllowReference = false % User accepted different reference areas
     end
 
     methods
@@ -257,6 +260,10 @@ classdef App < handle
                         obj.browseFromPayload(payload);
                     case 'estimatepsbounds'
                         obj.estimatePsBoundsFromPayload(payload);
+                    case 'importaoigrid'
+                        obj.importAoiGridFromPayload(payload);
+                    case {'combineadd','combineremove','combinerun','combineopen','combinereference','combinelookside'}
+                        obj.combineAction(name,payload);
                     case 'previewcustommodel'
                         obj.updateFromPayload(payload);
                         phase_model_custom.preview(obj.Config);
@@ -548,6 +555,28 @@ classdef App < handle
             obj.sendState();
         end
 
+        function importAoiGridFromPayload(obj,payload)
+            %IMPORTAOIGRIDFROMPAYLOAD Use the AOI and grid of another project.
+            %   The user picks the other project's folder; see
+            %   phase_model.aoiGridFromProject.
+            if obj.IsRunning, return; end
+            candidate = obj.payloadConfig(payload);
+            startFolder = fileparts(obj.ProjectDir);
+            sourceRoot = uigetdir(startFolder, ...
+                'Select the PHASE project whose AOI and grid to use');
+            if isequal(sourceRoot,0), return; end
+            [candidate,message] = phase_model.aoiGridFromProject( ...
+                candidate,sourceRoot,obj.ProjectDir);
+            obj.Config = candidate;
+            obj.MapAoiFootprints = struct([]);
+            obj.refreshMapAoi(true);
+            obj.IsDirty = ~phase_model.configsEqual(candidate,obj.SavedConfig);
+            obj.Status = 'idle';
+            obj.StatusDetail = 'AOI and grid imported; Start will save them';
+            obj.appendLog(message);
+            obj.sendState();
+        end
+
         function applyDefaultPsBounds(obj,force)
             %APPLYDEFAULTPSBOUNDS Show the PS extent and use it as AOI if none is set.
             %   An existing AOI polygon or shapefile is never replaced. FORCE is
@@ -740,8 +769,148 @@ classdef App < handle
                 'logs',{obj.Logs}, ...
                 'liveLogUrl',obj.LiveLogUrl, ...
                 'results',{obj.Results}, ...
-                'resultsDir',obj.ResultsDir);
+                'resultsDir',obj.ResultsDir, ...
+                'combine',obj.combineState());
             try, obj.HTML.Data = state; drawnow limitrate; catch, end
+        end
+
+        function combineAction(obj,name,payload)
+            %COMBINEACTION Geometry combination page: add, remove, run, open.
+            %   Model results come from this project or from other PHASE
+            %   projects (one project per track or sensor); see
+            %   phase_combine.combine.
+            if obj.IsRunning, return; end
+            switch name
+                case 'combineadd'
+                    folder = '';
+                    if isstruct(payload) && isfield(payload,'folder')
+                        folder = char(string(payload.folder));
+                    end
+                    if isempty(folder)
+                        folder = uigetdir(obj.modelOutputRoot(), ...
+                            'Select a Displacement Modeling output folder (output_NNN)');
+                        if isequal(folder,0), return; end
+                    end
+                    model = phase_combine.readModel(folder);
+                    folders = cellfun(@(m) m.folder,obj.CombineModels,'UniformOutput',false);
+                    if any(strcmp(folders,model.folder)), return; end
+                    obj.CombineModels{end+1} = model;
+                    obj.appendLog(['Combination: added ' model.label '.']);
+                case 'combinelookside'
+                    % A missing SNAP side requires an explicit per-model choice.
+                    index = double(payload.index);
+                    side = char(string(payload.side));
+                    if index >= 1 && index <= numel(obj.CombineModels) && ...
+                            any(strcmp(side, {'right', 'left'}))
+                        obj.CombineModels{index}.lookSide = side;
+                        obj.CombineModels{index}.lookSideVerified = true;
+                        obj.CombineModels{index}.lookSideSource = 'User confirmed in Combine geometries';
+                        obj.appendLog(sprintf('User confirmed %s acquisition for %s.', ...
+                            side, obj.CombineModels{index}.label));
+                    end
+                case 'combinereference'
+                    obj.CombineAllowReference = isstruct(payload) && ...
+                        isfield(payload,'allow') && logical(payload.allow);
+                case 'combineremove'
+                    index = double(payload.index);
+                    if index >= 1 && index <= numel(obj.CombineModels)
+                        obj.CombineModels(index) = [];
+                    end
+                case 'combinerun'
+                    options = struct();
+                    for field = {'stepDays','components','maxNorthAmplification'}
+                        if isstruct(payload) && isfield(payload,field{1}) && ~isempty(payload.(field{1}))
+                            value = payload.(field{1});
+                            if ischar(value) || isstring(value)
+                                numeric = str2double(value);
+                                if isfinite(numeric), value = numeric; end
+                            end
+                            options.(field{1}) = value;
+                        end
+                    end
+                    options.allowDifferentReference = obj.CombineAllowReference;
+                    obj.StopRequested = false;
+                    obj.RunStartedAt = datetime('now');
+                    obj.IsRunning = true;
+                    obj.Status = 'running';
+                    obj.StatusDetail = 'Combining geometries and covariance';
+                    obj.sendState();
+                    cleanup = onCleanup(@() obj.finishCombination()); %#ok<NASGU>
+                    options.stopCheck = @() phase_model.throwIfStopped(obj);
+                    options.progressCallback = @(p,m) obj.combinationProgress(p,m);
+                    obj.appendLog('Combination: started.');
+                    result = phase_combine.combine(obj.CombineModels,options);
+                    obj.CombineOutput = phase_combine.write(result,obj.modelOutputRoot());
+                    obj.appendLog(sprintf('Combination (%s: %s) saved in %s.', ...
+                        result.mode,strjoin(result.components,', '),obj.CombineOutput));
+                case 'combineopen'
+                    if isfolder(obj.CombineOutput), openFolder(obj.CombineOutput); end
+            end
+            obj.sendState();
+        end
+
+        function combinationProgress(obj, percentage, message)
+            %COMBINATIONPROGRESS Update status without replacing edited forms.
+            obj.StatusDetail = message;
+            obj.Progress.percentage = percentage;
+            obj.Progress.phase = message;
+            obj.sendStatus();
+            drawnow;
+        end
+
+        function finishCombination(obj)
+            %FINISHCOMBINATION Release the busy guard on success, error or stop.
+            obj.IsRunning = false;
+            obj.StopRequested = false;
+            obj.Status = 'idle';
+            obj.StatusDetail = 'Combination finished';
+            obj.sendState();
+        end
+
+        function folder = modelOutputRoot(obj)
+            %MODELOUTPUTROOT Folder holding this project's model outputs.
+            folder = obj.ProjectDir;
+            if ~strcmp(obj.ProjectDir,obj.RootDir)
+                projectPaths = phase_project.paths(obj.ProjectDir);
+                folder = projectPaths.model;
+                if ~isfolder(folder), mkdir(folder); end
+            end
+        end
+
+        function state = combineState(obj)
+            %COMBINESTATE Models, checks and outputs of the combination page.
+            chosen = cellfun(@(m) m.folder,obj.CombineModels,'UniformOutput',false);
+            available = struct('name',{},'folder',{},'added',{});
+            root = obj.modelOutputRoot();
+            listing = dir(fullfile(root,'output_*'));
+            for k = 1:numel(listing)
+                folder = fullfile(root,listing(k).name);
+                if listing(k).isdir && isfile(fullfile(folder,'files','mat','modelSeries.mat'))
+                    available(end+1) = struct('name',listing(k).name,'folder',folder, ...
+                        'added',any(strcmp(chosen,folder))); %#ok<AGROW>
+                end
+            end
+            models = struct('label',{},'orbit',{},'dimension',{},'period',{}, ...
+                'nodes',{},'incidence',{},'folder',{},'lookSide',{},'lookSideVerified',{});
+            for k = 1:numel(obj.CombineModels)
+                m = obj.CombineModels{k};
+                models(k) = struct('label',m.label,'orbit',m.orbit, ...
+                    'dimension',sprintf('%s %s',m.projDim,m.procType), ...
+                    'period',sprintf('%s – %s',char(m.dates(1),'yyyy-MM-dd'),char(m.dates(end),'yyyy-MM-dd')), ...
+                    'nodes',size(m.xy,1), ...
+                    'incidence',sprintf('%.1f°, heading %.1f°',mean(m.incidenceDeg,'omitnan'),m.headingDeg), ...
+                    'folder',m.folder,'lookSide',m.lookSide,'lookSideVerified',m.lookSideVerified);
+            end
+            report = struct('ok',false,'mode','','messages',struct('level',{},'text',{}), ...
+                'referenceDiffers',false);
+            if numel(obj.CombineModels) >= 2
+                checked = phase_combine.check(obj.CombineModels, ...
+                    struct('allowDifferentReference',obj.CombineAllowReference));
+                report = struct('ok',checked.ok,'mode',checked.mode,'messages',checked.messages, ...
+                    'referenceDiffers',checked.referenceDiffers);
+            end
+            state = struct('available',available,'models',models,'report',report, ...
+                'output',obj.CombineOutput,'allowDifferentReference',obj.CombineAllowReference);
         end
 
         function sendStatus(obj)

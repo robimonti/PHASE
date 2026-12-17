@@ -1,5 +1,132 @@
 # Changelog
 
+## v7.6.0 — 2026-12-17
+
+- Line-of-sight geometry in the exports, the first step towards combining
+  ascending and descending datasets:
+  - StaMPS PSI writes `<export>_geometry.csv` next to each displacement
+    export: incidence angle (from the ellipsoid vertical, as StaMPS computes
+    it for SNAP data) and heading of every PS, and the unit vector from the
+    ground to the satellite. `_series.json` adds a `geometry` summary: orbit
+    direction, heading, incidence range, sign convention (positive towards
+    the satellite). The displacement CSV/XLSX are unchanged, and a missing
+    geometry never stops the export. Re-referenced and unwrap-corrected
+    exports keep the geometry of their source.
+  - Displacement Modeling carries the geometry to its results:
+    `files/<name>_los_geometry.csv` (every output point: PS, grid or
+    centerline nodes), the `IncAngle`, `Heading`, `LOS_E`, `LOS_N` and
+    `LOS_U` fields of the shapefile and `PHASEresults.mat`, an
+    `_incidence.tif` beside the 2D GeoTIFFs and a "Line-of-sight geometry"
+    block in the General sheet. Exports of earlier versions take the geometry
+    from their StaMPS folder, when it still exists. At grid and centerline
+    nodes the incidence comes from a plane fitted to the PS (about 0.001°
+    from the StaMPS values on the test dataset).
+- Displacement Modeling: new "Combine geometries" page (Tools). It combines
+  model results of the same area seen from different orbits or sensors into
+  east-west and vertical displacement, and north too when the geometries
+  can resolve it (at least one left-looking acquisition): weighted least
+  squares node by node and epoch by epoch, with weights from the model
+  standard deviations, on regular epochs over the common period. Checks run
+  before combining: same projection and nodes (or interpolation onto the
+  first model's grid, with a warning), common period, distinct geometries,
+  same reference area. With north assumed zero, the record states how much
+  real north motion would appear in east and up. Results go to
+  `DISPLACEMENT_MODELS/combined_NNN` as series PHASE Model can read
+  (`combined_east`, `combined_up`, `combined_north`, with standard
+  deviations), GeoTIFFs for 2D grids, a quality table and `combination.json`.
+- PSI exports (CSV and XLSX, also the wrapped-phase `_phW` export, derived
+  exports and combined series) name their columns: row 1 is `point, lon,
+  lat, velocity_mm_per_year` followed by the date of each epoch
+  (`yyyy-MM-dd`), instead of `Var1…Var4, table_p2_1…`; row 2 keeps the
+  epochs in days. The layout read by PHASE Model is unchanged.
+- Displacement Modeling names the modelled quantity in figures, colour bars
+  and the Excel report from the export metadata: a vertical, east-west or
+  north-south series made by "Combine geometries" is labelled as such
+  instead of "LOS displacement".
+  Combined series are on evenly spaced epochs (the last days of the common
+  period after the last step are left out), as the temporal model needs.
+  Their CSV/XLSX series hold only the nodes the combination resolved; the
+  GeoTIFFs keep the whole grid.
+- Wrapped phase export (`ph_output = wrapped`, `<export>_phW`) corrected:
+  - the master acquisition is now 0. StaMPS Step 5 subtracts the per-PS
+    master contribution from every column, the master's own included, so
+    the master column held a meaningless phase (about 0.6 rad RMS on the
+    test dataset);
+  - the phase is referenced like the displacement export: the phase of the
+    complex mean of the reference PS (`ref_centre_lonlat`, `ref_radius`, via
+    StaMPS `ps_setref`) is subtracted from each acquisition. Before, a
+    phase common to the whole scene stayed in every interferogram;
+  - `_phW.json` gives the quantity, master date, reference, PS counts,
+    sign convention (displacement = −phase·λ/4π, positive towards the
+    satellite) and wavelength. The point numbers are those of the
+    displacement export, also when a circle is selected.
+  The centre and radius fields only choose which PS are written: they are
+  now labelled "Wrapped export centre/radius", with help text, instead of
+  "Wrapped reference …". PHASE Model refuses a `_phW` file with a clear
+  message instead of reading its first phase column as a velocity. On the
+  test dataset the exported phase agrees with the referenced StaMPS
+  unwrapped phase, rewrapped, within 0.1 rad (median) except at the
+  noisiest epoch.
+- Atmospheric assessment export: `acquisition_metrics.csv` gives the date
+  (`yyyy-MM-dd`) instead of a MATLAB date number, and
+  `deformation_sensitivity.csv` starts with the PS number of the
+  displacement export. The values are unchanged (checked against StaMPS on
+  the test dataset: the removed component is 0 at the master and has zero
+  mean over the reference PS).
+- Displacement Modeling writes `files/mat/modelSeries.mat` with every run:
+  output points, epochs, modelled displacement, standard deviation,
+  geometry and projection, the input of the combination.
+- Displacement Modeling: "Use the AOI and grid of another project" copies
+  the AOI, the 1D/2D choice and the grid and centerline resolutions of
+  another PHASE project, so that the two models have the same nodes. A
+  shapefile AOI is copied into this project's AOI folder.
+- Projects can hold several SAR tracks (orbits or sensors) of the same
+  area. Preprocessing has a track menu and "Add track…": each track has its
+  own image stack and settings in `PREPROCESSING/TRACK_<id>`, and the new
+  track starts from the settings of the current one. In an existing
+  project the stack already there becomes the first track in place (no
+  file is moved) and its StaMPS datasets are marked as belonging to it.
+  StaMPS datasets are named `<orbit>_<track>_<first>_<last>`, store their
+  track in `phase_track.json`, and read the SNAP export and the acquisition
+  times (for ERA5) of their own track, also when two tracks share the
+  master date. StaMPS datasets, exports and models of every track stay in
+  the project, so "Combine geometries" finds them together. The hub shows
+  the number of tracks. Projects without tracks work as before.
+- Descending StaMPS datasets are now named `DSC_<first>_<last>` (they were
+  `DES_…`); existing `DES_` folders, and `DESC_`, are still recognised. The
+  PS map of Displacement Modeling takes the orbit from the export's
+  geometry, so descending datasets are no longer drawn as "no orbit".
+- Review fixes before release:
+  - Full conditional covariance propagation for Automatic/Custom DET/STC,
+    1D/2D: model runs export predictionCovariance.mat with the coefficient
+    or collocation factors of the existing estimator. Combine geometries
+    applies the actual spatial/time interpolation and reference subtraction
+    to the joint covariance, retaining cross-node/cross-epoch terms. The
+    first epoch is exactly 0 ± 0; velocity errors use the full temporal
+    covariance. Different acquisition datasets are assumed independent.
+    Earlier model runs without covariance factors must be rerun before
+    combining. No conservative marginal-variance approximation is used.
+  - Unknown antenna side blocks combination until the user explicitly
+    confirms Right-looking or Left-looking for that model; the choice is
+    recorded. Verified SNAP antenna_pointing remains automatic.
+  - Combine geometries requires a verified common reference area: models
+    with different reference areas, or with the whole processed area or an
+    unknown reference, are refused unless "Combine although the reference
+    areas differ" is ticked (then a warning is recorded).
+  - The reported leakage of north motion into east and up uses the weights
+    of the estimate (it assumed equal weights, which differs with three or
+    more geometries); `northLeakageByEpoch` gives it at every epoch.
+  - Left-looking acquisitions: the look side is read from the SNAP
+    metadata (`antenna_pointing`), written in the export geometry and read
+    back, and used for the line-of-sight vectors of Displacement Modeling.
+    Before, every export was taken as right-looking. Sentinel-1 is not
+    affected.
+  - Changing or adding a track saves edits that only the page knew about;
+    they could be lost before.
+  - A new track starts with master preparation enabled, also when the
+    current track was resumed from a later step.
+- Version labels, installers and release notes set to 7.6.0.
+
 ## v7.5.2 — 2026-12-17
 
 - Successful update checks and staged downloads now show a success icon.

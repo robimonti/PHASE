@@ -52,6 +52,21 @@ catch ME
     refused = strcmp(ME.identifier,'PHASE:SeriesExportLayout');
 end
 assert(refused,'A file without the epoch row must be refused.');
+
+% A wrapped phase export has the same layout but is not a displacement.
+phase_stamps.writeSeriesTable(fullfile(workDir,'synthetic_phW'),{'point','lon','lat'}, ...
+    [series.pointId lon lat],series.timeDays,wrapToPi(displacement),datetime(2024,1,1));
+phase_project.writeJson(fullfile(workDir,'renamed.json'),struct('quantity','wrapped interferometric phase'));
+copyfile(fullfile(workDir,'synthetic_phW.csv'),fullfile(workDir,'renamed.csv'));
+for name = {'synthetic_phW.csv','synthetic_phW.xlsx','renamed.csv'}
+    refused = false;
+    try
+        phase_project.readSeriesExport(fullfile(workDir,name{1}));
+    catch ME
+        refused = strcmp(ME.identifier,'PHASE:SeriesExportWrapped');
+    end
+    assert(refused,'A wrapped phase export (%s) must be refused.',name{1});
+end
 end
 
 function writeSemicolonCsv(pathValue,series)

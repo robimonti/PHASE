@@ -17,11 +17,11 @@ status = struct('preprocessing',false,'stamps',false,'model',false, ...
 if nargin < 1 || isempty(projectRoot), return; end
 p = phase_project.paths(projectRoot);
 
-datasets = [dir(fullfile(p.stamps,'ASC_*')); ...
-    dir(fullfile(p.stamps,'DSC_*')); ...
-    dir(fullfile(p.stamps,'DES_*'))];
-datasets = datasets([datasets.isdir]);
+datasets = phase_project.listPsiDatasets(p.stamps);
 exports = dir(fullfile(p.preprocessing,'INSAR_*'));
+for k = 1:numel(p.tracks) % Any track with a finished stack counts.
+    exports = [exports; dir(fullfile(p.preprocessingRoot,p.tracks(k).folder,'INSAR_*'))]; %#ok<AGROW>
+end
 exports = exports([exports.isdir]);
 for k = 1:numel(exports)
     folder = fullfile(exports(k).folder,exports(k).name);

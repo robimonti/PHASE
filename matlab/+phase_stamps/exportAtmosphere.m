@@ -3,10 +3,12 @@ function destination = exportAtmosphere(workDir,report)
 %   DESTINATION = phase_stamps.exportAtmosphere(WORKDIR, REPORT) writes, in
 %   EXPORT/files/atmosphere:
 %     comparison.mat              - the complete REPORT;
-%     acquisition_metrics.csv     - REPORT.metrics per acquisition, with
-%                                   the number of evaluation PS;
+%     acquisition_metrics.csv     - REPORT.metrics per acquisition (date
+%                                   yyyy-mm-dd), with the number of
+%                                   evaluation PS;
 %     deformation_sensitivity.csv - velocity and annual-amplitude change
-%                                   per PS;
+%                                   per PS, numbered as in the displacement
+%                                   export of the dataset;
 %     assessment.json             - method, status, warnings and areas;
 %     era5_provenance.json        - ERA5 runs only: data and settings used;
 %   and EXPORT/figures/atmospheric_assessment.png/.fig (dispersion,
@@ -21,14 +23,17 @@ save(fullfile(destination,'comparison.mat'),'report','-v7.3');
 
 % Tables. Column order follows phase_stamps.assessAtmosphere.
 metrics = report.metrics;
-table = array2table([metrics report.evaluationCounts],'VariableNames', ...
-    {'MatlabDate','BeforeMADmm','AfterMADmm','BeforeHeightCorrelation', ...
+table = array2table([metrics(:,2:end) report.evaluationCounts],'VariableNames', ...
+    {'BeforeMADmm','AfterMADmm','BeforeHeightCorrelation', ...
     'AfterHeightCorrelation','RemovedRMSmm','EvaluationRMSChangeMm', ...
     'BeforeHeightSlopeMmPerKm','AfterHeightSlopeMmPerKm','EvaluationPS'});
+dates = datetime(metrics(:,1),'ConvertFrom','datenum','Format','yyyy-MM-dd');
+table = addvars(table,string(dates),'Before',1,'NewVariableNames','Date');
 writetable(table,fullfile(destination,'acquisition_metrics.csv'));
 coordinates = report.corrected.lonlat;
-writetable(array2table([coordinates report.changes],'VariableNames', ...
-    {'Longitude','Latitude','VelocityChangeMmYr','AnnualAmplitudeChangeMm'}), ...
+point = (1:size(coordinates,1))';
+writetable(array2table([point coordinates report.changes],'VariableNames', ...
+    {'Point','Longitude','Latitude','VelocityChangeMmYr','AnnualAmplitudeChangeMm'}), ...
     fullfile(destination,'deformation_sensitivity.csv'));
 
 % Summary and provenance.

@@ -13,7 +13,7 @@ if size(lonlat,2) < 2 || size(lonlat,1) ~= size(complexPhase,1)
 end
 if ~isscalar(radiusMeters) || ~isfinite(radiusMeters) || radiusMeters < 0
     error('PHASE_StaMPS:wrappedRadius', ...
-        'Wrapped reference radius must be a nonnegative number of metres.');
+        'Wrapped export radius must be a nonnegative number of metres.');
 end
 if radiusMeters == 0
     indices = (1:size(lonlat,1))';
@@ -22,7 +22,7 @@ else
     if numel(center) ~= 2 || any(~isfinite(center)) || ...
             abs(center(1)) > 180 || abs(center(2)) > 90
         error('PHASE_StaMPS:wrappedCenter', ...
-            'Wrapped reference centre must be valid longitude and latitude.');
+            'Wrapped export centre must be valid longitude and latitude.');
     end
     lat = deg2rad(double(lonlat(:,2)));
     lon = deg2rad(double(lonlat(:,1)));
@@ -35,7 +35,7 @@ else
 end
 if isempty(indices)
     error('PHASE_StaMPS:wrappedNoPoints', ...
-        'No persistent scatterers fall inside the wrapped reference radius.');
+        'No persistent scatterers fall inside the wrapped export radius.');
 end
 phaseRadians = angle(complexPhase(indices,:));
 end

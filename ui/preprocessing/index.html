@@ -17,8 +17,18 @@
   <div id="app" class="app-shell">
     <header class="topbar">
       <div class="topbar-center">
-        <div class="path-label">PHASE preprocessing folder</div>
-        <button id="workdir" class="path-button" type="button" title="Open preprocessing folder">Connecting to MATLAB…</button>
+        <div id="track-control" class="track-control hidden">
+          <label class="path-label" for="track-select">SAR track</label>
+          <div class="track-row">
+            <select id="track-select" aria-label="SAR track"></select>
+            <button id="track-add" class="button ghost compact" type="button" title="Add an orbit or sensor of the same area">Add track…</button>
+            <button id="track-rename" class="button ghost compact hidden" type="button">Rename…</button>
+          </div>
+        </div>
+        <div class="workdir-block">
+          <div class="path-label">PHASE preprocessing folder</div>
+          <button id="workdir" class="path-button" type="button" title="Open preprocessing folder">Connecting to MATLAB…</button>
+        </div>
       </div>
       <div class="topbar-actions">
         <button id="load-button" class="button ghost" type="button">Load</button>
@@ -28,6 +38,22 @@
         </button>
       </div>
     </header>
+
+    <dialog id="track-dialog" class="track-dialog" aria-labelledby="track-dialog-title">
+      <form method="dialog" id="track-form">
+        <h2 id="track-dialog-title">Add a SAR track</h2>
+        <p id="track-dialog-text">A project covers one area. Each track (an orbit or a sensor) has its own image stack; StaMPS datasets and models of every track stay in this project, ready to be combined. The new track starts from this track's settings.</p>
+        <label class="field" id="track-current-row"><span class="field-label-row"><span>Name of the current data</span></span>
+          <input id="track-current-name" type="text" value="Track 1" autocomplete="off">
+          <span class="field-description">The images and results already in this project become this track. No file is moved.</span></label>
+        <label class="field"><span class="field-label-row"><span id="track-name-label">New track name</span></span>
+          <input id="track-name" type="text" placeholder="e.g. S1 descending 168" autocomplete="off"></label>
+        <div class="track-dialog-actions">
+          <button id="track-cancel" class="button ghost" type="button">Cancel</button>
+          <button id="track-confirm" class="button primary" type="submit">Add track</button>
+        </div>
+      </form>
+    </dialog>
 
     <aside class="sidebar">
       <div class="brand-wrap">

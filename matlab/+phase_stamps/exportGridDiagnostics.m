@@ -339,7 +339,7 @@ master = char(string(cfg.master_date));
 root = char(string(cfg.project_path));
 projectPreprocessing = fullfile(root,'processing','preprocessing');
 if ~isempty(phase_project.findRoot(root))
-    projectPreprocessing = phase_project.paths(root).preprocessing;
+    projectPreprocessing = phase_stamps.preprocessingFolder(cfg);
 end
 folders = { ...
     fullfile(projectPreprocessing,['INSAR_' master],'geo'), ...

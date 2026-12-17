@@ -59,6 +59,7 @@ function wireStaticControls() {
   listen("start-button", "click", start);
   listen("stop-button", "click", () => send("Stop", {}));
   listen("workdir", "click", () => send("OpenWorkDir", {}));
+  bindTracks();
   listen("quality-fit", "click", () => PhaseUI.qualityMap?.fitToFootprints());
   listen("build-quality", "click", () => send("BuildQuality", {}));
   listen("open-quality-folder", "click", () => send("OpenQualityFolder", {}));
@@ -187,6 +188,7 @@ function renderAll() {
   renderRunProgress();
   renderMap();
   byId("workdir").textContent = PhaseUI.state?.workDir || "No preprocessing folder";
+  renderTracks();
   byId("version").textContent = `PHASE Preprocessing ${PhaseUI.state?.version || ""}`.trim();
 }
 
@@ -1078,6 +1080,66 @@ function renderLogs() {
 function save() { collectVisibleForm(); send("Save", payload()); }
 /** Send the settings and start processing; show the run monitor. */
 function start() { collectVisibleForm(); PhaseUI.active = "run"; renderNavigation(); renderPage(); send("Start", payload()); }
+/** SAR tracks of the project: one area, one image stack per orbit or sensor. */
+function renderTracks() {
+  const tracks = PhaseUI.state?.tracks || {};
+  byId("track-control").classList.toggle("hidden", !tracks.available);
+  const list = asArray(tracks.list);
+  const busy = Boolean(PhaseUI.state?.running) || Boolean(PhaseUI.state?.transfer?.active) || Boolean(PhaseUI.state?.update?.busy);
+  const select = byId("track-select");
+  select.innerHTML = list.length
+    ? list.map(track => `<option value="${escapeHtml(track.id)}">${escapeHtml(track.name)}</option>`).join("")
+    : `<option value="">Single track</option>`;
+  select.value = tracks.active || "";
+  select.disabled = busy || list.length < 2;
+  byId("track-add").disabled = busy;
+  byId("track-rename").classList.toggle("hidden", !list.length);
+  byId("track-rename").disabled = busy;
+}
+
+/** Open the track dialog to add a track or rename the active one. */
+function openTrackDialog(mode) {
+  const tracks = PhaseUI.state?.tracks || {};
+  const list = asArray(tracks.list);
+  const dialog = byId("track-dialog");
+  dialog.dataset.mode = mode;
+  const adding = mode === "add";
+  byId("track-dialog-title").textContent = adding ? "Add a SAR track" : "Rename the track";
+  byId("track-dialog-text").classList.toggle("hidden", !adding);
+  byId("track-current-row").classList.toggle("hidden", !adding || list.length > 0);
+  byId("track-name-label").textContent = adding ? "New track name" : "Track name";
+  const active = list.find(track => track.id === tracks.active);
+  byId("track-name").value = adding ? "" : (active?.name || "");
+  byId("track-confirm").textContent = adding ? "Add track" : "Rename";
+  dialog.showModal();
+  byId("track-name").focus();
+}
+
+/** Track selector, dialog and their events. */
+function bindTracks() {
+  listen("track-select", "change", event => {
+    collectVisibleForm();
+    send("SelectTrack", { ...payload(), id: event.target.value, dirty: Boolean(PhaseUI.localDirty) });
+  });
+  listen("track-add", "click", () => openTrackDialog("add"));
+  listen("track-rename", "click", () => openTrackDialog("rename"));
+  listen("track-cancel", "click", () => byId("track-dialog").close());
+  listen("track-form", "submit", event => {
+    event.preventDefault();
+    const name = byId("track-name").value.trim();
+    if (!name) { byId("track-name").focus(); return; }
+    const dialog = byId("track-dialog");
+    if (dialog.dataset.mode === "add") {
+      collectVisibleForm();
+      send("AddTrack", { ...payload(), name, currentName: byId("track-current-name").value.trim(),
+        dirty: Boolean(PhaseUI.localDirty) });
+    } else {
+      send("RenameTrack", { id: PhaseUI.state?.tracks?.active || "", name });
+    }
+    dialog.close();
+  });
+}
+
 /** Settings payload sent to MATLAB. */
 function payload() { return { config: { ...PhaseUI.config } }; }
 /** Send event NAME with DATA to MATLAB. */

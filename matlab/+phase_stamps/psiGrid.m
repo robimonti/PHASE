@@ -5,7 +5,8 @@ function grid = psiGrid(cfg)
 %   of CFG.master_date. GRID has fields width, height, longitude, latitude
 %   (raster paths), source, byteOrder ('ieee-be') and signature (used to
 %   detect changes of the export).
-root=phase_stamps.exportPath(cfg.project_path,cfg.master_date);
+track='';if isfield(cfg,'project_track'),track=cfg.project_track;end
+root=phase_stamps.exportPath(cfg.project_path,cfg.master_date,track);
 pars=dir(fullfile(root,'*slc',[cfg.master_date '.*slc.par']));
 lons=dir(fullfile(root,'geo','*.lon'));lats=dir(fullfile(root,'geo','*.lat'));
 if isempty(pars)||isempty(lons)||isempty(lats)
