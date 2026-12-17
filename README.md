@@ -123,7 +123,7 @@ The MATLAB packages (`+` folders) are found through the `matlab/` folder,
 which `PHASE_Hub` adds to the MATLAB path. Every module keeps its data in the
 project folder; the installation is read-only at run time.
 
-### Atmospheric correction and assessment (v7.5 development)
+### Atmospheric correction and assessment (since v7.5)
 
 The PSI **Atmospheric correction** page provides Linear height–phase, GACOS
 and optional ERA5 (CDS / PyAPS). The linear method can be fitted on an

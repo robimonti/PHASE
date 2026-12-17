@@ -96,6 +96,7 @@
   `DES_…`); existing `DES_` folders, and `DESC_`, are still recognised. The
   PS map of Displacement Modeling takes the orbit from the export's
   geometry, so descending datasets are no longer drawn as "no orbit".
+- Version labels, installers and release notes set to 7.6.0.
 
 ## v7.5.2 — 2026-12-17
 
