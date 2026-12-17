@@ -1029,7 +1029,12 @@ end % source all the softwares and prepare the data
                 psGeom = phase_stamps.psGeometry(cd_fullpath,export_res(:,1),export_res(:,2));
                 seriesInfo.geometry = phase_stamps.writeSeriesGeometry( ...
                     fullfile(cd_fullpath,'EXPORT'),export_name,(1:size(export_res,1))', ...
-                    export_res(:,1),export_res(:,2),psGeom.incidenceDeg,psGeom.headingDeg);
+                    export_res(:,1),export_res(:,2),psGeom.incidenceDeg,psGeom.headingDeg, ...
+                    psGeom.lookSide);
+                seriesInfo.geometry.lookSideSource = psGeom.lookSideSource;
+                if strcmp(psGeom.lookSide,'left')
+                    updateOutput(app,['Left-looking acquisition (' psGeom.lookSideSource ').']);
+                end
                 if ~all(psGeom.matched)
                     updateOutput(app,sprintf('Warning: no incidence angle for %d of %d exported PS.', ...
                         nnz(~psGeom.matched),numel(psGeom.matched)));

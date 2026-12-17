@@ -18,6 +18,8 @@ assert(isempty(p.tracks) && isempty(p.track) && strcmp(p.preprocessing,p.preproc
 cfg = phase_preprocessing.defaultConfig();
 cfg.master_date = '20200101';
 cfg.auto_master = false;
+cfg.process_master = false;   % e.g. a run resumed after the master was prepared
+cfg.first_step = 3;
 cfg.lon_min = 9; cfg.lon_max = 10; cfg.lat_min = 45; cfg.lat_max = 46;
 phase_preprocessing.saveConfig(root,cfg);
 ascExport = makeExport(p.preprocessing,'20200101','06:01:02');
@@ -36,6 +38,8 @@ assert(isfolder(ascExport));
 assert(strcmp(phase_project.datasetTrack(ascDataset),'S1-ascending-117'));
 [copied,info] = phase_preprocessing.loadConfig(root);
 assert(info.exists && copied.auto_master && copied.lon_min == 9 && copied.lat_max == 46);
+assert(copied.process_master && copied.first_step == 1, ...
+    'A new track must start from step 1 with master preparation.');
 active = phase_preprocessing.activeTrack(root);
 assert(strcmp(active.id,track.id));
 

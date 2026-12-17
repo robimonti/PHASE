@@ -33,18 +33,30 @@ assert(max(abs(result.displacement(:,end,1) - expected(:,1))) < 1e-9,'East not r
 assert(max(abs(result.displacement(:,end,2) - expected(:,3))) < 1e-9,'Up not recovered.');
 velocity = withNorth(xy);
 assert(max(abs(result.velocity(:,2) - velocity(:,3))) < 1e-6,'Up velocity not recovered.');
-assert(all(result.std(:) > 0),'Standard deviations must be positive.');
+assert(all(result.std(:,1,:) == 0,'all') && all(result.displacement(:,1,:) == 0,'all'), ...
+    'The first epoch must be exactly zero, with zero standard deviation.');
+assert(all(result.std(:,2:end,:) > 0,'all'),'Later standard deviations must be positive.');
+% Conservative propagation: unit model sigmas give sqrt(2) per model after
+% referencing; the combined sigma is that of the 2 x 2 solve.
+A2 = [phase_project.losVector(37.5,350.1,'right'); phase_project.losVector(40.2,191.6,'right')];
+expectedSigma = sqrt(diag(inv(A2(:,[1 3])'*A2(:,[1 3])/2)));
+assert(max(abs(squeeze(result.std(1,end,:)) - expectedSigma)) < 1e-9,'Conservative sigma is wrong.');
 
 % North motion with right-looking geometries only: 2D, and the leakage
 % reported is what really happens.
 ascendingN = synthetic('asc',datetime(2024,1,3),xy,lonlat,grid,37.5,350.1,'right',withNorth);
 descendingN = synthetic('dsc',datetime(2024,1,8),xy,lonlat,grid,40.2,191.6,'right',withNorth);
 second = synthetic('asc2',datetime(2024,1,5),xy,lonlat,grid,44,350.1,'right',withNorth);
+second.std = 3*second.std;   % unequal weights: the leakage must use them
 leaky = phase_combine.combine({ascendingN,descendingN,second});
 assert(strcmp(leaky.mode,'2D'),'Right-looking geometries must not estimate north.');
 predicted = expected(:,[1 3]) + leaky.northLeakage .* expected(:,2);
 got = squeeze(leaky.displacement(:,end,:));
 assert(max(abs(got - predicted),[],'all') < 1e-8,'North leakage is not what is reported.');
+A3 = [A2; phase_project.losVector(44,350.1,'right')];
+unweighted = (A3(:,[1 3]) \ A3(:,2))';
+assert(max(abs(leaky.northLeakage(1,:) - unweighted)) > 1e-4, ...
+    'The test needs weights that change the leakage.');
 
 % A left-looking third geometry resolves north.
 left = synthetic('left',datetime(2024,1,6),xy,lonlat,grid,35,350,'left',withNorth);
@@ -53,6 +65,14 @@ assert(strcmp(full.mode,'3D') && isequal(full.components,{'east','north','up'}),
 for c = 1:3
     assert(max(abs(full.displacement(:,end,c) - expected(:,c))) < 1e-8,'3D component %d not recovered.',c);
 end
+
+% Different reference areas are refused unless explicitly accepted.
+otherReference = descending; otherReference.referenceLonLat = [9.51 45.31];
+report = phase_combine.check({ascending,otherReference});
+assert(~report.ok && report.referenceDiffers,'Different references must be refused.');
+report = phase_combine.check({ascending,otherReference},struct('allowDifferentReference',true));
+assert(report.ok && any(strcmp({report.messages.level},'warning')), ...
+    'Accepted different references must give a warning.');
 
 % Two ascending geometries cannot separate east from up.
 report = phase_combine.check({ascending,second});

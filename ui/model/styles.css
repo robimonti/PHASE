@@ -171,5 +171,7 @@
 .combine-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
 .combine-settings .field { display: grid; gap: 6px; }
 .combine-settings .field-label-row { padding-right: 0; }
+.combine-reference { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-2); font: var(--type-body); color: var(--text); }
+.combine-reference input { width: 16px; height: 16px; margin: 0; }
 .combine-note { grid-column: 1 / -1; margin: 0; color: var(--text-secondary); font: var(--type-caption); }
 @media (max-width: 760px) { .combine-settings { grid-template-columns: 1fr; } }

@@ -23,7 +23,7 @@ models = toCell(models);
 report = struct('ok',true,'messages',struct('level',{},'text',{}), ...
     'mode','2D','amplification',[NaN NaN NaN], ...
     'nodesMatch',false(1,numel(models)), ...
-    'commonStart',NaT,'commonEnd',NaT);
+    'commonStart',NaT,'commonEnd',NaT,'referenceDiffers',false);
 if numel(models) < 2
     report = add(report,'error','Choose at least two model results.');
     return
@@ -85,10 +85,30 @@ end
 % Reference areas: a different reference shifts the components.
 refs = cellfun(@(m) [double(m.referenceLonLat(:))' double(m.referenceRadius)],models,'UniformOutput',false);
 refs = vertcat(refs{:});
-if any(~isfinite(refs(:))) || any(abs(refs(:,1:2) - refs(1,1:2)) > 1e-5,'all') || any(abs(refs(:,3) - refs(1,3)) > 1)
-    report = add(report,'warning',['The models do not share the same reference area. A different ' ...
-        'reference shifts the east and up components; re-reference the PSI exports to the same ' ...
-        'area (Reference area tool) before modelling.']);
+% Each model is relative to its own reference area, and restarting from
+% zero at the first epoch does not remove the motion of one reference
+% relative to the other: a common reference is required unless the user
+% explicitly accepts the difference (options.allowDifferentReference).
+unknown = any(~isfinite(refs(:)));
+if unknown || any(abs(refs(:,1:2) - refs(1,1:2)) > 1e-5,'all') || any(abs(refs(:,3) - refs(1,3)) > 1)
+    report.referenceDiffers = true;
+    if unknown
+        % StaMPS' default reference (the whole area) or an older export:
+        % the two datasets' references cannot be shown to coincide.
+        text = ['The reference area of at least one model is the whole processed area or is ' ...
+            'unknown, so a common reference cannot be verified: the relative motion of the ' ...
+            'reference areas would enter the east and up components. Re-reference the PSI ' ...
+            'exports to the same circle (Reference area tool) and model them again'];
+    else
+        text = ['The models do not share the same reference area: the relative motion of the ' ...
+            'reference areas would enter the east and up components. Re-reference the PSI ' ...
+            'exports to the same area (Reference area tool) and model them again'];
+    end
+    if options.allowDifferentReference
+        report = add(report,'warning',[text '. Combined anyway, as requested.']);
+    else
+        report = add(report,'error',[text ', or confirm that you accept the difference.']);
+    end
 end
 
 % Geometry: well-conditioned east/up, and whether north can be resolved.

@@ -48,6 +48,23 @@ assert(loaded.available && strcmp(loaded.source,'file'),'Geometry file not read.
 assert(max(abs(loaded.incidenceDeg - incidence)) < 1e-9 && abs(loaded.headingDeg - 350.08) < 1e-9, ...
     'Geometry changed through the file.');
 
+assert(strcmp(loaded.lookSide,'right'),'Right-looking geometry read as left.');
+
+% A left-looking export keeps its side: from _series.json, and from the
+% los_* vectors when the metadata is missing.
+leftSummary = phase_stamps.writeSeriesGeometry(exportFolder,'leftrun',series.pointId,lon,lat,incidence,350.08,'left');
+phase_stamps.writeSeriesExport(exportFolder,'leftrun',series);
+phase_project.writeJson(fullfile(exportFolder,'leftrun_series.json'),struct('geometry',leftSummary));
+leftLoaded = phase_project.readSeriesGeometry(fullfile(exportFolder,'leftrun.csv'),series);
+assert(strcmp(leftSummary.lookSide,'left') && strcmp(leftLoaded.lookSide,'left'), ...
+    'Left look side lost through _series.json.');
+delete(fullfile(exportFolder,'leftrun_series.json'));
+leftLoaded = phase_project.readSeriesGeometry(fullfile(exportFolder,'leftrun.csv'),series);
+assert(strcmp(leftLoaded.lookSide,'left'),'Left look side not recovered from the LOS vectors.');
+rows = readtable(fullfile(exportFolder,'leftrun_geometry.csv'));
+assert(max(abs([rows.los_east rows.los_north rows.los_up] - ...
+    phase_project.losVector(incidence,350.08,'left')),[],'all') < 1e-9,'Left LOS vectors are wrong.');
+
 % A derived export without its own file finds the source geometry.
 phase_stamps.writeSeriesExport(exportFolder,'run_ref01',series);
 phase_project.writeJson(fullfile(exportFolder,'run_ref01_series.json'), ...

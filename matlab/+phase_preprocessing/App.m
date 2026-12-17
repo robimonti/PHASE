@@ -325,7 +325,11 @@ classdef App < handle
                     'Wait for the processing run or download to finish before changing track.');
             end
             text = @(field) strtrim(char(string(fieldOr(payload,field,''))));
-            if ~strcmp(name,'renametrack') && obj.IsDirty && isstruct(payload) && isfield(payload,'config')
+            % Edits may exist only in the page (its dirty flag) before
+            % MATLAB knows of them: either one saves the values sent.
+            pageDirty = isstruct(payload) && isfield(payload,'dirty') && logical(payload.dirty);
+            if ~strcmp(name,'renametrack') && (obj.IsDirty || pageDirty) && ...
+                    isstruct(payload) && isfield(payload,'config')
                 obj.saveFromPayload(payload);
             end
             switch name

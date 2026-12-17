@@ -49,4 +49,5 @@ geometry.incidenceDeg = NaN(numel(lon),1);
 geometry.incidenceDeg(matched) = incidence(index(matched));
 geometry.headingDeg = double(parms.heading);
 geometry.matched = matched;
+[geometry.lookSide,geometry.lookSideSource] = phase_stamps.lookSide(workDir);
 end

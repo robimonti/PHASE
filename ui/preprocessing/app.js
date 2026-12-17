@@ -1119,7 +1119,7 @@ function openTrackDialog(mode) {
 function bindTracks() {
   listen("track-select", "change", event => {
     collectVisibleForm();
-    send("SelectTrack", { ...payload(), id: event.target.value });
+    send("SelectTrack", { ...payload(), id: event.target.value, dirty: Boolean(PhaseUI.localDirty) });
   });
   listen("track-add", "click", () => openTrackDialog("add"));
   listen("track-rename", "click", () => openTrackDialog("rename"));
@@ -1131,7 +1131,8 @@ function bindTracks() {
     const dialog = byId("track-dialog");
     if (dialog.dataset.mode === "add") {
       collectVisibleForm();
-      send("AddTrack", { ...payload(), name, currentName: byId("track-current-name").value.trim() });
+      send("AddTrack", { ...payload(), name, currentName: byId("track-current-name").value.trim(),
+        dirty: Boolean(PhaseUI.localDirty) });
     } else {
       send("RenameTrack", { id: PhaseUI.state?.tracks?.active || "", name });
     }

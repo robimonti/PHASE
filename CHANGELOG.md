@@ -96,6 +96,31 @@
   `DES_…`); existing `DES_` folders, and `DESC_`, are still recognised. The
   PS map of Displacement Modeling takes the orbit from the export's
   geometry, so descending datasets are no longer drawn as "no orbit".
+- Review fixes before release:
+  - Combine geometries: the standard deviations of the combined series are
+    conservative. The models give no covariance between epochs, so the
+    displacement referenced to the first common epoch gets the variance
+    s(t)² + s(t0)² of each model, an upper bound for positively
+    correlated (smooth) series; the first epoch is exactly 0 ± 0. Before,
+    the first epoch was 0 with a non-zero standard deviation. The method is
+    written in `combination.json`. Rigorous propagation with the temporal
+    covariance of the models is planned for 7.6.1.
+  - Combine geometries requires a verified common reference area: models
+    with different reference areas, or with the whole processed area or an
+    unknown reference, are refused unless "Combine although the reference
+    areas differ" is ticked (then a warning is recorded).
+  - The reported leakage of north motion into east and up uses the weights
+    of the estimate (it assumed equal weights, which differs with three or
+    more geometries); `northLeakageByEpoch` gives it at every epoch.
+  - Left-looking acquisitions: the look side is read from the SNAP
+    metadata (`antenna_pointing`), written in the export geometry and read
+    back, and used for the line-of-sight vectors of Displacement Modeling.
+    Before, every export was taken as right-looking. Sentinel-1 is not
+    affected.
+  - Changing or adding a track saves edits that only the page knew about;
+    they could be lost before.
+  - A new track starts with master preparation enabled, also when the
+    current track was resumed from a later step.
 - Version labels, installers and release notes set to 7.6.0.
 
 ## v7.5.2 — 2026-12-17

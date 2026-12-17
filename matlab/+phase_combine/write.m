@@ -14,7 +14,8 @@ function outputFolder = write(result, parentFolder, baseName)
 %     combined_<component>_std.csv     - the same layout with the standard
 %                                       deviation of each epoch (mm); its
 %                                       velocity column is the mean std
-%     combined_quality.csv             - per node: north leakage (2D) or
+%     combined_quality.csv             - per node: north leakage (2D, with
+%                                       the weights of the last epoch) or
 %                                       nothing more (3D)
 %     combined_<component>.tif, _std.tif, _velocity.tif - for 2D grids
 %     combination.json                 - sources, options, checks
@@ -36,7 +37,8 @@ record = struct('mode',result.mode,'components',{result.components}, ...
     'created',char(datetime('now','Format','yyyy-MM-dd''T''HH:mm:ss')), ...
     'sources',result.sources,'options',result.options, ...
     'messages',result.report.messages, ...
-    'assumption',assumptionText(result));
+    'assumption',assumptionText(result), ...
+    'uncertainty',fieldOr(result,'uncertainty',''));
 % Series files hold only the nodes the combination resolved, as PHASE
 % Model reads every row as a point; the GeoTIFFs keep the whole grid.
 resolved = all(isfinite(result.velocity),2) & ...
@@ -104,4 +106,9 @@ velocity = NaN(g.gridSize); velocity(index) = result.velocity(inside,c);
 geotiffwrite(fullfile(folder,[name '.tif']),bands,R,'CoordRefSysCode',g.epsgCode);
 geotiffwrite(fullfile(folder,[name '_std.tif']),sigma,R,'CoordRefSysCode',g.epsgCode);
 geotiffwrite(fullfile(folder,[name '_velocity.tif']),flip(velocity,1),R,'CoordRefSysCode',g.epsgCode);
+end
+
+function value = fieldOr(s,name,default)
+%FIELDOR Field NAME of S, or DEFAULT when it is missing.
+if isfield(s,name), value = s.(name); else, value = default; end
 end

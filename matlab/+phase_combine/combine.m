@@ -18,10 +18,21 @@ function result = combine(models, options)
 %   (modelled series are smooth); displacements restart from zero at the
 %   first common epoch.
 %
+%   Uncertainty (conservative): the models give standard deviations but not
+%   the covariance between epochs, so the displacement referenced to the
+%   first epoch, d(t) - d(t0), is given the variance s(t)^2 + s(t0)^2. This
+%   is an upper bound when the epochs of a model are positively correlated,
+%   as for smooth modelled series; linear interpolation of the standard
+%   deviations is an upper bound too. At the first epoch displacement and
+%   standard deviation are exactly 0. The rigorous propagation needs the
+%   temporal covariance of each model (planned).
+%
 %   RESULT fields: mode, components (e.g. {'east','up'}), pointId, lonlat,
 %   xy, dates, displacement and std (nodes x epochs x components, mm),
 %   velocity (nodes x components, mm/year, from a linear fit), northLeakage
-%   (2D: nodes x 2, east and up obtained from 1 mm of real north motion),
+%   (2D: nodes x 2, east and up obtained from 1 mm of real north motion,
+%   with the weights of the last epoch), northLeakageByEpoch (2D: nodes x
+%   epochs x 2, with the weights of each epoch),
 %   amplification, sources (label, folder, orbit, headingDeg,
 %   incidenceMeanDeg), report (phase_combine.check), options and grid
 %   (projDim, epsgCode, gridResolution, gridSize, gridOrigin).
@@ -60,6 +71,8 @@ for k = 1:nModels
             first.lonlat(:,1),first.lonlat(:,2));
     end
     disp_ = disp_ - disp_(:,1);
+    std_ = sqrt(std_.^2 + std_(:,1).^2);   % conservative, see above
+    std_(:,1) = 0;
     los(k,:,:) = reshape(phase_project.losVector(incidence,m.headingDeg,m.lookSide)',1,3,nNodes);
     d(k,:,:) = reshape(disp_',1,nEpochs,nNodes);
     s(k,:,:) = reshape(std_',1,nEpochs,nNodes);
@@ -86,7 +99,11 @@ d(~isfinite(d)) = 0;
 
 displacement = NaN(nNodes,nEpochs,nComp);
 sigma = NaN(nNodes,nEpochs,nComp);
-for e = 1:nEpochs
+leakage = NaN(nNodes,nEpochs,2);
+northColumn = los(:,2,:);                               % models x 1 x nodes
+% First epoch: every series is zero there by construction, with no
+% uncertainty (nodes the combination cannot resolve stay NaN below).
+for e = 2:nEpochs
     we = reshape(w(:,e,:),nModels,1,nNodes);
     de = reshape(d(:,e,:),nModels,1,nNodes);
     Aw = A .* we;
@@ -101,7 +118,16 @@ for e = 1:nEpochs
     for c = 1:nComp
         sigma(:,e,c) = sqrt(squeeze(covariance(c,c,:)));
     end
+    if nComp == 2
+        % What 1 mm of real north motion becomes, with this epoch's weights.
+        leak = pagemldivide(N,pagemtimes(Aw,'transpose',northColumn,'none'));
+        leak(:,:,singular) = NaN;
+        leakage(:,e,:) = permute(leak,[3 2 1]);
+    end
 end
+resolved = all(isfinite(displacement(:,2:end,:)),[2 3]);
+displacement(resolved,1,:) = 0;
+sigma(resolved,1,:) = 0;
 
 % Velocity: slope of a linear fit over the common period.
 t = days(dates - dates(1)) / 365.25;
@@ -112,14 +138,14 @@ for c = 1:nComp
     velocity(:,c) = coefficients(2,:)';
 end
 
-% 2D: what 1 mm of real north motion becomes in east and up (unit weights).
+% 2D: what 1 mm of real north motion becomes in east and up, with the
+% weights of the estimate (the last epoch for the summary).
 northLeakage = [];
+northLeakageByEpoch = [];
 if strcmp(report.mode,'2D')
-    northLeakage = NaN(nNodes,2);
-    for i = 1:nNodes
-        Ai = A(:,:,i);
-        northLeakage(i,:) = (Ai \ los(:,2,i))';
-    end
+    northLeakageByEpoch = leakage;
+    northLeakage = squeeze(leakage(:,end,:));
+    if nNodes == 1, northLeakage = northLeakage(:)'; end
 end
 
 sources = struct('label',{},'folder',{},'orbit',{},'headingDeg',{},'incidenceMeanDeg',{}, ...
@@ -133,7 +159,10 @@ end
 result = struct('mode',report.mode,'components',{components}, ...
     'pointId',first.pointId(:),'lonlat',first.lonlat,'xy',first.xy,'dates',dates, ...
     'displacement',displacement,'std',sigma,'velocity',velocity, ...
-    'northLeakage',northLeakage,'amplification',report.amplification, ...
+    'northLeakage',northLeakage,'northLeakageByEpoch',northLeakageByEpoch, ...
+    'amplification',report.amplification, ...
+    'uncertainty',['conservative: var(d(t) - d(t0)) = s(t)^2 + s(t0)^2 per model ' ...
+    '(no temporal covariance available); 0 at the first epoch'], ...
     'sources',sources,'report',report,'options',options, ...
     'grid',struct('projDim',first.projDim,'epsgCode',first.epsgCode, ...
     'gridResolution',first.gridResolution,'gridSize',first.gridSize, ...

@@ -66,6 +66,7 @@ classdef App < handle
         MapTileBusy = false     % A satellite-tile download is in progress
         CombineModels = {}      % Model results chosen for the geometry combination
         CombineOutput = ''      % Folder of the last geometry combination
+        CombineAllowReference = false % User accepted different reference areas
     end
 
     methods
@@ -261,7 +262,7 @@ classdef App < handle
                         obj.estimatePsBoundsFromPayload(payload);
                     case 'importaoigrid'
                         obj.importAoiGridFromPayload(payload);
-                    case {'combineadd','combineremove','combinerun','combineopen'}
+                    case {'combineadd','combineremove','combinerun','combineopen','combinereference'}
                         obj.combineAction(name,payload);
                     case 'previewcustommodel'
                         obj.updateFromPayload(payload);
@@ -795,6 +796,9 @@ classdef App < handle
                     if any(strcmp(folders,model.folder)), return; end
                     obj.CombineModels{end+1} = model;
                     obj.appendLog(['Combination: added ' model.label '.']);
+                case 'combinereference'
+                    obj.CombineAllowReference = isstruct(payload) && ...
+                        isfield(payload,'allow') && logical(payload.allow);
                 case 'combineremove'
                     index = double(payload.index);
                     if index >= 1 && index <= numel(obj.CombineModels)
@@ -812,6 +816,7 @@ classdef App < handle
                             options.(field{1}) = value;
                         end
                     end
+                    options.allowDifferentReference = obj.CombineAllowReference;
                     obj.appendLog('Combination: started.');
                     result = phase_combine.combine(obj.CombineModels,options);
                     obj.CombineOutput = phase_combine.write(result,obj.modelOutputRoot());
@@ -857,13 +862,16 @@ classdef App < handle
                     'incidence',sprintf('%.1f°, heading %.1f°',mean(m.incidenceDeg,'omitnan'),m.headingDeg), ...
                     'folder',m.folder);
             end
-            report = struct('ok',false,'mode','','messages',struct('level',{},'text',{}));
+            report = struct('ok',false,'mode','','messages',struct('level',{},'text',{}), ...
+                'referenceDiffers',false);
             if numel(obj.CombineModels) >= 2
-                checked = phase_combine.check(obj.CombineModels);
-                report = struct('ok',checked.ok,'mode',checked.mode,'messages',checked.messages);
+                checked = phase_combine.check(obj.CombineModels, ...
+                    struct('allowDifferentReference',obj.CombineAllowReference));
+                report = struct('ok',checked.ok,'mode',checked.mode,'messages',checked.messages, ...
+                    'referenceDiffers',checked.referenceDiffers);
             end
             state = struct('available',available,'models',models,'report',report, ...
-                'output',obj.CombineOutput);
+                'output',obj.CombineOutput,'allowDifferentReference',obj.CombineAllowReference);
         end
 
         function sendStatus(obj)

@@ -1076,6 +1076,10 @@ function renderCombine() {
   });
   byId("combine-mode").textContent = report.mode ? (report.mode === "3D" ? "East, north, up" : "East and up") : "";
   byId("combine-run").disabled = running || !report.ok;
+  const allowed = Boolean(combine.allowDifferentReference);
+  byId("combine-reference-row").classList.toggle("hidden", !(report.referenceDiffers || allowed));
+  byId("combine-reference").checked = allowed;
+  byId("combine-reference").disabled = running;
   byId("combine-open").classList.toggle("hidden", !combine.output);
   byId("combine-add-other").disabled = running;
 }
@@ -1092,6 +1096,7 @@ function moveSection(delta) {
 function bindCombine() {
   listen("combine-add-other", "click", () => send("CombineAdd", {}));
   listen("combine-open", "click", () => send("CombineOpen", {}));
+  listen("combine-reference", "change", event => send("CombineReference", { allow: event.target.checked }));
   listen("combine-run", "click", () => send("CombineRun", {
     stepDays: byId("combine-step").value.replace(",", "."),
     components: byId("combine-components").value,

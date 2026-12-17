@@ -14,6 +14,9 @@ function geometry = readSeriesGeometry(seriesPath, series)
 %   GEOMETRY has the fields available (true when at least one point has an
 %   incidence), incidenceDeg (one per point, NaN if unknown), headingDeg,
 %   orbit, lookSide, source ('file', 'stamps' or 'none') and message.
+%   The look side comes from the geometry block of the export's
+%   _series.json, else from the los_* columns of the _geometry.csv, else
+%   from the StaMPS dataset (phase_stamps.lookSide); 'right' when unknown.
 %
 %   See also phase_stamps.writeSeriesGeometry, phase_project.pointGeometry.
 n = numel(series.lon);
@@ -34,6 +37,7 @@ while ~isempty(name) && ~any(strcmp(visited,name))
             if any(matched)
                 geometry.incidenceDeg(matched) = rows.incidence_deg(index(matched));
                 geometry.headingDeg = rows.heading_deg(find(matched,1));
+                geometry.lookSide = sideOf(folder,name,rows,find(matched,1));
                 geometry.source = 'file';
                 geometry.message = sprintf('Geometry from %s (%d of %d points).', ...
                     [name '_geometry.csv'],nnz(matched),n);
@@ -56,6 +60,7 @@ if strcmp(geometry.source,'none')
         if any(fromStamps.matched)
             geometry.incidenceDeg = fromStamps.incidenceDeg;
             geometry.headingDeg = mod(fromStamps.headingDeg,360);
+            geometry.lookSide = fromStamps.lookSide;
             geometry.source = 'stamps';
             geometry.message = sprintf('Geometry from the StaMPS folder %s (%d of %d points).', ...
                 workDir{1},nnz(fromStamps.matched),n);
@@ -67,6 +72,31 @@ end
 geometry.available = any(isfinite(geometry.incidenceDeg)) && isfinite(geometry.headingDeg);
 if geometry.available
     geometry.orbit = phase_project.orbitDirection(geometry.headingDeg);
+end
+end
+
+function side = sideOf(folder,name,rows,row)
+%SIDEOF Look side recorded for the export NAME: its _series.json, else the
+%   direction of the los_* vectors of ROWS(ROW) compared with both sides.
+side = 'right';
+pathValue = fullfile(folder,[name '_series.json']);
+if isfile(pathValue)
+    try
+        metadata = jsondecode(fileread(pathValue));
+        if isfield(metadata,'geometry') && isfield(metadata.geometry,'lookSide')
+            value = lower(char(string(metadata.geometry.lookSide)));
+            if any(strcmp(value,{'right','left'})), side = value; return; end
+        end
+    catch
+        % Unreadable metadata: fall back to the vectors.
+    end
+end
+names = rows.Properties.VariableNames;
+if all(ismember({'los_east','los_north','los_up'},names))
+    v = [rows.los_east(row) rows.los_north(row) rows.los_up(row)];
+    left = phase_project.losVector(rows.incidence_deg(row),rows.heading_deg(row),'left');
+    right = phase_project.losVector(rows.incidence_deg(row),rows.heading_deg(row),'right');
+    if all(isfinite(v)) && norm(v - left) < norm(v - right), side = 'left'; end
 end
 end
 

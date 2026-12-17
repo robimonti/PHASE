@@ -43,8 +43,12 @@ if ~ok, error('PHASE:TrackCreateFailed','%s',message); end
 source = fullfile(p.preprocessing,'input_preprocessing.mat');
 if isfile(source)
     data = load(source);
+    % A new stack starts from the beginning, master preparation included
+    % (master_processing = 0 means "process the master", see
+    % phase_preprocessing.saveConfig).
     data.auto_master = 1;
     data.first_step = 1;
+    data.master_processing = 0;
     save(fullfile(target,'input_preprocessing.mat'),'-struct','data','-mat');
 end
 tracks(end+1) = track;

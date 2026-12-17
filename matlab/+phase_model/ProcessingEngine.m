@@ -1365,7 +1365,7 @@ classdef ProcessingEngine < dynamicprops
                     incidenceFIN = phase_project.pointGeometry(lonlatIN(:,1), lonlatIN(:,2), ...
                         geometryIN.incidenceDeg, lonlatIN_AOI_FIN(:,1), lonlatIN_AOI_FIN(:,2));
                     headingFIN = repmat(geometryIN.headingDeg, size(incidenceFIN));
-                    losFIN = phase_project.losVector(incidenceFIN, geometryIN.headingDeg);
+                    losFIN = phase_project.losVector(incidenceFIN, geometryIN.headingDeg, geometryIN.lookSide);
                 else
                     incidenceFIN = NaN(size(lonlatIN_AOI_FIN,1),1);
                     headingFIN = incidenceFIN;
