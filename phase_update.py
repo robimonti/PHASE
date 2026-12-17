@@ -8,6 +8,7 @@ and TRAIN bundled by the installer are carried forward into the new engine.
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import filecmp
 import hashlib
@@ -21,6 +22,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import zipfile
 
@@ -292,7 +294,51 @@ def prepare(prefix: Path, installed: dict) -> dict:
     return result
 
 
+@contextmanager
+def exclusive_lock(path: Path, timeout: float = 0):
+    """Hold an OS-released lock across competing restart/launcher processes."""
+    stream = path.open('a+b')
+    acquired = False
+    try:
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                if os.name == 'nt':
+                    import msvcrt
+                    if path.stat().st_size == 0:
+                        stream.write(b'0')
+                        stream.flush()
+                    stream.seek(0)
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as error:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('Another PHASE update or restart is already in progress.') from error
+                time.sleep(0.1)
+        acquired = True
+        yield
+    finally:
+        if acquired:
+            if os.name == 'nt':
+                import msvcrt
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
+        stream.close()
+
+
 def apply(prefix: Path, installed: dict) -> dict:
+    """Serialize transactional engine replacement with every managed launcher."""
+    with exclusive_lock(prefix / '.phase-update.lock'):
+        return apply_locked(prefix, installed)
+
+
+def apply_locked(prefix: Path, installed: dict) -> dict:
     """Replace the engine with the staged update, keeping a backup of the old one.
 
     StaMPS/TRAIN runtimes and local configuration files are carried over from

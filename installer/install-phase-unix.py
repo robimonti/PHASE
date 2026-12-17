@@ -60,6 +60,9 @@ REQUIRED_FILES = (
     "matlab/+phase_stamps/ensureEra5Dependencies.m",
     "ui/model/index.html",
     "matlab/+phase_hub/App.m",
+    "matlab/+phase_hub/scheduleRestart.m",
+    "matlab/+phase_hub/restartContext.m",
+    "python/scripts/restart_phase.py",
     "matlab/+phase_project/open.m",
     "matlab/+phase_project/displayVersion.m",
     "matlab/+phase_project/workflowStatus.m",
@@ -374,7 +377,7 @@ def create_macos_app(stage: Path, prefix: Path) -> None:
     with (bundle / "Info.plist").open("wb") as stream:
         version = payload_version(stage / "engine")
         if version == "dev":
-            version = "v7.5.1"
+            version = "v7.5.2"
         plistlib.dump({
             "CFBundleName": "PHASE", "CFBundleDisplayName": "PHASE",
             "CFBundleIdentifier": "org.phaseinsar.phase", "CFBundleVersion": version[1:],

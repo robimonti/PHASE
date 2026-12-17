@@ -24,6 +24,9 @@ classdef App < handle
 
     properties (SetAccess = private)
         IsPageReady = false     % True once the HTML page has reported Ready
+        RestartSaveState = ''   % Acknowledgement from the live HTML page
+        RestartSaveToken = ''   % Reject replies from a cancelled/older request
+        RestartSaveError = ''   % Validation error; restart must remain cancelled
         % --- User interface ---------------------------------------------
         UIFigure                % Figure hosting the interface
         HTML                    % uihtml component with the Model page
@@ -169,6 +172,27 @@ classdef App < handle
             end
         end
 
+        function saveForRestart(obj)
+            %SAVEFORRESTART Ask the live page for its latest unsaved form values.
+            if obj.IsRunning
+                error('PHASE:RestartBusy','Finish current processing before restarting PHASE.');
+            end
+            if ~obj.IsPageReady,return;end
+            obj.RestartSaveState='waiting';obj.RestartSaveError='';
+            obj.RestartSaveToken=char(java.util.UUID.randomUUID());
+            sendEventToHTMLSource(obj.HTML,'SaveForRestart',struct('requestId',obj.RestartSaveToken));
+            started=tic;
+            while strcmp(obj.RestartSaveState,'waiting')&&toc(started)<10
+                drawnow;pause(0.02);
+            end
+            if ~strcmp(obj.RestartSaveState,'saved')
+                obj.RestartSaveState='failed';obj.RestartSaveToken='';
+                detail=obj.RestartSaveError;
+                if isempty(detail),detail='The page did not confirm its settings were saved.';end
+                error('PHASE:RestartSaveFailed','%s MATLAB has not been closed.',detail);
+            end
+        end
+
         function delete(obj)
             %DELETE Stop the diary, delete the engine and remove the interface.
             obj.endDiary();
@@ -207,6 +231,17 @@ classdef App < handle
                 name = lower(char(string(event.HTMLEventName)));
                 payload = event.HTMLEventData;
                 switch name
+                    case 'saveforrestart'
+                        if ~strcmp(obj.RestartSaveState,'waiting')||~isfield(payload,'requestId')|| ...
+                                ~strcmp(char(payload.requestId),obj.RestartSaveToken),return;end
+                        try
+                            dirty=isfield(payload,'dirty')&&logical(payload.dirty);
+                            if dirty||obj.IsDirty,obj.saveFromPayload(payload);end
+                            obj.RestartSaveState='saved';
+                        catch ME
+                            obj.RestartSaveError=ME.message;
+                            obj.RestartSaveState='failed';
+                        end
                     case 'ready'
                         obj.sendState();
                         obj.markPageReady();

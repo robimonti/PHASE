@@ -64,16 +64,19 @@ classdef App < handle
                 installRoot = phase_project.installationRoot();
             end
             obj.InstallRoot = char(java.io.File(installRoot).getCanonicalPath());
-            if nargin >= 2 && ~isempty(projectRoot)
+            if nargin < 2,projectRoot='';end
+            [projectRoot,restartResult,restartPath]=phase_hub.restartContext(obj.InstallRoot,projectRoot);
+            if ~isempty(projectRoot)
                 phase_project.open(projectRoot);
             end
             obj.buildWindow();
             phase_hub.ensurePythonDependencies(obj.InstallRoot,obj.UIFigure);
-            if nargin >= 2 && ~isempty(projectRoot)
+            if ~isempty(projectRoot)
                 obj.openProject(projectRoot);
             else
                 obj.updateHome();
             end
+            obj.showRestartResult(restartResult,restartPath);
         end
 
         function openProject(obj, projectRoot)
@@ -544,50 +547,104 @@ classdef App < handle
 
         %% In-app updates
         function checkForUpdates(obj)
-            %CHECKFORUPDATES Check GitHub for a newer engine and stage it.
-            %   The update is only downloaded and verified here; it is
-            %   applied by the launcher the next time PHASE starts.
+            %CHECKFORUPDATES Verify/stage an update, then offer a controlled restart.
             try
-                result = obj.runUpdater('check');
-                if ~logical(result.updateAvailable)
-                    uialert(obj.UIFigure, ...
-                        sprintf('Installed version: %s. No updates available.', ...
-                        char(string(result.current))), 'PHASE is up to date');
-                    return
-                end
                 if obj.hasActiveWork()
-                    uialert(obj.UIFigure, ...
-                        'Finish current processing before preparing an update.', ...
-                        'Processing in progress');
+                    uialert(obj.UIFigure,'Finish current processing or downloads before updating.', ...
+                        'PHASE is busy','Icon','warning');
                     return
                 end
-                choice = uiconfirm(obj.UIFigure, ...
-                    sprintf('PHASE %s is available. Download it now? It will be installed at the next launch.', ...
-                    char(string(result.available))), ...
-                    'PHASE update', ...
-                    'Options',{'Download','Cancel'}, ...
-                    'DefaultOption','Download','CancelOption','Cancel');
-                if ~strcmp(choice,'Download'), return; end
-                progress = uiprogressdlg(obj.UIFigure, ...
-                    'Title','PHASE update', ...
-                    'Message','Downloading and verifying the release...', ...
-                    'Indeterminate','on');
+                prefix=fileparts(obj.InstallRoot);
+                pending=fullfile(prefix,'pending-update','update.json');
+                if isfile(pending)
+                    staged=jsondecode(fileread(pending));
+                    obj.offerUpdateRestart(char(staged.version));
+                    return
+                end
+                result=obj.runUpdater('check');
+                if ~logical(result.updateAvailable)
+                    uialert(obj.UIFigure,sprintf('Installed version: %s. No updates available.', ...
+                        char(string(result.current))),'PHASE is up to date','Icon','success');
+                    return
+                end
+                choice=uiconfirm(obj.UIFigure,sprintf( ...
+                    'PHASE %s is available. Download and verify it now?',char(string(result.available))), ...
+                    'PHASE update','Options',{'Download','Cancel'}, ...
+                    'DefaultOption','Download','CancelOption','Cancel','Icon','info');
+                if ~strcmp(choice,'Download'),return;end
+                progress=uiprogressdlg(obj.UIFigure,'Title','PHASE update', ...
+                    'Message','Downloading and verifying the release...','Indeterminate','on');
                 try
-                    prepared = obj.runUpdater('prepare');
-                    delete(progress);
+                    prepared=obj.runUpdater('prepare');delete(progress);
                 catch ME
-                    delete(progress);
-                    rethrow(ME)
+                    delete(progress);rethrow(ME)
                 end
                 if logical(prepared.prepared)
-                    uialert(obj.UIFigure, ...
-                        ['Update ready. Close MATLAB and relaunch PHASE ' ...
-                        'from the application shortcut to install it.'], ...
-                        'Restart required');
+                    obj.offerUpdateRestart(char(string(prepared.version)));
                 end
             catch ME
-                uialert(obj.UIFigure,ME.message,'Update unavailable');
+                if startsWith(ME.identifier,'PHASE:Restart')
+                    uialert(obj.UIFigure,ME.message,'Restart not started','Icon','warning');
+                else
+                    uialert(obj.UIFigure,ME.message,'Update unavailable','Icon','error');
+                end
             end
+        end
+
+        function offerUpdateRestart(obj,version)
+            %OFFERUPDATERESTART Successful staging is green, not an error alert.
+            choice=uiconfirm(obj.UIFigure,sprintf( ...
+                'PHASE %s has been downloaded and verified. Restart to install it.',version), ...
+                'Update ready to install','Options',{'Restart and install','Later'}, ...
+                'DefaultOption','Later','CancelOption','Later','Icon','success');
+            if ~strcmp(choice,'Restart and install'),return;end
+            if obj.hasActiveWork()
+                error('PHASE:RestartBusy','Finish current processing or downloads before restarting PHASE.');
+            end
+            choice=uiconfirm(obj.UIFigure,[ ...
+                'This closes this MATLAB session, including its workspace and other figures. ' ...
+                'Save your other MATLAB work before continuing. PHASE will save its edited settings, ' ...
+                'install the update and reopen the same project.'], ...
+                'Save other MATLAB work before restarting', ...
+                'Options',{'Restart and install','Cancel'}, ...
+                'DefaultOption','Cancel','CancelOption','Cancel','Icon','warning');
+            if ~strcmp(choice,'Restart and install'),return;end
+            if obj.hasActiveWork()
+                error('PHASE:RestartBusy','Finish current processing or downloads before restarting PHASE.');
+            end
+            progress=uiprogressdlg(obj.UIFigure,'Title','Restart PHASE', ...
+                'Message','Saving PHASE settings and preparing restart...','Indeterminate','on');
+            cleanup=onCleanup(@()delete(progress)); %#ok<NASGU>
+            apps={obj.PreprocessingApp,obj.StampsApp,obj.ModelApp};
+            for k=1:numel(apps)
+                if ~isempty(apps{k})&&isvalid(apps{k}),apps{k}.saveForRestart();end
+            end
+            if obj.hasActiveWork()
+                error('PHASE:RestartBusy','An operation started while restart was being prepared. MATLAB has not been closed.');
+            end
+            phase_hub.scheduleRestart(obj.InstallRoot,obj.ProjectRoot);
+            % quit respects MATLAB finish.m; the worker times out without
+            % replacing files when the user cancels or MATLAB does not exit.
+            quit;
+        end
+
+        function showRestartResult(obj,result,pathValue)
+            %SHOWRESTARTRESULT Consume the report only after the hub opened.
+            if isempty(fieldnames(result)),return;end
+            installed=strcmp(phase_project.displayVersion(obj.InstallRoot),result.tag);
+            if installed
+                titleText='Update installed';icon='success';
+                message=sprintf('PHASE %s is ready. Your project has been reopened.',result.tag);
+                if isempty(obj.ProjectRoot)
+                    message=sprintf('PHASE %s is ready.',result.tag);
+                    if ~isempty(result.project),message=[message ' The previous project is no longer available; choose it from the project page.'];end
+                end
+            else
+                titleText='PHASE update';icon='error';
+                message=sprintf('%s\n\nRestart log: %s',result.message,result.log);
+            end
+            uialert(obj.UIFigure,message,titleText,'Icon',icon);
+            try,delete(pathValue);catch,end
         end
 
         function result = runUpdater(obj,action)
@@ -628,13 +685,13 @@ classdef App < handle
         function active = hasActiveWork(obj)
             %HASACTIVEWORK True while any module runs a job or an ASF download.
             active = ~isempty(obj.PreprocessingApp) && ...
-                isvalid(obj.PreprocessingApp) && obj.PreprocessingApp.IsRunning;
+                isvalid(obj.PreprocessingApp) && (obj.PreprocessingApp.IsRunning || obj.PreprocessingApp.UpdateBusy);
             active = active || (~isempty(obj.PreprocessingApp) && ...
                 isvalid(obj.PreprocessingApp) && ...
                 isstruct(obj.PreprocessingApp.Transfer) && ...
                 obj.PreprocessingApp.Transfer.active);
             active = active || (~isempty(obj.StampsApp) && ...
-                isvalid(obj.StampsApp) && obj.StampsApp.IsRunning);
+                isvalid(obj.StampsApp) && (obj.StampsApp.IsRunning || obj.StampsApp.AtmosphereBusy));
             active = active || (~isempty(obj.ModelApp) && ...
                 isvalid(obj.ModelApp) && obj.ModelApp.IsRunning);
         end

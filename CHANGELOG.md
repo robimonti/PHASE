@@ -97,6 +97,27 @@
   PS map of Displacement Modeling takes the orbit from the export's
   geometry, so descending datasets are no longer drawn as "no orbit".
 
+## v7.5.2 — 2026-12-17
+
+- Successful update checks and staged downloads now show a success icon.
+- Added Restart and install / Later after a verified download, and access to
+  the same choices when an update is already pending.
+- Restart explicitly warns that this MATLAB session, its workspace and its
+  other windows will close. No restart happens without the user's choice.
+- Before quitting, each live module supplies its latest HTML form values and
+  confirms edited settings were saved. Invalid settings or missing replies
+  leave MATLAB open; active processing, downloads and atmospheric jobs block
+  restart.
+- A detached worker waits for the MATLAB PID to exit, applies the staged
+  engine transactionally and starts the installed launcher. PHASE reopens
+  the same project and reports the installed version. A cancelled MATLAB exit
+  leaves the staged update untouched; the worker never kills a process.
+- Failed applies preserve their staging under failed-updates and reopen the
+  previous engine when available. Restart logs remain outside engine/.
+- Serialized launcher/update operations with OS-released locks to prevent
+  concurrent engine replacement.
+- Updated manual instructions and all application/installer labels to 7.5.2.
+
 ## v7.5.1 — 2026-12-16
 
 - Fixed the version shown on Windows: the installer wrote `install.json`
