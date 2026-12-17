@@ -29,6 +29,15 @@ if numel(models) < 2
     return
 end
 first = models{1};
+for k=1:numel(models)
+    m=models{k};
+    if ~isfield(m,'covariance') || ~isfield(m.covariance,'sampleCount') || m.covariance.sampleCount~=numel(m.displacement)
+        report=add(report,'error',sprintf('%s has no complete prediction covariance. Rerun Displacement Modeling with PHASE 7.6.0 or later.',m.label));
+    end
+    if ~isfield(m,'lookSideVerified') || ~m.lookSideVerified
+        report=add(report,'error',sprintf('%s: the antenna look side is not verified. Select and confirm Right-looking or Left-looking for this model.',m.label));
+    end
+end
 
 % Same kind of model and the same projection.
 dims = cellfun(@(m) char(string(m.projDim)),models,'UniformOutput',false);

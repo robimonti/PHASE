@@ -1,4 +1,4 @@
-function [lonlatIN_AOI_DET1D, dates_full, t_full, final_signal_orig, final_signal_out, final_std_out, displEXTR] = ...
+function [lonlatIN_AOI_DET1D, dates_full, t_full, final_signal_orig, final_signal_out, final_std_out, displEXTR, predictionCovariance] = ...
     STmodel_DET1D(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, centerline_data, figsDir, minMonths, ...
     gS_input_path, gS_output_path, gS_job_path, gS_synth_path, detectedOS, varNoise_method, varNoise_manual, num_spl_method, ...
     spline_method, num_spl_row_manual, num_spl_col_manual, lambda_method, lambda_manual, utmZone, xyIN_AOI, step_t, ...
@@ -49,6 +49,8 @@ function [lonlatIN_AOI_DET1D, dates_full, t_full, final_signal_orig, final_signa
 %   final_signal_orig     - modelled signal in observation coordinates
 %   final_signal_out      - modelled signal in query coordinates
 %   final_std_out         - uncertainty
+%   predictionCovariance - optional eighth output: full joint covariance factors
+%                          in the space-fastest exported sample order
 %   displEXTR             - displacement at query coordinates
 
 if nargin < 28
@@ -1501,6 +1503,13 @@ A_spline_est_ref = A_spline_est - A_spline_est(idx_t1_rows, :);
 
 % Propagate spline variance
 var_spline_grid = full(s02_spl * sum((A_spline_est_ref * inv_N_spline) .* A_spline_est_ref, 2));
+% Convert time-fastest spline rows to the space-fastest exported layout.
+predictionCovariance = struct();
+if nargout >= 8
+    covarianceOrder = reshape(1:n_points_est, n_t_est, numel(s_full))';
+    predictionCovariance = phase_uncertainty.linear( ...
+        A_spline_est_ref(covarianceOrder(:), :), s02_spl * inv_N_spline);
+end
 clear A_spline_est_ref
 
 

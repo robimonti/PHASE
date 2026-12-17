@@ -262,7 +262,7 @@ classdef App < handle
                         obj.estimatePsBoundsFromPayload(payload);
                     case 'importaoigrid'
                         obj.importAoiGridFromPayload(payload);
-                    case {'combineadd','combineremove','combinerun','combineopen','combinereference'}
+                    case {'combineadd','combineremove','combinerun','combineopen','combinereference','combinelookside'}
                         obj.combineAction(name,payload);
                     case 'previewcustommodel'
                         obj.updateFromPayload(payload);
@@ -796,6 +796,13 @@ classdef App < handle
                     if any(strcmp(folders,model.folder)), return; end
                     obj.CombineModels{end+1} = model;
                     obj.appendLog(['Combination: added ' model.label '.']);
+                case 'combinelookside'
+                    index=double(payload.index);side=char(string(payload.side));
+                    if index>=1 && index<=numel(obj.CombineModels) && any(strcmp(side,{'right','left'}))
+                        obj.CombineModels{index}.lookSide=side;
+                        obj.CombineModels{index}.lookSideVerified=true;
+                        obj.appendLog(sprintf('User confirmed %s acquisition for %s.',side,obj.CombineModels{index}.label));
+                    end
                 case 'combinereference'
                     obj.CombineAllowReference = isstruct(payload) && ...
                         isfield(payload,'allow') && logical(payload.allow);
@@ -817,6 +824,11 @@ classdef App < handle
                         end
                     end
                     options.allowDifferentReference = obj.CombineAllowReference;
+                    obj.StopRequested=false;obj.RunStartedAt=datetime('now');
+                    obj.IsRunning=true;obj.Status='running';obj.StatusDetail='Combining geometries and covariance';obj.sendState();
+                    cleanup=onCleanup(@()obj.finishCombination()); %#ok<NASGU>
+                    options.stopCheck=@()phase_model.throwIfStopped(obj);
+                    options.progressCallback=@(p,m)obj.combinationProgress(p,m);
                     obj.appendLog('Combination: started.');
                     result = phase_combine.combine(obj.CombineModels,options);
                     obj.CombineOutput = phase_combine.write(result,obj.modelOutputRoot());
@@ -826,6 +838,14 @@ classdef App < handle
                     if isfolder(obj.CombineOutput), openFolder(obj.CombineOutput); end
             end
             obj.sendState();
+        end
+
+        function combinationProgress(obj,p,message)
+            obj.StatusDetail=message;obj.Progress.percentage=p;obj.Progress.phase=message;obj.sendStatus();drawnow;
+        end
+
+        function finishCombination(obj)
+            obj.IsRunning=false;obj.StopRequested=false;obj.Status='idle';obj.StatusDetail='Combination finished';obj.sendState();
         end
 
         function folder = modelOutputRoot(obj)
@@ -852,7 +872,7 @@ classdef App < handle
                 end
             end
             models = struct('label',{},'orbit',{},'dimension',{},'period',{}, ...
-                'nodes',{},'incidence',{},'folder',{});
+                'nodes',{},'incidence',{},'folder',{},'lookSide',{},'lookSideVerified',{});
             for k = 1:numel(obj.CombineModels)
                 m = obj.CombineModels{k};
                 models(k) = struct('label',m.label,'orbit',m.orbit, ...
@@ -860,7 +880,7 @@ classdef App < handle
                     'period',sprintf('%s – %s',char(m.dates(1),'yyyy-MM-dd'),char(m.dates(end),'yyyy-MM-dd')), ...
                     'nodes',size(m.xy,1), ...
                     'incidence',sprintf('%.1f°, heading %.1f°',mean(m.incidenceDeg,'omitnan'),m.headingDeg), ...
-                    'folder',m.folder);
+                    'folder',m.folder,'lookSide',m.lookSide,'lookSideVerified',m.lookSideVerified);
             end
             report = struct('ok',false,'mode','','messages',struct('level',{},'text',{}), ...
                 'referenceDiffers',false);

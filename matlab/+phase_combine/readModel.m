@@ -19,6 +19,11 @@ end
 loaded = load(file,'modelSeries');
 model = loaded.modelSeries;
 model.folder = outputFolder;
+if isfield(model,'covarianceFile') && isfile(fullfile(outputFolder,'files','mat',model.covarianceFile))
+    factors=load(fullfile(outputFolder,'files','mat',model.covarianceFile),'predictionCovariance');
+    model.covariance=factors.predictionCovariance;
+end
+if ~isfield(model,'lookSideVerified'),model.lookSideVerified=false;end
 [parent,model.name] = fileparts(outputFolder);
 model.project = '';
 try

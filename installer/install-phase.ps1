@@ -2513,6 +2513,15 @@ function Assert-PhaseStandaloneRuntime {
     param([Parameter(Mandatory)] [string]$PhaseDir)
 
     $required = @(
+        'matlab\+phase_uncertainty\nativeCollocation.m',
+        'matlab\+phase_uncertainty\propagate.m',
+        'matlab\+phase_uncertainty\linear.m',
+        'matlab\+phase_model_custom\covarianceState.m',
+        'matlab\+phase_combine\combine.m',
+        'matlab\+phase_combine\check.m',
+        'matlab\+phase_combine\solve.m',
+        'matlab\+phase_stamps\lookSide.m',
+
         'PHASE_Hub.m',
         'phase_update.py',
         'ui\hub\index.html',

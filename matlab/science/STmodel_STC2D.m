@@ -1,4 +1,4 @@
-function [lonlatIN_AOI_STC2D, dates_full, t_full, final_signal_orig, final_signal_out, final_std_out, displEXTR] = ...
+function [lonlatIN_AOI_STC2D, dates_full, t_full, final_signal_orig, final_signal_out, final_std_out, displEXTR, predictionCovariance] = ...
     STmodel_STC2D(displIN_AOI, PSidIN_AOI, t_dateIN, t_relIN, x_grid, y_grid, use_inclined_means, figsDir, minMonths, ...
     gS_input_path, gS_output_path, gS_job_path, detectedOS, dtCov_STC2D, dsCov_STC2D, utmZone, xyIN_AOI, xyAOI, step_t, ...
     detrend_method, poly_degree, tCovModel_STC2D, sCovModel_STC2D, markerSize_STC2D, xy_EXTR, varargin)
@@ -41,6 +41,8 @@ function [lonlatIN_AOI_STC2D, dates_full, t_full, final_signal_orig, final_signa
 %   final_signal_orig     - modelled signal in observation coordinates
 %   final_signal_out      - modelled signal in query coordinates
 %   final_std_out         - uncertainty
+%   predictionCovariance - optional eighth output: full joint covariance factors
+%                          in the space-fastest exported sample order
 %   displEXTR             - displacement at query coordinates
 %
 %
@@ -1428,6 +1430,17 @@ final_std_out = reshape(final_std, n_spat, n_t);              % [n_x*n_y x n_t]
 
 final_signal_out = final_signal_out(xyIN_AOI_flag, :);
 final_std_out = final_std_out(xyIN_AOI_flag, :);
+
+% Preserve the full joint error model only when requested by the hub.
+predictionCovariance = struct();
+if nargout >= 8
+    covarianceMask = repmat(xyIN_AOI_flag, n_t, 1);
+    covarianceObservations = [t_obs(:), x_obs(:), y_obs(:)];
+    predictionCovariance = phase_uncertainty.nativeCollocation( ...
+        xy_est(covarianceMask, :), A_est_2D(covarianceMask, :), ...
+        covarianceObservations, L, Z, P_background, mCovF1, c1_t, ...
+        mCovF2, c1_s, size(final_std_out, 1));
+end
 
 % verify sizes match
 assert(size(final_signal_out, 1) == size(lonlatIN_AOI_STC2D, 1), ...

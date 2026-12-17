@@ -1044,6 +1044,13 @@ function renderCombine() {
     remove.disabled = running;
     remove.setAttribute("aria-label", `Remove ${model.label}`);
     remove.addEventListener("click", () => send("CombineRemove", { index: index + 1 }));
+    const side = document.createElement('select');
+    side.setAttribute('aria-label', `Antenna look side for ${model.label}`);
+    side.innerHTML = `${model.lookSideVerified ? '' : '<option value="">Confirm antenna look side…</option>'}<option value="right">Right-looking</option><option value="left">Left-looking</option>`;
+    side.value = model.lookSideVerified ? model.lookSide : '';
+    side.disabled = running;
+    side.addEventListener('change', () => { if (side.value) send('CombineLookSide', {index:index+1,side:side.value}); });
+    item.appendChild(side);
     item.appendChild(remove);
     list.appendChild(item);
   });

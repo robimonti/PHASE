@@ -22,7 +22,7 @@ options.allowDifferentReference = logical(options.allowDifferentReference);
 if ~any(strcmp(options.components,{'auto','2D','3D'}))
     error('PHASE_Combine:options','components must be ''auto'', ''2D'' or ''3D''.');
 end
-if ~(isnumeric(options.stepDays) && isscalar(options.stepDays) && options.stepDays > 0)
+if ~(isnumeric(options.stepDays) && isscalar(options.stepDays) && isfinite(options.stepDays) && options.stepDays > 0)
     error('PHASE_Combine:options','stepDays must be a positive number of days.');
 end
 end

@@ -36,17 +36,19 @@ assert(max(abs(result.velocity(:,2) - velocity(:,3))) < 1e-6,'Up velocity not re
 assert(all(result.std(:,1,:) == 0,'all') && all(result.displacement(:,1,:) == 0,'all'), ...
     'The first epoch must be exactly zero, with zero standard deviation.');
 assert(all(result.std(:,2:end,:) > 0,'all'),'Later standard deviations must be positive.');
-% Conservative propagation: unit model sigmas give sqrt(2) per model after
-% referencing; the combined sigma is that of the 2 x 2 solve.
-A2 = [phase_project.losVector(37.5,350.1,'right'); phase_project.losVector(40.2,191.6,'right')];
-expectedSigma = sqrt(diag(inv(A2(:,[1 3])'*A2(:,[1 3])/2)));
-assert(max(abs(squeeze(result.std(1,end,:)) - expectedSigma)) < 1e-9,'Conservative sigma is wrong.');
+% Independent source epochs: interpolate covariance, then difference.
+A2=[phase_project.losVector(37.5,350.1,'right');phase_project.losVector(40.2,191.6,'right')];
+B2=inv(A2(:,[1 3]));
+vAsc=2*((7/12)^2+(5/12)^2);
+expectedSigma=sqrt(diag(B2*diag([vAsc 2])*B2'));
+assert(max(abs(squeeze(result.std(1,end,:))-expectedSigma))<1e-9,'Full propagated sigma is wrong.');
 
 % North motion with right-looking geometries only: 2D, and the leakage
 % reported is what really happens.
 ascendingN = synthetic('asc',datetime(2024,1,3),xy,lonlat,grid,37.5,350.1,'right',withNorth);
 descendingN = synthetic('dsc',datetime(2024,1,8),xy,lonlat,grid,40.2,191.6,'right',withNorth);
 second = synthetic('asc2',datetime(2024,1,5),xy,lonlat,grid,44,350.1,'right',withNorth);
+second.covariance.covariance=9*second.covariance.covariance;
 second.std = 3*second.std;   % unequal weights: the leakage must use them
 leaky = phase_combine.combine({ascendingN,descendingN,second});
 assert(strcmp(leaky.mode,'2D'),'Right-looking geometries must not estimate north.');
@@ -124,4 +126,6 @@ model = struct('formatVersion',1,'projDim','2D','procType','spatialSTC','epsgCod
     'gridOrigin',[min(xy(:,1)) min(xy(:,2))], ...
     'quantity','line-of-sight displacement', ...
     'label',name,'folder','','name',name,'project','');
+model.lookSideVerified=true;
+model.covariance=struct('schema',1,'kind','dense','sampleCount',numel(displacement),'covariance',speye(numel(displacement)));
 end

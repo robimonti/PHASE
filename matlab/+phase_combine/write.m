@@ -13,7 +13,8 @@ function outputFolder = write(result, parentFolder, baseName)
 %                                       the combination record
 %     combined_<component>_std.csv     - the same layout with the standard
 %                                       deviation of each epoch (mm); its
-%                                       velocity column is the mean std
+%                                       velocity column is the propagated
+%                                       velocity standard deviation (mm/year)
 %     combined_quality.csv             - per node: north leakage (2D, with
 %                                       the weights of the last epoch) or
 %                                       nothing more (3D)
@@ -52,7 +53,7 @@ for c = 1:numel(result.components)
     phase_stamps.writeSeriesExport(outputFolder,name,series);
     sigma = series;
     sigma.displacement = result.std(resolved,:,c);
-    sigma.velocity = mean(result.std(resolved,:,c),2,'omitnan');
+    sigma.velocity = result.velocityStd(resolved,c);
     phase_stamps.writeSeriesExport(outputFolder,[name '_std'],sigma);
     phase_project.writeJson(fullfile(outputFolder,[name '_series.json']),struct( ...
         'quantity',quantities.(result.components{c}), ...
@@ -67,6 +68,10 @@ quality = table(result.pointId,result.lonlat(:,1),result.lonlat(:,2), ...
 if ~isempty(result.northLeakage)
     quality.north_to_east = result.northLeakage(:,1);
     quality.north_to_up = result.northLeakage(:,2);
+end
+for component = 1:numel(result.components)
+    field = [result.components{component} '_velocity_std_mm_year'];
+    quality.(field) = result.velocityStd(:,component);
 end
 writetable(quality,fullfile(outputFolder,[baseName '_quality.csv']));
 phase_project.writeJson(fullfile(outputFolder,'combination.json'),record);
@@ -106,6 +111,9 @@ velocity = NaN(g.gridSize); velocity(index) = result.velocity(inside,c);
 geotiffwrite(fullfile(folder,[name '.tif']),bands,R,'CoordRefSysCode',g.epsgCode);
 geotiffwrite(fullfile(folder,[name '_std.tif']),sigma,R,'CoordRefSysCode',g.epsgCode);
 geotiffwrite(fullfile(folder,[name '_velocity.tif']),flip(velocity,1),R,'CoordRefSysCode',g.epsgCode);
+velocityStd = NaN(g.gridSize);
+velocityStd(index) = result.velocityStd(inside,c);
+geotiffwrite(fullfile(folder,[name '_velocity_std.tif']),flip(velocityStd,1),R,'CoordRefSysCode',g.epsgCode);
 end
 
 function value = fieldOr(s,name,default)
