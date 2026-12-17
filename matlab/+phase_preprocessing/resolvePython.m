@@ -1,4 +1,4 @@
-function [executable, info] = resolvePython(configured)
+function [executable, info] = resolvePython(configured, isolated)
 %RESOLVEPYTHON Find a Python 3.8+ interpreter for the PHASE scripts.
 %   [EXECUTABLE, INFO] = phase_preprocessing.resolvePython(CONFIGURED)
 %   tries, in order: CONFIGURED (if it is a real path rather than a generic
@@ -13,6 +13,9 @@ function [executable, info] = resolvePython(configured)
 %   %APPDATA%\PHASE\python.txt. Prefer that file over an ambiguous `python`
 %   command, which may still point to Python 2 on machines running StaMPS.
 
+%   Optional ISOLATED=true probes with Python -I. Restart preparation uses
+%   this mode so an inherited PYTHONHOME cannot break interpreter discovery.
+if nargin < 2, isolated = false; end
 if nargin < 1, configured = ''; end
 configured = stripOuterQuotes(strtrim(char(string(configured))));
 candidates = {};
@@ -54,7 +57,9 @@ probeCode = [ ...
     '(sys.version_info[0], sys.version_info[1], sys.executable))'];
 for k = 1:numel(candidates)
     command = candidateCommand(candidates{k});
-    [status, output] = system([command ' -c ' quoteArgument(probeCode)]);
+    isolationFlag = '';
+    if isolated, isolationFlag = ' -I'; end
+    [status, output] = system([command isolationFlag ' -c ' quoteArgument(probeCode)]);
     token = regexp(output, ...
         'PHASE_PYTHON=(\d+)\.(\d+)\|([^\r\n]+)', 'tokens', 'once');
     if status == 0 && ~isempty(token)

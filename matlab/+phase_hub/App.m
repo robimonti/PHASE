@@ -614,7 +614,7 @@ classdef App < handle
             end
             progress=uiprogressdlg(obj.UIFigure,'Title','Restart PHASE', ...
                 'Message','Saving PHASE settings and preparing restart...','Indeterminate','on');
-            cleanup=onCleanup(@()delete(progress));
+            cleanup=onCleanup(@()closeProgress(progress));
             apps={obj.PreprocessingApp,obj.StampsApp,obj.ModelApp};
             for k=1:numel(apps)
                 if ~isempty(apps{k})&&isvalid(apps{k}),apps{k}.saveForRestart();end
@@ -816,4 +816,11 @@ else
     entries = dir(folder);
 end
 count = nnz(~[entries.isdir]);
+end
+
+function closeProgress(progress)
+%CLOSEPROGRESS Release the progress dialog even after the fallback closed it.
+if ~isempty(progress) && isvalid(progress)
+    delete(progress);
+end
 end

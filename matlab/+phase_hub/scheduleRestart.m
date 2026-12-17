@@ -6,7 +6,7 @@ function result = scheduleRestart(installRoot,projectRoot)
 %   print text before the JSON reply. Only the last JSON line is decoded;
 %   any other output is quoted in the error for diagnosis.
 prefix = fileparts(installRoot);
-python = phase_preprocessing.resolvePython(getenv('PHASE_PYTHON'));
+python = phase_preprocessing.resolvePython(getenv('PHASE_PYTHON'),true);
 script = fullfile(installRoot,'python','scripts','restart_phase.py');
 if ~isfile(script)
     error('PHASE:RestartUnavailable','The restart worker is missing from this installation.');

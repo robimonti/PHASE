@@ -1,13 +1,13 @@
 # Changelog
 
-## Unreleased
+## v7.6.1 — 2026-12-17
 
 - Update restart: the worker's Python runs isolated (`-I`) and without the
   `PYTHON*` variables a MATLAB session may carry, and only its JSON reply is
   read, so start-up messages no longer break the handshake. When the
   automatic restart still cannot be prepared, PHASE offers to close MATLAB:
   the downloaded update is installed the next time PHASE starts. The error
-  now quotes what the worker printed.
+  now quotes what the worker printed. Interpreter discovery is isolated too.
 - SNAP memory guard: on machines with more than 16 GiB of RAM it only caps
   the tile cache (`-c`) at 70 % of the GPT heap, as SNAP recommends, and the
   threads (`-q`) at the number of cores; it no longer adds `-x`. Smaller
