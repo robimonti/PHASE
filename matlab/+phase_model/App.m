@@ -797,11 +797,16 @@ classdef App < handle
                     obj.CombineModels{end+1} = model;
                     obj.appendLog(['Combination: added ' model.label '.']);
                 case 'combinelookside'
-                    index=double(payload.index);side=char(string(payload.side));
-                    if index>=1 && index<=numel(obj.CombineModels) && any(strcmp(side,{'right','left'}))
-                        obj.CombineModels{index}.lookSide=side;
-                        obj.CombineModels{index}.lookSideVerified=true;
-                        obj.appendLog(sprintf('User confirmed %s acquisition for %s.',side,obj.CombineModels{index}.label));
+                    % A missing SNAP side requires an explicit per-model choice.
+                    index = double(payload.index);
+                    side = char(string(payload.side));
+                    if index >= 1 && index <= numel(obj.CombineModels) && ...
+                            any(strcmp(side, {'right', 'left'}))
+                        obj.CombineModels{index}.lookSide = side;
+                        obj.CombineModels{index}.lookSideVerified = true;
+                        obj.CombineModels{index}.lookSideSource = 'User confirmed in Combine geometries';
+                        obj.appendLog(sprintf('User confirmed %s acquisition for %s.', ...
+                            side, obj.CombineModels{index}.label));
                     end
                 case 'combinereference'
                     obj.CombineAllowReference = isstruct(payload) && ...
@@ -824,11 +829,15 @@ classdef App < handle
                         end
                     end
                     options.allowDifferentReference = obj.CombineAllowReference;
-                    obj.StopRequested=false;obj.RunStartedAt=datetime('now');
-                    obj.IsRunning=true;obj.Status='running';obj.StatusDetail='Combining geometries and covariance';obj.sendState();
-                    cleanup=onCleanup(@()obj.finishCombination()); %#ok<NASGU>
-                    options.stopCheck=@()phase_model.throwIfStopped(obj);
-                    options.progressCallback=@(p,m)obj.combinationProgress(p,m);
+                    obj.StopRequested = false;
+                    obj.RunStartedAt = datetime('now');
+                    obj.IsRunning = true;
+                    obj.Status = 'running';
+                    obj.StatusDetail = 'Combining geometries and covariance';
+                    obj.sendState();
+                    cleanup = onCleanup(@() obj.finishCombination()); %#ok<NASGU>
+                    options.stopCheck = @() phase_model.throwIfStopped(obj);
+                    options.progressCallback = @(p,m) obj.combinationProgress(p,m);
                     obj.appendLog('Combination: started.');
                     result = phase_combine.combine(obj.CombineModels,options);
                     obj.CombineOutput = phase_combine.write(result,obj.modelOutputRoot());
@@ -840,12 +849,22 @@ classdef App < handle
             obj.sendState();
         end
 
-        function combinationProgress(obj,p,message)
-            obj.StatusDetail=message;obj.Progress.percentage=p;obj.Progress.phase=message;obj.sendStatus();drawnow;
+        function combinationProgress(obj, percentage, message)
+            %COMBINATIONPROGRESS Update status without replacing edited forms.
+            obj.StatusDetail = message;
+            obj.Progress.percentage = percentage;
+            obj.Progress.phase = message;
+            obj.sendStatus();
+            drawnow;
         end
 
         function finishCombination(obj)
-            obj.IsRunning=false;obj.StopRequested=false;obj.Status='idle';obj.StatusDetail='Combination finished';obj.sendState();
+            %FINISHCOMBINATION Release the busy guard on success, error or stop.
+            obj.IsRunning = false;
+            obj.StopRequested = false;
+            obj.Status = 'idle';
+            obj.StatusDetail = 'Combination finished';
+            obj.sendState();
         end
 
         function folder = modelOutputRoot(obj)

@@ -205,10 +205,15 @@ function sources = sourceRecords(models, report)
 records = cell(1, numel(models));
 for k = 1:numel(models)
     m = models{k};
+    evidence = 'Source model metadata';
+    if isfield(m, 'lookSideSource')
+        evidence = m.lookSideSource;
+    end
     records{k} = struct('label', m.label, 'folder', m.folder, 'orbit', m.orbit, ...
         'headingDeg', m.headingDeg, 'incidenceMeanDeg', mean(m.incidenceDeg, 'omitnan'), ...
         'sourceExport', m.sourceExport, 'nodesInterpolated', ~report.nodesMatch(k), ...
-        'lookSide', m.lookSide, 'lookSideVerified', m.lookSideVerified);
+        'lookSide', m.lookSide, 'lookSideVerified', m.lookSideVerified, ...
+        'lookSideSource', evidence);
 end
 sources = [records{:}];
 end

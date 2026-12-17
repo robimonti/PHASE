@@ -1469,6 +1469,7 @@ classdef ProcessingEngine < dynamicprops
                 end
                 modelSeries.lookSideVerified = isfield(geometryIN, 'lookSideVerified') ...
                     && geometryIN.lookSideVerified;
+                modelSeries.lookSideSource = geometryIN.lookSideSource;
                 save(fullfile(filesDir, 'mat', 'modelSeries.mat'), 'modelSeries');
 
                 % - 7.10b) Line-of-sight geometry of the output points, the

@@ -21,7 +21,7 @@ function geometry = readSeriesGeometry(seriesPath, series)
 %   See also phase_stamps.writeSeriesGeometry, phase_project.pointGeometry.
 n = numel(series.lon);
 geometry = struct('available',false,'incidenceDeg',NaN(n,1),'headingDeg',NaN, ...
-    'orbit','','lookSide','right','lookSideVerified',false,'source','none', ...
+    'orbit','','lookSide','right','lookSideVerified',false,'lookSideSource','Unknown','source','none', ...
     'message','No line-of-sight geometry found for this export.');
 [folder,name] = fileparts(char(string(seriesPath)));
 lonlat = [double(series.lon(:)) double(series.lat(:))];
@@ -37,7 +37,7 @@ while ~isempty(name) && ~any(strcmp(visited,name))
             if any(matched)
                 geometry.incidenceDeg(matched) = rows.incidence_deg(index(matched));
                 geometry.headingDeg = rows.heading_deg(index(find(matched,1)));
-                [geometry.lookSide,geometry.lookSideVerified] = sideOf(folder,name,rows,index(find(matched,1)));
+                [geometry.lookSide,geometry.lookSideVerified,geometry.lookSideSource] = sideOf(folder,name,rows,index(find(matched,1)));
                 geometry.source = 'file';
                 geometry.message = sprintf('Geometry from %s (%d of %d points).', ...
                     [name '_geometry.csv'],nnz(matched),n);
@@ -61,7 +61,8 @@ if strcmp(geometry.source,'none')
             geometry.incidenceDeg = fromStamps.incidenceDeg;
             geometry.headingDeg = mod(fromStamps.headingDeg,360);
             geometry.lookSide = fromStamps.lookSide;
-            geometry.lookSideVerified=startsWith(fromStamps.lookSideSource,'SNAP ');
+            geometry.lookSideSource = fromStamps.lookSideSource;
+            geometry.lookSideVerified = startsWith(fromStamps.lookSideSource, 'SNAP ');
             geometry.source = 'stamps';
             geometry.message = sprintf('Geometry from the StaMPS folder %s (%d of %d points).', ...
                 workDir{1},nnz(fromStamps.matched),n);
@@ -76,10 +77,12 @@ if geometry.available
 end
 end
 
-function [side,verified] = sideOf(folder,name,rows,row)
+function [side,verified,source] = sideOf(folder,name,rows,row)
 %SIDEOF Look side recorded for the export NAME: its _series.json, else the
 %   direction of the los_* vectors of ROWS(ROW) compared with both sides.
-side = 'right';verified=false;
+side = 'right';
+verified = false;
+source = 'Unknown (geometry vectors do not verify acquisition metadata)';
 pathValue = fullfile(folder,[name '_series.json']);
 if isfile(pathValue)
     try
@@ -87,9 +90,10 @@ if isfile(pathValue)
         if isfield(metadata,'geometry') && isfield(metadata.geometry,'lookSide')
             value = lower(char(string(metadata.geometry.lookSide)));
             if any(strcmp(value,{'right','left'}))
-                side=value;
-                if isfield(metadata.geometry,'lookSideSource')
-                    verified=startsWith(metadata.geometry.lookSideSource,'SNAP ');
+                side = value;
+                if isfield(metadata.geometry, 'lookSideSource')
+                    source = char(string(metadata.geometry.lookSideSource));
+                    verified = startsWith(source, 'SNAP ');
                 end
                 return
             end
