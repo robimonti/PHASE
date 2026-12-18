@@ -32,7 +32,7 @@ end
 
 first = models{1};
 nNodes = size(first.xy, 1);
-dates = report.commonStart:caldays(options.stepDays):report.commonEnd;
+dates = report.commonStart:days(options.stepDays):report.commonEnd;
 nEpochs = numel(dates);
 if nEpochs < 2
     error('PHASE_Combine:epochs', ...
@@ -59,6 +59,7 @@ sigma = displacement;
 velocity = NaN(nNodes, nComponents);
 velocityStd = velocity;
 leakage = NaN(nNodes, nEpochs, 2);
+lastUpdate = tic;
 for node = 1:nNodes
     if isfield(options, 'stopCheck')
         options.stopCheck();
@@ -71,9 +72,10 @@ for node = 1:nNodes
     if nComponents == 2
         leakage(node, :, :) = reshape(north, 1, nEpochs, 2);
     end
-    if isfield(options, 'progressCallback') && (mod(node, 25) == 0 || node == nNodes)
+    if isfield(options, 'progressCallback') && (node == 1 || toc(lastUpdate) >= 1 || node == nNodes)
         options.progressCallback(100 * node / nNodes, sprintf( ...
             'Combining geometries and covariance: %d / %d nodes', node, nNodes));
+        lastUpdate = tic;
     end
 end
 
@@ -213,7 +215,7 @@ for k = 1:numel(models)
         'headingDeg', m.headingDeg, 'incidenceMeanDeg', mean(m.incidenceDeg, 'omitnan'), ...
         'sourceExport', m.sourceExport, 'nodesInterpolated', ~report.nodesMatch(k), ...
         'lookSide', m.lookSide, 'lookSideVerified', m.lookSideVerified, ...
-        'lookSideSource', evidence);
+        'lookSideSource', evidence, 'referenceArea', phase_combine.referenceArea(m));
 end
 sources = [records{:}];
 end

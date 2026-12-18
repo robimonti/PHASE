@@ -59,10 +59,12 @@ for dimension={'1D','2D'}
         args{end}=xy(1,:);
         figFolder=fullfile(folder,'figures');if ~isfolder(figFolder),mkdir(figFolder);end
         for k=1:numel(args),if ischar(args{k})&&strcmp(args{k},folder),args{k}=figFolder;end;end
-        opts=phase_model_science.options(struct('temporalTrend',trendMode));
-        [~,outDates,~,ps,model,stds,query]=feval(['STmodel_' family{1} dimension{1}],args{:},opts);
+        opts=phase_model_science.options(struct('temporalTrend',trendMode,'createAnimatedGif',false));
+        [~,outDates,~,ps,model,stds,query,state]=feval(['STmodel_' family{1} dimension{1}],args{:},opts);
         assert(numel(outDates)==numel(dates) && size(ps,1)==4);
         assert(all(isfinite(model(:)))&&all(isfinite(stds(:)))&&all(isfinite(query(:))));
+        % Exercise the exported factors against each actual engine's marginals.
+        phase_uncertainty.checkMarginals(state,stds);
         assert(isfolder(fullfile(folder,'files','residualDiagnostics')));
         assert(all(abs(stds(:,1))<1e-9),'Uncertainty must be zero at the first output epoch.');
         assert(all(abs(model(:,1))<1e-9),'Displacement must be zero at the first output epoch.');

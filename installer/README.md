@@ -113,9 +113,9 @@ sorgente esatti di GNU awk 5.4.0 e SNAPHU 2.0.7 con le opzioni
 
 - **Nomi dei file:** gli installer pubblicati seguono tutti lo schema
   `PHASE-Installer-<tag>-<sistema>-<architettura>.<estensione>`, per esempio
-  `PHASE-Installer-v7.6.1-windows-x64.exe`,
-  `PHASE-Installer-v7.6.1-macos-arm64.dmg` e
-  `PHASE-Installer-v7.6.1-linux-x86_64.AppImage`. La CI rinomina l'EXE e
+  `PHASE-Installer-v7.6.2-windows-x64.exe`,
+  `PHASE-Installer-v7.6.2-macos-arm64.dmg` e
+  `PHASE-Installer-v7.6.2-linux-x86_64.AppImage`. La CI rinomina l'EXE e
   l'AppImage; `build-macos-dmg.py` usa questo nome se `--output` è una cartella
   o manca, e rifiuta un nome diverso per una build da tag.
 - **Windows:** compilare `install-phase.exe` su Windows con

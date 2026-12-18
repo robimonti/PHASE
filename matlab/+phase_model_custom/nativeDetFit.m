@@ -7,7 +7,7 @@ function residual=nativeDetFit(c,r,ids,fit,config)
 %   To propagate uncertainty, the linear map from R to the spline
 %   coefficients is also needed:
 %     2D - it follows from the regularised normal equations;
-%     1D - geoSplinter applies its own Laplacian regularisation, so the map
+%     1D - geoSplinter applies its own Laplacian regularization, so the map
 %          is recovered column by column by running geoSplinter on an
 %          orthonormal basis of the design's column space.
 %   The map must reproduce the native solution, otherwise an error is
@@ -60,7 +60,7 @@ if strcmp(config.projDim,'2D')
     coefficients=native.coef_spl;
 else
     coefficients=native.nativeCoefficients(:);
-    % geoSplinter uses its own Laplacian regularisation. Recover that exact
+    % geoSplinter uses its own Laplacian regularization. Recover that exact
     % operator on the observation design's column space, rather than replace
     % it with a ridge penalty or invert the rounded diagnostic .mat.txt file.
     [U,S,~]=svd(full(B),'econ'); count=nnz(diag(S)>max(size(B))*eps(max(diag(S))));

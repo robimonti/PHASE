@@ -6,7 +6,7 @@ function options = defaultOptions(options)
 %     maxNorthAmplification (6) - 'auto' uses 3D only if the noise of north
 %                                 is amplified at most this much
 %     nodeTolerance (0.05)      - metres for two model nodes to coincide
-%     minOverlapDays (60)       - shortest acceptable common period
+%     minOverlapDays (60)       - minimum span in days without a velocity warning
 %     allowDifferentReference   - true to combine models whose reference
 %       (false)                   areas differ (a warning instead of an error)
 if nargin < 1 || isempty(options), options = struct(); end
@@ -24,5 +24,9 @@ if ~any(strcmp(options.components,{'auto','2D','3D'}))
 end
 if ~(isnumeric(options.stepDays) && isscalar(options.stepDays) && isfinite(options.stepDays) && options.stepDays > 0)
     error('PHASE_Combine:options','stepDays must be a positive number of days.');
+end
+if ~isnumeric(options.maxNorthAmplification) || ~isscalar(options.maxNorthAmplification) || ...
+        ~isfinite(options.maxNorthAmplification) || options.maxNorthAmplification <= 0
+    error('PHASE_Combine:options','Maximum north noise amplification must be positive.');
 end
 end

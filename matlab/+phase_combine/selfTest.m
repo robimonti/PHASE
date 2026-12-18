@@ -23,6 +23,41 @@ truth = @(t) withNorth(xy) .* (t/365.25);
 ascending = synthetic('asc',datetime(2024,1,3),xy,lonlat,grid,37.5,350.1,'right',noNorth);
 descending = synthetic('dsc',datetime(2024,1,8),xy,lonlat,grid,40.2,191.6,'right',noNorth);
 
+for family = {'temporal','temporal&NNI'}
+    invalid = rmfield(descending,'covariance');
+    invalid.procType = family{1};
+    report = phase_combine.check({ascending,invalid});
+    messages = string({report.messages.text});
+    assert(~report.ok && any(contains(messages,'needs a space-time model')) && ...
+        ~any(contains(messages,'Rerun Displacement Modeling')));
+end
+unverified = descending;
+unverified.lookSideVerified = false;
+report = phase_combine.check({ascending,unverified});
+assert(~report.ok && any(contains(string({report.messages.text}),'Right-looking or Left-looking')));
+
+% A 48-day span supports five 12-day predictions, but velocities need a warning.
+short = descending;
+short.dates = descending.dates(1:5);
+short.displacement = short.displacement(:,1:5);
+short.std = short.std(:,1:5);
+short.covariance.sampleCount = numel(short.displacement);
+short.covariance.covariance = speye(short.covariance.sampleCount);
+shortResult = phase_combine.combine({ascending,short});
+assert(numel(shortResult.dates)==5);
+assert(any(contains(string({shortResult.report.messages.text}),'Short common period (48 days)')));
+report = phase_combine.check({ascending,short},struct('stepDays',49));
+assert(~report.ok && any(contains(string({report.messages.text}),'at least two common epochs')));
+
+% Unknown circles and whole-area references are displayed per result.
+whole = descending;
+whole.referenceLonLat = [NaN NaN];
+whole.referenceRadius = NaN;
+whole.referenceArea = struct('type','whole');
+report = phase_combine.check({ascending,whole},struct('allowDifferentReference',true));
+messages = report.messages(strcmp({report.messages.level},'warning'));
+assert(report.ok && any(contains(string({messages.text}),'dsc: whole processed area')));
+
 % Two geometries, no north motion: exact east and up.
 result = phase_combine.combine({ascending,descending});
 assert(isscalar(unique(days(diff(result.dates)))), 'Epochs must be evenly spaced.');
@@ -94,6 +129,10 @@ assert(nnz(inside) > 0.5*numel(inside) && ...
 folder = tempname; mkdir(folder);
 cleanup = onCleanup(@() rmdir(folder,'s'));
 out = phase_combine.write(result,folder);
+record = jsondecode(fileread(fullfile(out,'combination.json')));
+assert(strcmp(record.sources(1).referenceArea.type,'circle'));
+uncertainty = jsondecode(fileread(fullfile(out,'combined_up_std_series.json')));
+assert(contains(uncertainty.formalStandardDeviation,'conditional on the model settings'));
 up = phase_project.readSeriesExport(fullfile(out,'combined_up.csv'));
 assert(max(abs(up.displacement(:,end) - result.displacement(:,end,2))) < 1e-6,'Written up series differ.');
 assert(isfile(fullfile(out,'combined_up.tif')) && isfile(fullfile(out,'combination.json')), ...

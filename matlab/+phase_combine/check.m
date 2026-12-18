@@ -14,7 +14,7 @@ function report = check(models, options)
 %     maxNorthAmplification (6) - 3D only if north noise is amplified less
 %     components ('auto')       - 'auto', '2D' or '3D'
 %     nodeTolerance (0.05)      - metres for two nodes to be the same
-%     minOverlapDays (60)       - shortest acceptable common period
+%     minOverlapDays (60)       - minimum period without a velocity warning
 %
 %   See also phase_combine.combine.
 if nargin < 2, options = struct(); end
@@ -33,14 +33,11 @@ first = models{1};
 sourceKeys = cell(1, numel(models));
 for k = 1:numel(models)
     model = models{k};
-    if ~isfield(model, 'covariance') || ~isfield(model.covariance, 'sampleCount') || ...
-            model.covariance.sampleCount ~= numel(model.displacement)
-        report = add(report, 'error', sprintf( ...
-            '%s has no complete prediction covariance. Rerun Displacement Modeling with PHASE 7.6.0 or later.', model.label));
-    end
+    reason = phase_combine.eligibility(model);
+    if ~isempty(reason), report = add(report,'error',reason); end
     if ~isfield(model, 'lookSideVerified') || ~model.lookSideVerified
         report = add(report, 'error', sprintf( ...
-            '%s: the antenna look side is not verified. Select Right-looking or Left-looking for this model.', model.label));
+            '%s: the antenna look side is not verified. In Combine geometries, choose Right-looking or Left-looking in this model''s Look side menu.', model.label));
     end
     source = char(string(model.sourceExport));
     if ~isempty(source)
@@ -56,42 +53,25 @@ for k = 1:numel(models)
     sourceKeys{k} = source;
 end
 
-% Same kind of model and the same projection.
-dims = cellfun(@(m) char(string(m.projDim)),models,'UniformOutput',false);
-types = cellfun(@(m) char(string(m.procType)),models,'UniformOutput',false);
-if any(strcmp(types,'temporal'))
-    report = add(report,'error', ['Purely temporal models have one node per PS, which differ ' ...
-        'between geometries. Use a 1D or 2D spatial model with the same AOI and grid.']);
-end
-if numel(unique(dims)) > 1
-    report = add(report,'error','The models mix 1D and 2D results.');
-end
-epsg = cellfun(@(m) double(m.epsgCode),models);
-if numel(unique(epsg)) > 1
-    report = add(report,'error',sprintf('The models use different projections (EPSG %s).', ...
-        strjoin(string(unique(epsg)),', ')));
-end
-quantities = cellfun(@(m) char(string(m.quantity)),models,'UniformOutput',false);
-if ~all(strcmp(quantities,'line-of-sight displacement'))
-    report = add(report,'error','Only line-of-sight models can be combined.');
-end
-
-% Nodes.
+% Verify the grid before constructing the interpolants.
 report.nodesMatch(1) = true;
 for k = 2:numel(models)
     m = models{k};
-    same = size(m.xy,1) == size(first.xy,1) && ...
-        max(abs(m.xy(:) - first.xy(:))) <= options.nodeTolerance;
+    [reason,same] = phase_combine.gridCompatibility(first,m,options.nodeTolerance);
     report.nodesMatch(k) = same;
+    if ~isempty(reason)
+        report = add(report,'error',reason);
+        continue
+    end
+    if isfield(first,'aoi') && isfield(m,'aoi') && ~isequaln(first.aoi,m.aoi) && ...
+            area(xor(polyshape(first.aoi),polyshape(m.aoi))) > 0
+        report = add(report,'warning',sprintf('AOI differ: combined on the nodes of %s.',first.label));
+    end
     if ~same
-        if strcmp(dims{1},'2D') && ~any(strcmp(types,'temporal'))
-            report = add(report,'warning',sprintf(['%s does not have the nodes of %s; it will be ' ...
-                'interpolated onto them. Use "Use the AOI and grid of another project" to avoid this.'], ...
-                m.label,first.label));
-        else
-            report = add(report,'error',sprintf(['%s does not have the centerline nodes of %s. ' ...
-                'Model both with the same AOI and centerline resolution.'],m.label,first.label));
-        end
+        report = add(report,'warning',sprintf(['Grid nodes differ. %s will be interpolated onto ' ...
+            'the nodes of %s wherever both models have coverage.'],m.label,first.label));
+    elseif ~isequaln(first.gridOrigin,m.gridOrigin) || ~isequaln(first.gridResolution,m.gridResolution)
+        report = add(report,'info',sprintf('Grid metadata differ. Model nodes match within %.3g m.',options.nodeTolerance));
     end
 end
 
@@ -101,46 +81,43 @@ ends = cellfun(@(m) m.dates(end),models,'UniformOutput',false);
 report.commonStart = max([starts{:}]);
 report.commonEnd = min([ends{:}]);
 overlap = days(report.commonEnd - report.commonStart);
-if overlap < options.minOverlapDays
-    report = add(report,'error',sprintf('The modelled periods overlap for %.0f days only.',max(overlap,0)));
+if report.commonStart + days(options.stepDays) > report.commonEnd
+    report = add(report,'error',sprintf(['Common period %.1f days with a %.1f-day epoch spacing. ' ...
+        'Choose a spacing that gives at least two common epochs.'],max(overlap,0),options.stepDays));
 else
-    report = add(report,'info',sprintf('Common period: %s to %s (%.0f days).', ...
+    report = add(report,'info',sprintf('Common period: %s to %s (%g days).', ...
         char(report.commonStart,'yyyy-MM-dd'),char(report.commonEnd,'yyyy-MM-dd'),overlap));
+    if overlap < options.minOverlapDays
+        report = add(report,'warning',sprintf(['Short common period (%g days): velocities are ' ...
+            'poorly constrained and sensitive to short-term noise.'],overlap));
+    elseif floor(overlap/options.stepDays)+1 < 6
+        report = add(report,'warning','Fewer than six common epochs: interpret the fitted velocities with care.');
+    end
 end
 
-% Reference areas: a different reference shifts the components.
+% Report each reference alongside the decision so users can correct it.
 refs = cellfun(@(m) [double(m.referenceLonLat(:))' double(m.referenceRadius)],models,'UniformOutput',false);
 refs = vertcat(refs{:});
-% Each model is relative to its own reference area, and restarting from
-% zero at the first epoch does not remove the motion of one reference
-% relative to the other: a common reference is required unless the user
-% explicitly accepts the difference (options.allowDifferentReference).
-unknown = any(~isfinite(refs(:)));
-if unknown || any(abs(refs(:,1:2) - refs(1,1:2)) > 1e-5,'all') || any(abs(refs(:,3) - refs(1,3)) > 1)
+if any(~isfinite(refs(:))) || any(abs(refs(:,1:2)-refs(1,1:2))>1e-5,'all') || ...
+        any(abs(refs(:,3)-refs(1,3))>1)
     report.referenceDiffers = true;
-    if unknown
-        % StaMPS' default reference (the whole area) or an older export:
-        % the two datasets' references cannot be shown to coincide.
-        text = ['The reference area of at least one model is the whole processed area or is ' ...
-            'unknown, so a common reference cannot be verified: the relative motion of the ' ...
-            'reference areas would enter the east and up components. Re-reference the PSI ' ...
-            'exports to the same circle (Reference area tool) and model them again'];
-    else
-        text = ['The models do not share the same reference area: the relative motion of the ' ...
-            'reference areas would enter the east and up components. Re-reference the PSI ' ...
-            'exports to the same area (Reference area tool) and model them again'];
-    end
+    labels = cellfun(@referenceLabel,models,'UniformOutput',false);
+    text = [strjoin(labels,' · ') '. Each track measures motion relative to its own reference area. ' ...
+        'Differences in reference motion carry through to the combined components. In StaMPS PSI › ' ...
+        'Reference area, set the same circle for both tracks, export again and rerun the models.'];
     if options.allowDifferentReference
-        report = add(report,'warning',[text '. Combined anyway, as requested.']);
+        report = add(report,'warning',text);
     else
-        report = add(report,'error',[text ', or confirm that you accept the difference.']);
+        report = add(report,'error',text);
     end
 end
+report = add(report,'info',phase_combine.formalUncertainty());
 
 % Geometry: well-conditioned east/up, and whether north can be resolved.
 A = zeros(numel(models),3);
 for k = 1:numel(models)
     m = models{k};
+    if isempty(m.orbit) || all(~isfinite(m.incidenceDeg)) || ~isfinite(m.headingDeg), return; end
     A(k,:) = phase_project.losVector(mean(m.incidenceDeg,'omitnan'),m.headingDeg,m.lookSide);
 end
 conditionEU = cond(A(:,[1 3]));
@@ -170,6 +147,26 @@ else
         report = add(report,'info','East and up are estimated; north is assumed zero.');
     end
 end
+end
+
+function text = referenceLabel(model)
+%REFERENCELABEL Display verified provenance, with a fallback for older outputs.
+area = phase_combine.referenceArea(model);
+switch area.type
+    case 'circle'
+        lon = area.centerLonLat(1);
+        lat = area.centerLonLat(2);
+        ns = 'N'; if lat<0, ns = 'S'; end
+        ew = 'E'; if lon<0, ew = 'W'; end
+        description = sprintf('circle %.5f° %s %.5f° %s, r = %g m',abs(lat),ns,abs(lon),ew,area.radiusM);
+    case 'whole'
+        description = 'whole processed area';
+    case 'polygon'
+        description = 'polygon';
+    otherwise
+        description = 'reference area unknown';
+end
+text = sprintf('%s: %s',model.label,description);
 end
 
 function report = add(report,level,text)

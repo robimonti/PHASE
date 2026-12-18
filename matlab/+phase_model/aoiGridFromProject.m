@@ -20,7 +20,8 @@ function [config, message] = aoiGridFromProject(config, sourceRoot, targetRoot)
 sourceRoot = char(string(sourceRoot));
 if isfile(sourceRoot), sourceRoot = fileparts(sourceRoot); end
 if strcmp(canonical(sourceRoot),canonical(targetRoot))
-    error('PHASE_Model:aoiSameProject','Choose a different project.');
+    message = 'AOI and grid are already shared by all tracks of this project.';
+    return
 end
 [source,info] = phase_model.loadConfig(sourceRoot);
 if ~info.exists
@@ -55,7 +56,7 @@ else
     spacing = sprintf('grid %g m',config.grid_resolution);
 end
 message = sprintf(['AOI and grid taken from project %s: %s, %s, %s. ' ...
-    'Its model nodes and those of this project will coincide.'], ...
+    'Check coverage against the selected track before modeling.'], ...
     sourceName,aoiText,config.projDim,spacing);
 end
 

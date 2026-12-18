@@ -203,18 +203,24 @@ def coherence_products(project, master, dates, width, height):
     else:
         headers = sorted(folder.glob('*.dim'))
     out = []
+    stack_ifg = folder.resolve()
     for dim in headers:
+        data = dim.with_suffix('.data')
+        if dim.resolve().parent != stack_ifg or data.resolve().parent != stack_ifg:
+            continue
         pair = re.findall(r'\d{8}', dim.stem)
         if len(pair) != 2 or master not in pair or not set(pair).issubset(dates):
             continue
-        for hdr in sorted(dim.with_suffix('.data').glob('coh*.hdr')):
+        for hdr in sorted(data.glob('coh*.hdr')):
+            if hdr.resolve().parent != data.resolve():
+                continue
             text = hdr.read_text(errors='replace')
             fields = {m[1].strip().lower(): m[2].strip() for m in re.finditer(r'^\s*([^=\r\n]+)\s*=\s*([^\r\n]+)', text, re.M)}
             if (fields.get('samples') != str(width) or fields.get('lines') != str(height)
                     or fields.get('data type') != '4' or fields.get('byte order') not in ('0', '1')):
                 continue
             image = hdr.with_suffix('.img')
-            if image.is_file() and image.stat().st_size == 4*width*height:
+            if image.resolve().parent == data.resolve() and image.is_file() and image.stat().st_size == 4*width*height:
                 days = abs((datetime.strptime(pair[0], '%Y%m%d')-datetime.strptime(pair[1], '%Y%m%d')).days)
                 out.append((image, '>f4' if fields['byte order'] == '1' else '<f4', days))
                 break
@@ -284,12 +290,16 @@ def geometry_statistics(request, lon, lat, width, height, grid, products, folder
         # The elevation band must be on precisely the exported grid. It supplies
         # ellipsoidal heights for the orbit/grid validation, not ground truth.
         for image, _, _ in products:
-            data = image.parent; elevation = data/'elevation.img'
-            if elevation.is_file() and elevation.stat().st_size == 4*width*height:
+            data = image.parent
+            elevation = data/'elevation.img'
+            if (elevation.resolve().parent == data.resolve() and elevation.is_file()
+                    and elevation.stat().st_size == 4*width*height):
                 candidates.append((data.with_suffix('.dim'), elevation))
         if not candidates:
             return unknown, info, sources
         source, elevation = candidates[0]
+        sources = [source, elevation]
+        info['product'] = str(source)
         dem, nodata = prepare_external_dem(request['demName'], request.get('demFile', ''), request['project'])
         java, jars = snap_runtime(request['gpt']); helper = Path(__file__).resolve().parent.parent/'java'
         name = 'PhaseQualityGeometry'; build = json.loads((helper/(name+'.build.json')).read_text())
@@ -319,7 +329,10 @@ def geometry_statistics(request, lon, lat, width, height, grid, products, folder
         xy = np.loadtxt(check, delimiter=',', ndmin=2)
         error = np.linalg.norm(xy-np.c_[ids % width, ids//width], axis=1)
         if not np.all(np.isfinite(error)) or np.quantile(error, .95) > 1 or np.max(error) > 3:
-            raise ValueError('The terrain/orbit model does not reproduce the exported radar grid; geometry remains unassessed.')
+            finite = error[np.isfinite(error)]
+            median = f'{np.median(finite):.2f} px' if finite.size else 'unavailable'
+            raise ValueError(f'Layover/shadow screening skipped: the orbit of {source.name} '
+                             f'does not match the exported grid (median offset {median}).')
         q = np.loadtxt(projected, delimiter=',', skiprows=1)
         x, y, fx, fy = [q[:, k].reshape(gy, gx) for k in (3, 4, 5, 6)]
         def determinant(a, b):
@@ -343,11 +356,10 @@ def geometry_statistics(request, lon, lat, width, height, grid, products, folder
         risk = folds | back_facing | (distance > limit)
         numerator = np.bincount(cells[supported & risk], minlength=size)
         values = ratio(numerator, count); values[ratio(count, denominator) < .8] = np.nan
-        info = dict(status='screened', message='Terrain folding, back-facing slopes and coordinate inconsistency. Cast shadows beyond the analysis window are not assessed.',
+        info = dict(status='screened', product=str(source), message='Terrain folding, back-facing slopes and coordinate inconsistency. Cast shadows beyond the analysis window are not assessed.',
                     screeningSpacingMeters=spacing, mismatchThresholdMeters=limit,
                     validation95PercentilePixels=float(np.quantile(error, .95)),
                     limitation='DEM-based screening, not a validated layover/shadow mask or an independent geolocation accuracy assessment.')
-        sources = [source, elevation]
         if Path(dem).is_file(): sources.append(Path(dem))
         if Path(request.get('demFile', '')).is_file(): sources.append(Path(request['demFile']))
         return values, info, sources

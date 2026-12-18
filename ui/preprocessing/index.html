@@ -124,6 +124,7 @@
               <p>The footprint is read from the first valid product in <code>PHASE_Preprocessing/slaves</code>. Draw the AOI and PHASE will update its bounding coordinates below.</p>
             </div>
             <div class="map-actions">
+              <button id="import-project-aoi" class="button secondary" type="button">Use AOI of another project / track</button>
               <button id="map-draw" class="button primary" type="button">Draw polygon</button>
               <button id="map-finish" class="button secondary hidden" type="button">Finish</button>
               <button id="map-clear" class="button ghost" type="button">Reset AOI</button>
@@ -400,6 +401,7 @@
             <p>Live messages from PHASE, SNAP and the satellite-specific scripts.</p>
           </div>
           <div class="monitor-actions">
+            <button id="move-next" class="button primary hidden" type="button">Move to StaMPS PSI →</button>
             <button id="clear-log" class="button ghost" type="button">Clear view</button>
             <button id="stop-button" class="button danger" type="button">Force stop now</button>
           </div>

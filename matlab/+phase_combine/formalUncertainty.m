@@ -1,0 +1,6 @@
+function text = formalUncertainty()
+%FORMALUNCERTAINTY Interpretation carried by the report and standard deviations.
+text = ['Formal standard deviation, conditional on the model settings. It excludes ' ...
+    'hyperparameter uncertainty, reference-area errors and unmodeled short-term errors, ' ...
+    'including residual atmospheric effects.'];
+end

@@ -40,6 +40,8 @@ classdef App < handle
         ProjectDir              % Project folder (data), or RootDir
         UiDir                   % Writable copy of the HTML interface
         Config                  % Configuration shown in the interface
+        InputSource = ''        % Dataset which supplied the automatic input
+        InputDate = NaT         % Export day zero, NaT for a legacy file
         SavedConfig             % Configuration last saved to disk
 
         % --- Run state and logs ------------------------------------------
@@ -64,6 +66,9 @@ classdef App < handle
         MapPsExtent = zeros(0,2) % Bounding box of the PS in the input file
         MapAoiFootprints = struct([]) % Parts of the AOI shapefile
         MapTileBusy = false     % A satellite-tile download is in progress
+        CombinePageOpened = false
+        CombineCatalog = struct('folder',{},'modified',{},'model',{},'reason',{})
+        CombineSettings = phase_combine.defaultOptions()
         CombineModels = {}      % Model results chosen for the geometry combination
         CombineOutput = ''      % Folder of the last geometry combination
         CombineAllowReference = false % User accepted different reference areas
@@ -88,12 +93,20 @@ classdef App < handle
             end
             [obj.Config,info] = phase_model.loadConfig(obj.ProjectDir);
             obj.SavedConfig = obj.Config;
-            obj.IsDirty = ~info.exists;
+            [latest,obj.InputSource] = phase_model.projectInput(obj.ProjectDir);
+            if ~isempty(latest)
+                obj.Config.filepathIN = latest;
+            elseif ~isempty(phase_preprocessing.activeTrack(obj.ProjectDir)) && ...
+                    startsWith(obj.Config.filepathIN,[obj.ProjectDir filesep])
+                % A new track may not have published a series yet.
+                obj.Config.filepathIN = '';
+            end
+            obj.refreshInputDate();
+            obj.IsDirty = ~info.exists || ~phase_model.configsEqual(obj.Config,obj.SavedConfig);
             obj.MapBase = phase_model.mapBase();
             obj.MapPolygon = configPolygon(obj.Config);
-            obj.applyDefaultPsBounds(false);
+            obj.applyDefaultPsBounds();
             obj.refreshMapAoi(false);
-            obj.configureLiveLog();
 
             if nargin >= 3 && ~isempty(parent)
                 obj.OwnsFigure = false;
@@ -150,6 +163,34 @@ classdef App < handle
                 obj.appendLog(['Engine initialisation failed [' ME.identifier ']: ' ME.message]);
                 obj.showError('PHASE Model',ME.message);
             end
+            obj.sendState();
+        end
+
+        function refreshProjectInput(obj,trackChanged)
+            % Refresh the selected track without resetting shared model settings.
+            if nargin < 2, trackChanged = false; end
+            [file,source] = phase_model.projectInput(obj.ProjectDir);
+            if ~trackChanged && (isempty(file) || (isempty(obj.InputSource) && ...
+                    ~isempty(obj.Config.filepathIN)))
+                return
+            end
+            if trackChanged
+                obj.Logs = {};
+                obj.Status = 'idle';
+                obj.StatusDetail = 'Review the model input for the active track';
+                obj.RunStartedAt = [];
+                obj.Progress = struct('percentage',0,'phase','Ready','elapsedSeconds',0);
+                obj.LiveLogUrl = '';
+                obj.LiveLogFile = '';
+                obj.Results = obj.Results([]);
+                obj.ResultsDir = '';
+            end
+            obj.Config.filepathIN = file;
+            obj.InputSource = source;
+            obj.refreshInputDate();
+            obj.applyDefaultPsBounds();
+            obj.refreshMapAoi(false);
+            obj.IsDirty = ~phase_model.configsEqual(obj.Config,obj.SavedConfig);
             obj.sendState();
         end
 
@@ -262,7 +303,7 @@ classdef App < handle
                         obj.estimatePsBoundsFromPayload(payload);
                     case 'importaoigrid'
                         obj.importAoiGridFromPayload(payload);
-                    case {'combineadd','combineremove','combinerun','combineopen','combinereference','combinelookside'}
+                    case {'combineadd','combineremove','combinerun','combineopen','combinereference','combinelookside','combinesettings','combinerefresh'}
                         obj.combineAction(name,payload);
                     case 'previewcustommodel'
                         obj.updateFromPayload(payload);
@@ -292,7 +333,7 @@ classdef App < handle
             end
         end
 
-        function config = payloadConfig(~,payload)
+        function config = payloadConfig(obj,payload)
             %PAYLOADCONFIG Convert the configuration sent by the page to MATLAB types.
             if isstruct(payload) && isfield(payload,'config')
                 payload = payload.config;
@@ -302,18 +343,28 @@ classdef App < handle
                     'The interface did not send a configuration.');
             end
             config = phase_model.uiToConfig(payload);
+            if ~isnat(obj.InputDate) && strcmp(config.filepathIN,obj.Config.filepathIN)
+                config.t0IN = obj.InputDate;
+            end
         end
 
         %% Configuration
+        function refreshInputDate(obj)
+            obj.InputDate = phase_model.exportDate(obj.Config.filepathIN);
+            if ~isnat(obj.InputDate), obj.Config.t0IN = obj.InputDate; end
+        end
+
         function updateFromPayload(obj,payload)
             %UPDATEFROMPAYLOAD Accept edits from the page without saving them.
-            %   A new input file resets the AOI to the extent of its PS.
+            %   A new input refreshes the PS extent and preserves the shared AOI.
             candidate = obj.payloadConfig(payload);
             inputChanged = ~strcmp(char(string(candidate.filepathIN)), ...
                 char(string(obj.Config.filepathIN)));
             obj.Config = candidate;
             if inputChanged
-                obj.applyDefaultPsBounds(true);
+                obj.InputSource = '';
+                obj.refreshInputDate();
+                obj.applyDefaultPsBounds();
             end
             obj.refreshMapAoi(false);
             obj.IsDirty = ~phase_model.configsEqual(obj.Config,obj.SavedConfig);
@@ -356,9 +407,11 @@ classdef App < handle
             end
             obj.Config = candidate;
             obj.SavedConfig = candidate;
+            obj.InputSource = '';
+            obj.refreshInputDate();
             obj.MapPolygon = configPolygon(candidate);
-            obj.IsDirty = false;
-            obj.applyDefaultPsBounds(false);
+            obj.IsDirty = ~phase_model.configsEqual(obj.Config,obj.SavedConfig);
+            obj.applyDefaultPsBounds();
             obj.refreshMapAoi(true);
             phase_model.applyConfigToEngine(obj.Engine,obj.Config);
             obj.Status = ternary(obj.IsDirty,'idle','saved');
@@ -415,7 +468,9 @@ classdef App < handle
             if isempty(selected), return; end
             obj.Config.(fieldName) = selected;
             if strcmp(fieldName,'filepathIN')
-                obj.applyDefaultPsBounds(true);
+                obj.InputSource = '';
+                obj.refreshInputDate();
+                obj.applyDefaultPsBounds();
             elseif strcmp(fieldName,'filepathAOI')
                 obj.Config.flag_AOIbb = false;
             end
@@ -567,6 +622,12 @@ classdef App < handle
             if isequal(sourceRoot,0), return; end
             [candidate,message] = phase_model.aoiGridFromProject( ...
                 candidate,sourceRoot,obj.ProjectDir);
+            if strcmp(message,'AOI and grid are already shared by all tracks of this project.')
+                obj.StatusDetail = message;
+                obj.appendLog(message);
+                obj.sendState();
+                return
+            end
             obj.Config = candidate;
             obj.MapAoiFootprints = struct([]);
             obj.refreshMapAoi(true);
@@ -574,14 +635,18 @@ classdef App < handle
             obj.Status = 'idle';
             obj.StatusDetail = 'AOI and grid imported; Start will save them';
             obj.appendLog(message);
+            warningText = phase_model.aoiCoverage(candidate,obj.ProjectDir);
+            if ~isempty(warningText)
+                obj.StatusDetail = warningText;
+                obj.appendLog(['Warning: ' warningText]);
+                uialert(obj.UIFigure,warningText,'AOI coverage','Icon','warning');
+            end
             obj.sendState();
         end
 
-        function applyDefaultPsBounds(obj,force)
+        function applyDefaultPsBounds(obj)
             %APPLYDEFAULTPSBOUNDS Show the PS extent and use it as AOI if none is set.
-            %   An existing AOI polygon or shapefile is never replaced. FORCE is
-            %   accepted for compatibility and currently has no effect.
-            if nargin < 2, force = false; end
+            %   Preserve the project AOI when the input track changes.
             inputPath = char(string(obj.Config.filepathIN));
             obj.MapPsExtent = zeros(0,2);
             if isempty(strtrim(inputPath)) || ~isfile(inputPath)
@@ -663,7 +728,7 @@ classdef App < handle
                 error('PHASE_Model:invalidMapAOI', ...
                     'The map did not provide polygon and bounding-box data.');
             end
-            polygon = numericMatrix(payload.polygon);
+            polygon = phase_model.polygonCoordinates(payload.polygon);
             bbox = payload.bbox;
             required = {'minLon','maxLon','minLat','maxLat'};
             if size(polygon,1)<3 || size(polygon,2)~=2 || ...
@@ -759,6 +824,7 @@ classdef App < handle
                 'version',phase_project.displayVersion(obj.RootDir), ...
                 'schema',phase_model.schema(), ...
                 'config',phase_model.configToUi(obj.Config), ...
+                'inputSource',obj.InputSource,'datedInput',~isnat(obj.InputDate), ...
                 'rootDir',obj.ProjectDir, ...
                 'status',obj.Status, ...
                 'statusDetail',obj.StatusDetail, ...
@@ -781,6 +847,8 @@ classdef App < handle
             %   phase_combine.combine.
             if obj.IsRunning, return; end
             switch name
+                case 'combinerefresh'
+                    obj.CombinePageOpened = true;
                 case 'combineadd'
                     folder = '';
                     if isstruct(payload) && isfield(payload,'folder')
@@ -791,7 +859,15 @@ classdef App < handle
                             'Select a Displacement Modeling output folder (output_NNN)');
                         if isequal(folder,0), return; end
                     end
-                    model = phase_combine.readModel(folder);
+                    model = phase_combine.readModel(folder,true);
+                    reason = phase_combine.eligibility(model);
+                    if ~isempty(obj.CombineModels) && isempty(reason)
+                        reason = phase_combine.gridCompatibility(obj.CombineModels{1},model, ...
+                            obj.CombineSettings.nodeTolerance);
+                    end
+                    if ~isempty(reason)
+                        error('PHASE_Combine:notCombinable','%s',reason);
+                    end
                     folders = cellfun(@(m) m.folder,obj.CombineModels,'UniformOutput',false);
                     if any(strcmp(folders,model.folder)), return; end
                     obj.CombineModels{end+1} = model;
@@ -816,8 +892,8 @@ classdef App < handle
                     if index >= 1 && index <= numel(obj.CombineModels)
                         obj.CombineModels(index) = [];
                     end
-                case 'combinerun'
-                    options = struct();
+                case {'combinesettings','combinerun'}
+                    options = obj.CombineSettings;
                     for field = {'stepDays','components','maxNorthAmplification'}
                         if isstruct(payload) && isfield(payload,field{1}) && ~isempty(payload.(field{1}))
                             value = payload.(field{1});
@@ -828,18 +904,41 @@ classdef App < handle
                             options.(field{1}) = value;
                         end
                     end
+                    try
+                        options = phase_combine.defaultOptions(options);
+                    catch ME
+                        if strcmp(name,'combinesettings')
+                            sendEventToHTMLSource(obj.HTML,'CombineSettingsError',ME.message);
+                            return
+                        end
+                        rethrow(ME)
+                    end
+                    obj.CombineSettings = options;
+                    if strcmp(name,'combinesettings')
+                        obj.sendState();
+                        return
+                    end
                     options.allowDifferentReference = obj.CombineAllowReference;
                     obj.StopRequested = false;
                     obj.RunStartedAt = datetime('now');
                     obj.IsRunning = true;
                     obj.Status = 'running';
-                    obj.StatusDetail = 'Combining geometries and covariance';
+                    obj.StatusDetail = 'Preparing model covariance factors';
                     obj.sendState();
                     cleanup = onCleanup(@() obj.finishCombination()); %#ok<NASGU>
                     options.stopCheck = @() phase_model.throwIfStopped(obj);
                     options.progressCallback = @(p,m) obj.combinationProgress(p,m);
                     obj.appendLog('Combination: started.');
-                    result = phase_combine.combine(obj.CombineModels,options);
+                    models = cell(size(obj.CombineModels));
+                    for k = 1:numel(models)
+                        selected = obj.CombineModels{k};
+                        m = phase_combine.readModel(selected.folder);
+                        for field = {'lookSide','lookSideVerified','lookSideSource'}
+                            if isfield(selected,field{1}), m.(field{1}) = selected.(field{1}); end
+                        end
+                        models{k} = m;
+                    end
+                    result = phase_combine.combine(models,options);
                     obj.CombineOutput = phase_combine.write(result,obj.modelOutputRoot());
                     obj.appendLog(sprintf('Combination (%s: %s) saved in %s.', ...
                         result.mode,strjoin(result.components,', '),obj.CombineOutput));
@@ -880,37 +979,86 @@ classdef App < handle
         function state = combineState(obj)
             %COMBINESTATE Models, checks and outputs of the combination page.
             chosen = cellfun(@(m) m.folder,obj.CombineModels,'UniformOutput',false);
-            available = struct('name',{},'folder',{},'added',{});
-            root = obj.modelOutputRoot();
-            listing = dir(fullfile(root,'output_*'));
-            for k = 1:numel(listing)
-                folder = fullfile(root,listing(k).name);
-                if listing(k).isdir && isfile(fullfile(folder,'files','mat','modelSeries.mat'))
-                    available(end+1) = struct('name',listing(k).name,'folder',folder, ...
-                        'added',any(strcmp(chosen,folder))); %#ok<AGROW>
-                end
+            listing = struct('isdir',{});
+            if obj.CombinePageOpened
+                listing = dir(fullfile(obj.modelOutputRoot(),'output_*'));
             end
-            models = struct('label',{},'orbit',{},'dimension',{},'period',{}, ...
-                'nodes',{},'incidence',{},'folder',{},'lookSide',{},'lookSideVerified',{});
-            for k = 1:numel(obj.CombineModels)
-                m = obj.CombineModels{k};
-                models(k) = struct('label',m.label,'orbit',m.orbit, ...
-                    'dimension',sprintf('%s %s',m.projDim,m.procType), ...
-                    'period',sprintf('%s – %s',char(m.dates(1),'yyyy-MM-dd'),char(m.dates(end),'yyyy-MM-dd')), ...
-                    'nodes',size(m.xy,1), ...
-                    'incidence',sprintf('%.1f°, heading %.1f°',mean(m.incidenceDeg,'omitnan'),m.headingDeg), ...
-                    'folder',m.folder,'lookSide',m.lookSide,'lookSideVerified',m.lookSideVerified);
+            rows = {};
+            keep = false(size(obj.CombineCatalog));
+            for k = reshape(find([listing.isdir]),1,[])
+                folder = fullfile(listing(k).folder,listing(k).name);
+                selected = find(strcmp(chosen,folder),1);
+                if ~isempty(selected)
+                    rows{end+1} = obj.combineRow(folder,obj.CombineModels{selected},selected,''); %#ok<AGROW>
+                    continue
+                end
+                file = dir(fullfile(folder,'files','mat','modelSeries.mat'));
+                modified = listing(k).datenum;
+                if ~isempty(file), modified = file.datenum; end
+                cached = find(strcmp({obj.CombineCatalog.folder},folder),1);
+                if isempty(cached) || obj.CombineCatalog(cached).modified ~= modified
+                    m = [];
+                    reason = '';
+                    try
+                        m = phase_combine.readModel(folder,true);
+                        reason = phase_combine.eligibility(m);
+                    catch ME
+                        if strcmp(ME.identifier,'PHASE_Combine:modelMissing')
+                            reason = 'Model metadata unavailable. Rerun Displacement Modeling.';
+                        else
+                            reason = ME.message;
+                        end
+                    end
+                    if isempty(cached), cached = numel(obj.CombineCatalog)+1; end
+                    obj.CombineCatalog(cached) = struct('folder',folder,'modified',modified, ...
+                        'model',m,'reason',reason);
+                end
+                keep(cached) = true;
+                entry = obj.CombineCatalog(cached);
+                reason = entry.reason;
+                if isempty(reason) && ~isempty(obj.CombineModels)
+                    reason = phase_combine.gridCompatibility(obj.CombineModels{1},entry.model, ...
+                        obj.CombineSettings.nodeTolerance);
+                end
+                rows{end+1} = obj.combineRow(folder,entry.model,[],reason); %#ok<AGROW>
+            end
+            obj.CombineCatalog = obj.CombineCatalog(keep);
+            % Include selected outputs from other projects in the same list.
+            folders = cellfun(@(row) row.folder,rows,'UniformOutput',false);
+            for k = reshape(find(~ismember(chosen,folders)),1,[])
+                rows{end+1} = obj.combineRow(chosen{k},obj.CombineModels{k},k,''); %#ok<AGROW>
             end
             report = struct('ok',false,'mode','','messages',struct('level',{},'text',{}), ...
                 'referenceDiffers',false);
             if numel(obj.CombineModels) >= 2
-                checked = phase_combine.check(obj.CombineModels, ...
-                    struct('allowDifferentReference',obj.CombineAllowReference));
+                options = obj.CombineSettings;
+                options.allowDifferentReference = obj.CombineAllowReference;
+                checked = phase_combine.check(obj.CombineModels,options);
                 report = struct('ok',checked.ok,'mode',checked.mode,'messages',checked.messages, ...
                     'referenceDiffers',checked.referenceDiffers);
             end
-            state = struct('available',available,'models',models,'report',report, ...
+            state = struct('rows',{rows},'selectedCount',numel(chosen),'report',report, ...
                 'output',obj.CombineOutput,'allowDifferentReference',obj.CombineAllowReference);
+        end
+
+        function row = combineRow(~,folder,model,index,reason)
+            % Build a lightweight display record without series or covariance arrays.
+            [~,name] = fileparts(folder);
+            row = struct('folder',folder,'label',name,'reason',reason,'orbit','', ...
+                'detail','','selected',~isempty(index),'index',index,'lookSide','','lookSideVerified',false);
+            if isempty(model), return; end
+            if isfield(model,'track') && ~isempty(model.track)
+                row.label = [model.track ' · ' name];
+            elseif ~isempty(model.project)
+                row.label = [model.project ' · ' name];
+            end
+            row.orbit = model.orbit;
+            row.detail = sprintf('%s %s · heading %.1f° · %s to %s · %d nodes · Run %s', ...
+                model.projDim,model.procType,model.headingDeg, ...
+                char(model.dates(1),'yyyy-MM-dd'),char(model.dates(end),'yyyy-MM-dd'), ...
+                size(model.xy,1),char(model.runDate,'yyyy-MM-dd HH:mm'));
+            row.lookSide = model.lookSide;
+            row.lookSideVerified = model.lookSideVerified;
         end
 
         function sendStatus(obj)
@@ -966,7 +1114,7 @@ classdef App < handle
             %BEGINDIARY Start recording the command window to the live log.
             obj.endDiary();
             try
-                if isfile(obj.LiveLogFile), delete(obj.LiveLogFile); end
+                obj.configureLiveLog();
                 diary(obj.LiveLogFile);
                 diary on
                 obj.DiaryActive = true;
@@ -1070,17 +1218,6 @@ function polygon = bboxPolygon(bounds)
 %BBOXPOLYGON Closed polygon of BOUNDS = [lonMin lonMax latMin latMax].
 polygon = [bounds(1) bounds(3); bounds(2) bounds(3); ...
     bounds(2) bounds(4); bounds(1) bounds(4); bounds(1) bounds(3)];
-end
-
-function value = numericMatrix(raw)
-%NUMERICMATRIX Convert a JSON-decoded coordinate list to an N-by-2 matrix.
-if iscell(raw)
-    try, value = cell2mat(raw); catch, value = zeros(0,2); end
-else
-    value = double(raw);
-end
-value = squeeze(value);
-if size(value,2)~=2 && size(value,1)==2, value=value.'; end
 end
 
 function keys = successfulTileKeys(result)

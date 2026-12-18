@@ -50,6 +50,12 @@ assert(max(abs(loaded.incidenceDeg - incidence)) < 1e-9 && abs(loaded.headingDeg
 
 assert(strcmp(loaded.lookSide,'right'),'Right-looking geometry read as left.');
 
+% The descending metadata is derived from StaMPS heading, independently of the dataset name.
+dsc = phase_stamps.writeSeriesGeometry(exportFolder,'dsc',series.pointId,lon,lat,incidence,190);
+phase_project.writeJson(fullfile(exportFolder,'dsc_series.json'),struct('geometry',dsc));
+headingTable = readtable(fullfile(exportFolder,'dsc_geometry.csv'));
+assert(strcmp(dsc.orbit,'descending') && all(headingTable.heading_deg == 190));
+
 % A left-looking export keeps its side: from _series.json, and from the
 % los_* vectors when the metadata is missing.
 leftSummary = phase_stamps.writeSeriesGeometry(exportFolder,'leftrun',series.pointId,lon,lat,incidence,350.08,'left');
