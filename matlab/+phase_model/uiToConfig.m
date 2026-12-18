@@ -50,7 +50,7 @@ for hidden={'customResidualMean','customParameterCovariance'}
 end
 
 if isfield(payload,'aoi_polygon_lonlat')
-    config.aoi_polygon_lonlat = numericMatrix(payload.aoi_polygon_lonlat);
+    config.aoi_polygon_lonlat = phase_model.polygonCoordinates(payload.aoi_polygon_lonlat);
 end
 
 covariancePairs = {
@@ -63,30 +63,5 @@ for k = 1:size(covariancePairs,1)
     if strcmp(config.(covariancePairs{k,1}),'auto')
         config.(covariancePairs{k,2}) = NaN;
     end
-end
-end
-
-function value = numericMatrix(raw)
-%NUMERICMATRIX Convert a JSON-decoded coordinate list to an N-by-2 matrix.
-if isempty(raw)
-    value = zeros(0,2);
-elseif iscell(raw)
-    try
-        if isvector(raw) && all(cellfun(@(row) isnumeric(row) && numel(row)==2,raw))
-            value = vertcat(raw{:});
-        else
-            value = cell2mat(raw);
-        end
-    catch
-        error('PHASE_Model:invalidPolygon','The AOI polygon coordinates are invalid.');
-    end
-else
-    value = double(raw);
-end
-value = squeeze(value);
-if size(value,2) ~= 2 && size(value,1) == 2, value = value.'; end
-if ~isempty(value) && (size(value,2) ~= 2 || any(~isfinite(value(:))))
-    error('PHASE_Model:invalidPolygon', ...
-        'The AOI polygon must contain finite [longitude, latitude] rows.');
 end
 end

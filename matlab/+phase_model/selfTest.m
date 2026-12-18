@@ -57,10 +57,17 @@ config = phase_model.defaultConfig();
 config.min_period_days_method = 'manual';
 config.min_period_days = 400;
 config.flag_AOIbb = true;
-config.aoi_polygon_lonlat = [9 45; 9.2 45.05; 9.1 45.2; 9 45];
+config.aoi_polygon_lonlat = [9 45; 9.1 45; 9.2 45.05; 9.1 45.2; 9 45.1; 9 45];
 config.lonMinAOI = 9; config.lonMaxAOI = 9.2;
 config.latMinAOI = 45; config.latMaxAOI = 45.2;
-phase_model.saveConfig(temporaryDir,config);
+ui = jsondecode(jsonencode(phase_model.configToUi(config)));
+for representation = {config.aoi_polygon_lonlat, reshape(config.aoi_polygon_lonlat.',1,[]), ...
+        num2cell(config.aoi_polygon_lonlat,2)}
+    ui.aoi_polygon_lonlat = representation{1};
+    restored = phase_model.uiToConfig(ui);
+    assert(isequal(restored.aoi_polygon_lonlat,config.aoi_polygon_lonlat));
+end
+phase_model.saveConfig(temporaryDir,restored);
 [loaded,info] = phase_model.loadConfig(temporaryDir);
 assert(info.exists && phase_model.configsEqual(config,loaded), ...
     'PHASE Model configuration save/load round-trip failed.');

@@ -57,7 +57,9 @@ function covariance = collocationCovariance(state, support, W)
 %   The background covariance belongs to the actual preceding estimator.
 q = state.coordinates(support, :);
 if strcmp(state.kind, 'nativeSTC')
-    cross = signalCovariance(state, q, state.observations);
+    if ~isfield(state,'whitenedTargets')
+        cross = signalCovariance(state, q, state.observations);
+    end
     prior = signalCovariance(state, q, q);
 else
     reference = q;
@@ -69,7 +71,11 @@ else
         - signalCovariance(state, q, reference) ...
         + signalCovariance(state, reference, reference);
 end
-Y = state.factor \ (W * cross)';
+if isfield(state,'whitenedTargets')
+    Y = state.whitenedTargets(:,support) * W';
+else
+    Y = state.factor \ (W * cross)';
+end
 F = W * state.design(support, :) - Y' * state.whitenedDesign;
 covariance = W * prior * W' - Y' * Y + F * state.parameterCovariance * F';
 if isfield(state, 'assignedCovariance') && any(state.assignedCovariance(:))

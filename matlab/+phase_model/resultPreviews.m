@@ -1,6 +1,6 @@
 function results = resultPreviews(outputDir, uiDir)
 %RESULTPREVIEWS Figures of a modelling run, staged for the Model page.
-%   RESULTS = phase_model.resultPreviews(OUTPUTDIR, UIDIR) finds the PNG
+%   RESULTS = phase_model.resultPreviews(OUTPUTDIR, UIDIR) finds the GIF and PNG
 %   figures written under OUTPUTDIR (at most 60, figures first), copies
 %   them to UIDIR/result_previews so that the HTML page can load them
 %   through relative URLs, and returns a struct array with fields
@@ -17,7 +17,7 @@ if isfolder(stageDir), rmdir(stageDir,'s'); end
 if isempty(outputDir) || ~isfolder(outputDir), return; end
 mkdir(stageDir);
 
-found = dir(fullfile(outputDir,'**','*.png'));
+found = [dir(fullfile(outputDir,'**','*.gif')); dir(fullfile(outputDir,'**','*.png'))];
 found = found(~[found.isdir]);
 if isempty(found), return; end
 inFigures = cellfun(@(folder) endsWith(folder,[filesep 'figures']),{found.folder});

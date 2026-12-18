@@ -22,6 +22,8 @@ C=phase_model_custom.kernel(c,c,settings)+0.2*eye(numel(y)); L=chol(C,'lower');
 residual=struct('kind','STC','native',true,'settings',settings,'C',C,'factor',L,'alpha',C\(y-fit.mean));
 q=[20,0,20,55;70,0,70,10;20,0,20,0]; q0=q;q0(:,4)=0;
 p=phase_model_custom.predict(q,0,c,ids,fit,residual);
+state=phase_model_custom.covarianceState(q,0,c,fit,residual);
+phase_uncertainty.checkMarginals(state,sqrt(p.variance));
 K=phase_model_custom.kernel(q,c,settings)-phase_model_custom.kernel(q0,c,settings);
 W=K/C; H=q(:,4)*fit.L+W*(eye(numel(y))-fit.J*fit.L);
 Kqq=phase_model_custom.kernel(q,q,settings)-phase_model_custom.kernel(q,q0,settings) ...

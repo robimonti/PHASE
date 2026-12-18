@@ -11,13 +11,17 @@ function schema = schema()
 %   See also phase_model.defaultConfig, phase_model.uiToConfig.
 
 schema.version = phase_project.displayVersion();
+% Supply defaults from the same configuration used by the engine.
+persistent defaults
+if isempty(defaults), defaults = phase_model.configToUi(phase_model.defaultConfig()); end
+schema.defaults = defaults;
 schema.groups = [
     group('project','Project','Inputs','Time-series source and execution environment')
     group('aoi','Area of interest','Selection','Shapefile or geographic bounding box')
     group('processing','Model design','Configuration','Dimension, processing family and spatial resolution')
     group('custom','Custom deterministic model','Configuration','Two stages: deterministic model, then residual spline fitting or collocation')
     group('observations','Observations','Parameters','Noise, coherence and collocation settings')
-    group('splines','Temporal model','Parameters','Spline selection, regularisation and atmospheric terms')
+    group('splines','Temporal model','Parameters','Spline selection, regularization and atmospheric terms')
     group('spatial1d','1D model','Advanced','Covariance and deterministic controls for linear assets')
     group('spatial2d','2D model','Advanced','Covariance and deterministic controls for areal domains')
     group('export','Outputs','Configuration','Interpolation and query-point exports')
@@ -28,10 +32,12 @@ schema.fields = [
         'PHASE Module 1B XLSX or compatible CSV.','file',{}, {},'')
     field('pythonPath','Python installation','path','project', ...
         'Python used to format the Excel report.','file',{}, {},'')
-    field('t0IN','First displacement date','date','project', ...
+    field('t0IN','Reference date for undated export','date','project', ...
         'Reference date of the first displacement epoch.','',{}, {},'')
     field('flag_ouputDir','Remove existing output folders','boolean','project', ...
         'Delete previous PHASE Model output folders before processing.','',{}, {},'')
+    field('createAnimatedGif','Create animated GIF','boolean','project', ...
+        'Animate displacement across output epochs for models with a map animation.','',{}, {},'')
     field('markerSize','Plot marker size','number','project', ...
         'Marker size used by generated figures.','',{}, {},'pt')
 
@@ -84,8 +90,8 @@ schema.fields = [
         'Output spacing in days for spatio-temporal models. One day creates daily predictions, including between acquisitions. Larger spacing reduces output size and prediction time.','',{}, {},'days')
 
     field('temporalTrend','Residual temporal trend','select','spatialModel', ...
-        'Check AOI and individual-PS residual trends. Auto uses blocked temporal validation and refits the native polynomial with time-space terms when needed, retaining its uncertainty calculation. Corrections are restored in predictions. This is not a stationarity test.','', ...
-        {'diagnose','auto','linear','quadratic'},{'Diagnose only','Auto — diagnose and correct','Linear correction','Quadratic correction'},'')
+        'Check for slow changes left in the residuals after fitting the model.','', ...
+        {'diagnose','auto','linear','quadratic'},{'Check only','Check and correct automatically (recommended)','Always correct: linear','Always correct: quadratic'},'')
     field('correlationSpace','Suggested spatial correlation length','number','spatialModel', ...
         'Optional e-folding length of the covariance envelope. Empty preserves the native fit.','',{}, {},'m')
     field('correlationSpaceMax','Maximum spatial correlation length','number','spatialModel', ...
@@ -111,7 +117,7 @@ schema.fields = [
     field('coll_proc','Collocation approach','select','observations','', '', ...
         {'filtering','prediction'},{'Filtering','Prediction'},'')
     field('coll_step_est','Prediction step','number','observations', ...
-        'Estimation step used by collocation prediction.','',{}, {},'m')
+        'Time between collocation predictions.','',{}, {},'days')
     field('min_coll_snr_method','Minimum collocation SNR','select','observations', ...
         'Use the ModellingInTime default or enter a manual threshold.','', ...
         {'auto','manual'},{'Automatic','Manual'},'')
@@ -128,7 +134,7 @@ schema.fields = [
     field('spline_method','Automatic spline criterion','select','splines','', '', ...
         {'MDL','variance','F_test','chi2_test'},{'MDL','Variance','F test','Chi-square test'},'')
     field('num_spl_manual','Manual temporal splines','number','splines','', '',{}, {},'')
-    field('lambda_method','Spline regularisation','select','splines','', '', ...
+    field('lambda_method','Spline regularization','select','splines','', '', ...
         {'auto','manual'},{'Automatic','Manual'},'')
     field('lambda_manual','Manual lambda','number','splines','', '',{}, {},'')
     field('min_period_days_method','Minimum Fourier period','select','splines', ...
@@ -179,7 +185,7 @@ schema.fields = [
         {'MDL','variance','F_test','chi2_test'},{'MDL','Variance','F test','Chi-square test'},'')
     field('num_spl_row_manual_DET1D','1D row splines','number','spatial1d','', '',{}, {},'')
     field('num_spl_col_manual_DET1D','1D column splines','number','spatial1d','', '',{}, {},'')
-    field('lambda_method_DET1D','1D regularisation','select','spatial1d','', '', ...
+    field('lambda_method_DET1D','1D regularization','select','spatial1d','', '', ...
         {'auto','manual'},{'Automatic','Manual'},'')
     field('lambda_manual_DET1D','1D manual lambda','number','spatial1d','', '',{}, {},'')
 
@@ -206,7 +212,7 @@ schema.fields = [
     field('num_spl_row_manual_DET2D','2D row splines','number','spatial2d','', '',{}, {},'')
     field('num_spl_col_manual_DET2D','2D column splines','number','spatial2d','', '',{}, {},'')
     field('num_spl_t_manual_DET2D','2D temporal splines','number','spatial2d','', '',{}, {},'')
-    field('lambda_method_DET2D','2D regularisation','select','spatial2d','', '', ...
+    field('lambda_method_DET2D','2D regularization','select','spatial2d','', '', ...
         {'auto','manual'},{'Automatic','Manual'},'')
     field('lambda_manual_DET2D','2D manual lambda','number','spatial2d','', '',{}, {},'')
 

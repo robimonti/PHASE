@@ -53,6 +53,7 @@ function setup(htmlComponent) {
 function wireStaticControls() {
   if (wireStaticControls.done) return;
   wireStaticControls.done = true;
+  byId("move-next").addEventListener("click", () => send("MoveToNext", {}));
   listen("load-button", "click", () => send("Load", {}));
   listen("save-button", "click", save);
   listen("banner-save", "click", save);
@@ -86,6 +87,7 @@ function wireStaticControls() {
       byId("map-finish").classList.toggle("hidden", !drawing);
     },
   });
+  listen("import-project-aoi", "click", () => send("ImportProjectAoi", {config: {...PhaseUI.config}}));
   listen("map-draw", "click", () => PhaseUI.aoiMap.startDrawing());
   listen("map-finish", "click", () => PhaseUI.aoiMap.finishDrawing());
   listen("map-clear", "click", resetMapAoi);
@@ -165,7 +167,7 @@ function handleMapTilesReady(data) {
 /** Adopt a new state from MATLAB and redraw everything. */
 function receiveState(state) {
   if (!state || state.kind !== "state") return;
-  const completed = PhaseUI.state?.status === "running" && state.status === "success";
+  if (state.workDir !== PhaseUI.state?.workDir) PhaseUI.runReached = 0;
   if (PhaseUI.state?.status !== "running" && state.status === "running") PhaseUI.runReached = 0;
   PhaseUI.state = state;
   PhaseUI.schema = state.schema || { groups: [], items: [] };
@@ -174,7 +176,6 @@ function receiveState(state) {
   PhaseUI.logs = asArray(state.logs);
   PhaseUI.runProgress = { ...PhaseUI.runProgress, ...(state.runProgress || {}) };
   if (!findGroup(PhaseUI.active) && !["run", "quality"].includes(PhaseUI.active)) PhaseUI.active = "images";
-  if (completed && state.quality?.available) PhaseUI.active = "quality";
   renderAll();
 }
 
@@ -477,6 +478,7 @@ function estimateEpsg(lonMin, latMin, lonMax, latMax) {
 
 /** Status indicator, buttons and processing-range bar. */
 function renderStatus() {
+  byId("move-next").classList.toggle("hidden", !(PhaseUI.state?.embedded && PhaseUI.state?.status === "success"));
   const status = PhaseUI.state?.status || "idle";
   const detail = PhaseUI.state?.statusDetail || "Ready";
   const dirty = PhaseUI.localDirty;

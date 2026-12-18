@@ -375,6 +375,8 @@ classdef ProcessingEngine < dynamicprops
                     seriesIN.velocity, seriesIN.displacement];
                 displIN = seriesIN.displacement;
                 t_relIN = seriesIN.timeDays;
+                exportOrigin = phase_model.exportDate(filepathIN);
+                if ~isnat(exportOrigin), t0IN = exportOrigin; end
                 t_dateIN = t_relIN + t0IN;
                 PSidIN = seriesIN.pointId;
                 lonlatIN = [seriesIN.lon, seriesIN.lat];
@@ -396,6 +398,11 @@ classdef ProcessingEngine < dynamicprops
                 % Figures and reports name the modelled quantity: line of
                 % sight, or east, north or up for combined series.
                 inputMeta = phase_stamps.seriesMetadata(folderIN, filenameIN);
+                if strcmp(projDim,'1D') && exist('centerline_data','var') && isstruct(centerline_data)
+                    modelSeries.gridResolution = cline_resolution;
+                    modelSeries.gridOrigin = centerline_data.xy_centerline(1,:);
+                    modelSeries.gridSize = [size(centerline_data.xy_centerline,1) 1];
+                end
                 if isfield(inputMeta, 'quantity')
                     phase_model.displacementLabel('set', inputMeta.quantity);
                 else
@@ -407,7 +414,7 @@ classdef ProcessingEngine < dynamicprops
                     fprintf('Modelled quantity: %s.\n', lower(quantityLabel.name));
                 end
                 filepathREF = fullfile(fileparts(folderIN), 'input_StaMPS.mat');
-                [ref_centre_lonlat, ref_radius] = phase_model.exportReference(filepathIN);
+                [ref_centre_lonlat, ref_radius, referenceArea] = phase_model.exportReference(filepathIN);
 
                 % make a circle around the reference point if valid
                 if ~any(isnan(ref_centre_lonlat)) && ~isnan(ref_radius)
@@ -867,7 +874,7 @@ classdef ProcessingEngine < dynamicprops
                         % perform spatial interpolation all over the AOI for each epoch
                         [displAOI_TS_NNI, displAOI_stdNNI, lonlatIN_AOI_NNI] = NaturalNeighborInterpolation(...
                             xyIN_AOI, displAOI_TS, displAOI_stdTS, xy_grid, centerline_data, figsDir, projDim, ...
-                            t_dateTS, lonlat_grid_AOI, utmZone, markerSize);
+                            t_dateTS, lonlat_grid_AOI, utmZone, markerSize, app.createAnimatedGif);
 
                         % Update progress (70%)
                         app.notifyProgress(70, 'Generating report variables...');
@@ -1437,7 +1444,8 @@ classdef ProcessingEngine < dynamicprops
                 % (phase_combine): output points, epochs, modelled
                 % displacement and its standard deviation, geometry, CRS
                 % and the source export
-                modelSeries = struct('formatVersion', 2, ...
+                modelSeries = struct('formatVersion', 2, 'createdAt', datetime('now'), ...
+                    'referenceArea', referenceArea, 'track', phase_model.exportTrack(filepathIN), ...
                     'projDim', projDim, 'procType', procType, ...
                     'epsgCode', epsgCode, 'pointId', PSidIN_FIN(:), ...
                     'lonlat', lonlatIN_AOI_FIN, 'xy', xyIN_AOI_FIN, ...
@@ -1446,11 +1454,16 @@ classdef ProcessingEngine < dynamicprops
                     'headingDeg', geometryIN.headingDeg, 'orbit', geometryIN.orbit, ...
                     'lookSide', geometryIN.lookSide, 'sourceExport', filepathIN, ...
                     'referenceLonLat', ref_centre_lonlat, 'referenceRadius', ref_radius, ...
-                    'gridResolution', NaN, 'gridSize', [NaN NaN], 'gridOrigin', [NaN NaN]);
+                    'aoi', lonlatAOI, 'gridResolution', NaN, 'gridSize', [NaN NaN], 'gridOrigin', [NaN NaN]);
                 if strcmp(projDim, '2D') && exist('x_grid', 'var') && ~isempty(x_grid)
                     modelSeries.gridResolution = grid_resolution;
                     modelSeries.gridSize = size(x_grid);
                     modelSeries.gridOrigin = [min(x_grid(:)) min(y_grid(:))];
+                end
+                if strcmp(projDim,'1D') && exist('centerline_data','var') && isstruct(centerline_data)
+                    modelSeries.gridResolution = cline_resolution;
+                    modelSeries.gridOrigin = centerline_data.xy_centerline(1,:);
+                    modelSeries.gridSize = [size(centerline_data.xy_centerline,1) 1];
                 end
                 if isfield(inputMeta, 'quantity')
                     modelSeries.quantity = inputMeta.quantity;

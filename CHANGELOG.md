@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased — v7.6.2
+
+- **Multi-track projects.** The hub follows the active track from the SNAP stack to its PSI dataset and latest displacement export. The run monitor offers a button to move to the next module. Model inputs with calendar dates set the reference date automatically.
+- **AOI and grid.** Preprocessing can copy the bounds of another project or track. Modeling preserves drawn polygons, records the effective AOI with each output, checks imported coverage and reports differences when combining models.
+- **Geometry and uncertainty.** Dataset names use SNAP's PASS attribute. Terrain-screening diagnostics identify the product and radar-grid offset. Combine accepts spatial DET and STC models and prompts for the antenna look side when needed. Small native STC output grids reuse the whitened targets already computed by the engine.
+- **Model settings and results.** Parameter information buttons explain the controls. The final settings page can start the run. Results include animated GIFs when enabled.
+- **Combination checks.** Select labeled model rows, inspect incompatibility reasons and compare reference areas. Short common periods warn about velocity reliability. Standard-deviation sidecars document conditional uncertainty.
+
 ## v7.6.1 — 2026-12-17
 
 - Update restart: the worker's Python runs isolated (`-I`) and without the

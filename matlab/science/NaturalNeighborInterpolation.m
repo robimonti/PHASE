@@ -1,5 +1,5 @@
 function [interp_values, interp_std, lonlatIN_AOI_NNI] = NaturalNeighborInterpolation(xyIN_AOI, values, std, ...
-    xy_grid, centerline_data, figsDir, projDim, t_dateIN, lonlat_grid_AOI, utmZone, marker_size)
+    xy_grid, centerline_data, figsDir, projDim, t_dateIN, lonlat_grid_AOI, utmZone, marker_size, createAnimatedGif)
 %NATURALNEIGHBORINTERPOLATION Natural-neighbour interpolation of each epoch, with GIF output.
 % Inputs:
 %   xyIN_AOI:          - [N x 2] matrix of PS coordinates (UTM x, y).
@@ -32,6 +32,8 @@ if size(xyIN_AOI, 1) ~= size(values, 1)
         size(xyIN_AOI, 1), size(values, 1));
 end
 
+if nargin < 12, createAnimatedGif = true; end
+
 switch projDim
     case '2D'
         % Interpolate on precomputed grid
@@ -56,6 +58,7 @@ switch projDim
         [lat_ps, lon_ps] = utm2deg(xyIN_AOI(:,1), xyIN_AOI(:,2), repmat(utmZone, size(xyIN_AOI, 1), 1));
         h = waitbar(0, 'Plotting epochs...');
         for t = 1:n_epochs
+            if ~createAnimatedGif && t < n_epochs, continue; end
             waitbar(t/n_epochs, h, sprintf('Plotting epoch %d/%d', t, n_epochs));
             geobasemap(gx, 'satellite')
             if t == 1
@@ -71,12 +74,14 @@ switch projDim
             hold(gx, 'off');
             % R2026a-compat: getframe on invisible figures hangs; use
             % print('-RGBImage') which goes through the print pipeline.
-            im = print(gcf, '-RGBImage');
-            [imind, cm] = rgb2ind(im, 256);
-            if t == 1
-                imwrite(imind, cm, fullfile(figsDir, 'NNI_displ2D.gif'), 'gif', 'Loopcount', inf, 'DelayTime', 0.5);
-            else
-                imwrite(imind, cm, fullfile(figsDir, 'NNI_displ2D.gif'), 'gif', 'WriteMode', 'append', 'DelayTime', 0.5);
+            if createAnimatedGif
+                im = print(gcf, '-RGBImage');
+                [imind, cm] = rgb2ind(im, 256);
+                if t == 1
+                    imwrite(imind, cm, fullfile(figsDir, 'NNI_displ2D.gif'), 'gif', 'Loopcount', inf, 'DelayTime', 0.5);
+                else
+                    imwrite(imind, cm, fullfile(figsDir, 'NNI_displ2D.gif'), 'gif', 'WriteMode', 'append', 'DelayTime', 0.5);
+                end
             end
             if t==numel(t_dateIN)
                 phase_model.exportFigure(fig,fullfile(figsDir,'NNI_displ2d.png'));
@@ -150,6 +155,7 @@ switch projDim
         [lat_ps, lon_ps] = utm2deg(xyIN_AOI(:,1), xyIN_AOI(:,2), repmat(utmZone, size(xyIN_AOI, 1), 1));
         h = waitbar(0, 'Plotting epochs...');
         for t = 1:n_epochs
+            if ~createAnimatedGif && t < n_epochs, continue; end
             waitbar(t/n_epochs, h, sprintf('Plotting epoch %d/%d', t, n_epochs));
             geobasemap(gx, 'satellite')
             if t == 1
@@ -165,12 +171,14 @@ switch projDim
             hold(gx, 'off');
             % R2026a-compat: getframe on invisible figures hangs; use
             % print('-RGBImage') which goes through the print pipeline.
-            im = print(gcf, '-RGBImage');
-            [imind, cm] = rgb2ind(im, 256);
-            if t == 1
-                imwrite(imind, cm, fullfile(figsDir, 'NNI_displ1D.gif'), 'gif', 'Loopcount', inf, 'DelayTime', 0.5);
-            else
-                imwrite(imind, cm, fullfile(figsDir, 'NNI_displ1D.gif'), 'gif', 'WriteMode', 'append', 'DelayTime', 0.5);
+            if createAnimatedGif
+                im = print(gcf, '-RGBImage');
+                [imind, cm] = rgb2ind(im, 256);
+                if t == 1
+                    imwrite(imind, cm, fullfile(figsDir, 'NNI_displ1D.gif'), 'gif', 'Loopcount', inf, 'DelayTime', 0.5);
+                else
+                    imwrite(imind, cm, fullfile(figsDir, 'NNI_displ1D.gif'), 'gif', 'WriteMode', 'append', 'DelayTime', 0.5);
+                end
             end
             if t==numel(t_dateIN)
                 phase_model.exportFigure(fig,fullfile(figsDir,'NNI_displ1d.png'));

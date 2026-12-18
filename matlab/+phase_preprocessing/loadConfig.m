@@ -1,4 +1,4 @@
-function [cfg, info] = loadConfig(rootDir)
+function [cfg, info] = loadConfig(rootDir,track)
 %LOADCONFIG Load the preprocessing configuration of a project.
 %   [CFG, INFO] = phase_preprocessing.loadConfig(ROOTDIR) reads
 %   input_preprocessing.mat from the project data folder and converts the
@@ -10,15 +10,31 @@ function [cfg, info] = loadConfig(rootDir)
 %   See also phase_preprocessing.saveConfig.
 
 cfg = phase_preprocessing.defaultConfig();
-pathValue = fullfile(phase_preprocessing.dataFolder(rootDir), ...
-    'input_preprocessing.mat');
+folder = phase_preprocessing.dataFolder(rootDir);
+sharedFile = '';
+if isfile(fullfile(rootDir,'phase-project.json'))
+    if nargin < 2, track = ''; end
+    p = phase_project.paths(rootDir,track);
+    folder = p.preprocessing;
+    sharedFile = fullfile(p.aoi,'preprocessing_bounds.json');
+end
+pathValue = fullfile(folder,'input_preprocessing.mat');
 info = struct('path', pathValue, 'exists', false, 'loadedFields', {{}});
-if exist(pathValue, 'file') ~= 2
+data = struct();
+if isfile(pathValue)
+    data = load(pathValue);
+    info.exists = true;
+end
+% One requested geographic extent per project. Old single-stack files
+% retain their own bounds until the next save in a multi-track project.
+if isfile(sharedFile)
+    bounds = jsondecode(fileread(sharedFile));
+    for field = {'lon_min','lon_max','lat_min','lat_max'}
+        data.(field{1}) = bounds.(field{1});
+    end
+elseif ~info.exists
     return
 end
-
-data = load(pathValue);
-info.exists = true;
 direct = {'python','master_date','polarisation','lon_min','lat_min','lon_max', ...
     'lat_max','dem_name','dem_file','dem_name_coreg','dem_file_coreg', ...
     'dem_resampling','epsg_code','gptbin_path','cpu','cache','num_gcp'};

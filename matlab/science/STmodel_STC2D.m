@@ -1322,6 +1322,17 @@ else
 end
 term_cov_t1 = zeros(n_2D_total, 1);
 
+% Keep already whitened target columns when smaller than the packed triangle.
+% The additional working memory is bounded independently of the size of L.
+covarianceMask = repmat(inpolygon(x_grid(:),y_grid(:),xyAOI(:,1),xyAOI(:,2)),n_t,1);
+targetCount = nnz(covarianceMask);
+cacheTargets = nargout >= 8 && targetCount < numel(t_obs)/2 && ...
+    8 * double(numel(t_obs)) * targetCount <= 256 * 1024^2;
+if cacheTargets
+    whitenedTargets = zeros(numel(t_obs),targetCount);
+    targetColumn = cumsum(covarianceMask);
+end
+
 t_start_var = tic;
 
 for idx = 1:batch_size:n_2D_total
@@ -1341,6 +1352,11 @@ for idx = 1:batch_size:n_2D_total
 
     % 5.3.2) Collocation weight term: Y = L \ C_est_obs_2D'
     Y_batch = L \ C_est_obs_2D_batch'; 
+    if cacheTargets
+        rows = idx:idx_end;
+        keep = covarianceMask(rows);
+        whitenedTargets(:,targetColumn(rows(keep))) = Y_batch(:,keep);
+    end
     term_coll_reduction(idx:idx_end) = sum(Y_batch.^2, 1)'; 
 
     % 5.3.3) Propagation factor: F = A_est_2D - (Y' * Z)
@@ -1434,12 +1450,15 @@ final_std_out = final_std_out(xyIN_AOI_flag, :);
 % Preserve the full joint error model only when requested by the hub.
 predictionCovariance = struct();
 if nargout >= 8
-    covarianceMask = repmat(xyIN_AOI_flag, n_t, 1);
     covarianceObservations = [t_obs(:), x_obs(:), y_obs(:)];
     predictionCovariance = phase_uncertainty.nativeCollocation( ...
         xy_est(covarianceMask, :), A_est_2D(covarianceMask, :), ...
         covarianceObservations, L, Z, P_background, mCovF1, c1_t, ...
         mCovF2, c1_s, size(final_std_out, 1));
+    if cacheTargets
+        predictionCovariance = rmfield(predictionCovariance,{'factor','observations'});
+        predictionCovariance.whitenedTargets = whitenedTargets;
+    end
 end
 
 % verify sizes match
@@ -1483,6 +1502,7 @@ v_max = max(round(prctile(final_signal_out(:), 95), 0), 5);
 h = waitbar(0, 'Plotting epochs...');
 
 for t = 1:length(t_full)
+    if ~scientificOptions.createAnimatedGif && t < length(t_full), continue; end
     waitbar(t/length(t_full), h, sprintf('Plotting epoch %d/%d', t, length(t_full)));
 
     % 2. Silently target the invisible figure without making it visible
@@ -1510,12 +1530,14 @@ for t = 1:length(t_full)
     title(sprintf([phase_model.displacementLabel().name ' on %s (2D)'], datestr(dates_full(t))), 'FontSize', 18);
     hold off;
     % R2026a-safe frame capture, targeting the named gif figure
-    im = print(gif_fig, '-RGBImage');
-    [imind, cm] = rgb2ind(im, 256);
-    if t == 1
-        imwrite(imind, cm, fullfile(figsDir, 'STstc_displ2D.gif'), 'gif', 'Loopcount', inf, 'DelayTime', 0.5);
-    else
-        imwrite(imind, cm, fullfile(figsDir, 'STstc_displ2D.gif'), 'gif', 'WriteMode', 'append', 'DelayTime', 0.5);
+    if scientificOptions.createAnimatedGif
+        im = print(gif_fig, '-RGBImage');
+        [imind, cm] = rgb2ind(im, 256);
+        if t == 1
+            imwrite(imind, cm, fullfile(figsDir, 'STstc_displ2D.gif'), 'gif', 'Loopcount', inf, 'DelayTime', 0.5);
+        else
+            imwrite(imind, cm, fullfile(figsDir, 'STstc_displ2D.gif'), 'gif', 'WriteMode', 'append', 'DelayTime', 0.5);
+        end
     end
     
     % 4. Explicitly clear gif_fig, leaving the waitbar completely alone

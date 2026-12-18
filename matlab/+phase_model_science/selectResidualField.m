@@ -107,7 +107,7 @@ if isempty(acceptable),state.reason='No field improved blocked temporal error by
 best=min([records(acceptable).score]);
 shortlist=acceptable([records(acceptable).score]<=1.1*best+1e-8);
 % Among temporally equivalent models prefer the simplest spatial field.
-% Spatial holdouts then guide its regularisation, without vetoing observed drift.
+% Spatial holdouts then guide its regularization, without vetoing observed drift.
 countsShort=[records(shortlist).coefficientCount];
 shortlist=shortlist(countsShort==min(countsShort));
 spatialScores=[records(shortlist).spaceRatio];spatialScores(~isfinite(spatialScores))=Inf;
@@ -128,7 +128,7 @@ end
 state.coefficients=beta;state.selected=chosen;
 state.spatialPredictionNeedsReview=~isfinite(chosen.spaceRatio)||chosen.spaceRatio>=1;
 state.spatialValidationRole='Diagnostic of prediction in withheld regions; does not veto removal of observed temporal drift.';
-state.reason='Temporal validation selects the simplest supported field; spatial validation guides regularisation among equivalent temporal fits.';
+state.reason='Temporal validation selects the simplest supported field; spatial validation guides regularization among equivalent temporal fits.';
 end
 function [beta,M]=solve(A,y,w,lambda)
 %SOLVE Weighted ridge least squares through QR; also returns the linear map.

@@ -34,6 +34,14 @@ for source = {paths.xlsx, paths.csv, semicolon}
         'Displacements changed in %s.',source{1});
 end
 
+dated = series;
+dated.timeOrigin = datetime(2024,1,3);
+dated.timeDays = timeDays + 2;
+datedPaths = phase_stamps.writeSeriesExport(workDir,'dated',dated);
+assert(phase_model.exportDate(datedPaths.xlsx)==dated.timeOrigin);
+assert(phase_model.exportDate(datedPaths.csv)==dated.timeOrigin);
+assert(isnat(phase_model.exportDate(semicolon)));
+
 % A later, shorter export with the same name must not keep stale cells.
 shorter = series; shorter.lon = lon(1:5); shorter.lat = lat(1:5);
 shorter.velocity = velocity(1:5); shorter.pointId = series.pointId(1:5);

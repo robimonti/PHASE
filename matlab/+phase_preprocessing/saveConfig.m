@@ -56,4 +56,11 @@ else
         'remove_ifg_after_processing', ...
         'epsg_code', 'gptbin_path', 'cpu', 'cache', '-mat');
 end
+if isfile(fullfile(rootDir,'phase-project.json'))
+    p = phase_project.paths(rootDir);
+    if ~isempty(p.track)
+        bounds = struct('lon_min',lon_min,'lon_max',lon_max,'lat_min',lat_min,'lat_max',lat_max);
+        phase_project.writeJson(fullfile(p.aoi,'preprocessing_bounds.json'),bounds);
+    end
+end
 end

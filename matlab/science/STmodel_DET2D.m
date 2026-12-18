@@ -1813,6 +1813,7 @@ v_max = max(round(prctile(final_signal_out(:), 95), 0), 5);
 h = waitbar(0, 'Plotting epochs...');
 
 for t = 1:length(t_full)
+    if ~scientificOptions.createAnimatedGif && t < length(t_full), continue; end
 
     waitbar(t/length(t_full), h, ...
         sprintf('Plotting epoch %d/%d', ...
@@ -1855,18 +1856,20 @@ for t = 1:length(t_full)
 
     hold off;
     % R2026a-safe frame capture, targeting the named gif figure
-    im = print(gif_fig, '-RGBImage');
-    [imind, cm] = rgb2ind(im, 256);
+    if scientificOptions.createAnimatedGif
+        im = print(gif_fig, '-RGBImage');
+        [imind, cm] = rgb2ind(im, 256);
 
-    if t == 1
-        imwrite(imind, cm, ...
-            fullfile(figsDir, 'STdet_displ2D.gif'), ...
-            'gif', 'Loopcount', inf, 'DelayTime', 0.5);
-    else
-        imwrite(imind, cm, ...
-            fullfile(figsDir, 'STdet_displ2D.gif'), ...
-            'gif', 'WriteMode', 'append', ...
-            'DelayTime', 0.5);
+        if t == 1
+            imwrite(imind, cm, ...
+                fullfile(figsDir, 'STdet_displ2D.gif'), ...
+                'gif', 'Loopcount', inf, 'DelayTime', 0.5);
+        else
+            imwrite(imind, cm, ...
+                fullfile(figsDir, 'STdet_displ2D.gif'), ...
+                'gif', 'WriteMode', 'append', ...
+                'DelayTime', 0.5);
+        end
     end
 
     % clear only gif figure

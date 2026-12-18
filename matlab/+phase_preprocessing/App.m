@@ -270,6 +270,10 @@ classdef App < handle
                             obj.RestartSaveError=ME.message;
                             obj.RestartSaveState='failed';
                         end
+                    case 'movetonext'
+                        if strcmp(obj.Status,'success') && ~obj.OwnsFigure
+                            obj.UIFigure.UserData.showSection('stamps');
+                        end
                     case 'ready', obj.sendState(); obj.markPageReady();
                     case 'load', obj.loadFromDisk();
                     case 'save', obj.saveFromPayload(payload);
@@ -282,6 +286,7 @@ classdef App < handle
                     case 'refreshslaves', obj.refreshLocalData('Local image inventory refreshed.');
                     case 'mapaoichanged', obj.mapAoiChanged(payload);
                     case 'refreshmap', obj.refreshMap();
+                    case 'importprojectaoi', obj.importProjectAoi(payload);
                     case 'maptilesrequested', obj.cacheMapTiles(payload);
                     case 'buildquality', obj.buildQualityMap();
                     case 'cskbaselines', obj.previewCskBaselines(payload);
@@ -332,6 +337,10 @@ classdef App < handle
                     isstruct(payload) && isfield(payload,'config')
                 obj.saveFromPayload(payload);
             end
+            embedded = ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App');
+            if embedded && ~strcmp(name,'renametrack')
+                obj.UIFigure.UserData.prepareTrackChange();
+            end
             switch name
                 case 'addtrack'
                     track = phase_project.addTrack(obj.ProjectDir,text('name'),text('currentName'));
@@ -376,6 +385,13 @@ classdef App < handle
             obj.UpdateResults = struct([]);
             obj.Transfer = defaultTransfer();
             if ~isempty(obj.Engine) && isvalid(obj.Engine), obj.applyToEngine(); end
+            obj.Logs = {};
+            obj.RunStartedAt = [];
+            obj.RunProgress = struct('percentage',0,'phase','Ready','elapsedSeconds',0, ...
+                'etaSeconds',-1,'startedAt','','indeterminate',false);
+            if ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App')
+                obj.UIFigure.UserData.refreshTrack();
+            end
             track = phase_preprocessing.activeTrack(obj.ProjectDir);
             obj.Status = ternary(obj.IsDirty,'idle','saved');
             obj.StatusDetail = ['Track ' track.name];
@@ -467,6 +483,38 @@ classdef App < handle
             cfg = phase_preprocessing.uiToConfig(payload.config, obj.Config);
         end
 
+        function importProjectAoi(obj,payload)
+            % Import the requested geographic bounds, never another stack's inputs.
+            if obj.IsRunning, return; end
+            root = uigetdir(fileparts(obj.ProjectDir),'Select the main folder of a PHASE project');
+            if isequal(root,0), return; end
+            [~,paths] = phase_project.open(root);
+            track = paths.track;
+            if numel(paths.tracks)>1
+                [index,ok] = listdlg('PromptString','Select source track', ...
+                    'SelectionMode','single','ListString',{paths.tracks.name});
+                if ~ok, return; end
+                track = paths.tracks(index).id;
+            end
+            [source,info] = phase_preprocessing.loadConfig(root,track);
+            if ~info.exists
+                error('PHASE:MissingSourceAOI','Save the preprocessing AOI in the source project first.');
+            end
+            candidate = obj.configFromPayload(payload);
+            for name = {'lon_min','lon_max','lat_min','lat_max'}
+                candidate.(name{1}) = source.(name{1});
+            end
+            if candidate.auto_epsg
+                candidate.epsg_code = phase_preprocessing.estimateEpsg( ...
+                    candidate.lon_min,candidate.lat_min,candidate.lon_max,candidate.lat_max);
+            end
+            obj.Config = candidate;
+            obj.MapPolygon = bboxPolygon(candidate);
+            obj.IsDirty = ~phase_preprocessing.configsEqual(candidate,obj.SavedConfig);
+            obj.StatusDetail = 'Preprocessing AOI imported';
+            obj.sendState();
+        end
+
         function browseFromPayload(obj, payload)
             %BROWSEFROMPAYLOAD Open a file dialog for a DEM or SNAP gpt path field.
             if obj.IsRunning, return; end
@@ -524,7 +572,7 @@ classdef App < handle
             end
             % Start saves the visible configuration, as in the StaMPS module.
             savedPath = '';
-            if isempty(obj.SavedConfig) || ...
+            if ~isempty(phase_preprocessing.activeTrack(obj.ProjectDir)) || isempty(obj.SavedConfig) || ...
                     ~phase_preprocessing.configsEqual(candidate, obj.SavedConfig)
                 if bboxChanged(obj.Config, candidate), obj.MapPolygon = bboxPolygon(candidate); end
                 savedPath = phase_preprocessing.saveConfig(obj.ProjectDir, candidate);
@@ -578,14 +626,8 @@ classdef App < handle
                 end
             end
             obj.sendState();
-            if strcmp(obj.Status,'success')
-                if ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App')
-                    obj.UIFigure.UserData.offerNextStage('preprocessing');
-                else
-                    uialert(obj.UIFigure, ...
-                        'Preprocessing completed. Open StaMPS PSI from the PHASE hub when ready.', ...
-                        'Preprocessing completed','Icon','success');
-                end
+            if strcmp(obj.Status,'success') && ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App')
+                obj.UIFigure.UserData.productsReady('preprocessing');
             end
         end
 
@@ -1510,7 +1552,7 @@ classdef App < handle
                 'schema',phase_preprocessing.schema(), ...
                 'config',phase_preprocessing.configToUi(obj.Config), ...
                 'detectedFields',{{}},'dirty',obj.IsDirty,'running',obj.IsRunning, ...
-                'status',obj.Status,'statusDetail',obj.StatusDetail,'logs',{obj.Logs}, ...
+                'embedded',~obj.OwnsFigure,'status',obj.Status,'statusDetail',obj.StatusDetail,'logs',{obj.Logs}, ...
                 'runProgress',obj.RunProgress, ...
                 'map',mapState,'slaves',{obj.SlaveFiles}, ...
                 'quality',qualityState,'cskMaster',obj.CskMaster, ...

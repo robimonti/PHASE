@@ -9,6 +9,8 @@
   <script src="fields.js"></script>
   <script src="map.js"></script>
   <script src="run-monitor.js"></script>
+  <script src="parameter-popover.js"></script>
+  <script src="model-help.js"></script>
   <script src="app.js"></script>
 </head>
 <body>
@@ -104,27 +106,27 @@
           <div>
             <div class="eyebrow">Tools</div>
             <h1>Combine geometries</h1>
-            <p>East-west and vertical displacement (and north, when a geometry sees it) from models of the same area seen from different orbits or sensors. Add the tracks in Preprocessing (<em>SAR track · orbit</em>), model each one with the same AOI and grid, then add their results here. Models from other PHASE projects work too when they share that AOI and grid.</p>
+            <p>East-west and vertical displacement (and north, when a geometry sees it) from models of the same area seen from different orbits or sensors. Choose a space-time model (spatial DET or STC) for each track. Add the tracks in Preprocessing (<em>SAR track · orbit</em>), model each one with the same AOI and grid, then add their results here. Models from other PHASE projects work too when they share that AOI and grid.</p>
           </div>
           <div id="combine-meta" class="section-meta"></div>
         </div>
         <div class="combine-panel">
-          <div class="combine-head"><h2>Model results</h2><button id="combine-add-other" class="button secondary" type="button">Add from another project…</button></div>
+          <div class="combine-head"><h2>Model results</h2><button id="combine-add-other" class="button secondary" type="button">Add model from another project…</button></div>
           <ul id="combine-models" class="combine-list"></ul>
-          <div id="combine-available" class="combine-available"></div>
+          <p id="combine-look-note" class="combine-note hidden">Sentinel-1 and most SAR missions are right-looking.</p>
         </div>
         <div class="combine-panel">
           <div class="combine-head"><h2>Checks</h2><span id="combine-mode" class="combine-mode"></span></div>
           <ul id="combine-messages" class="combine-messages"></ul>
         </div>
         <div class="combine-panel combine-settings">
-          <label class="field"><span class="field-label-row"><span>Epoch spacing</span><span class="unit">days</span></span>
-            <input id="combine-step" type="text" inputmode="decimal" value="12"></label>
-          <label class="field"><span class="field-label-row"><span>Components</span></span>
-            <select id="combine-components"><option value="auto">Automatic</option><option value="2D">East and up (north assumed zero)</option><option value="3D">East, north and up</option></select></label>
-          <label class="field"><span class="field-label-row"><span>Maximum north noise amplification</span></span>
-            <input id="combine-north" type="text" inputmode="decimal" value="6"></label>
-          <label id="combine-reference-row" class="combine-reference hidden"><input id="combine-reference" type="checkbox"> <span>Combine although the reference areas differ: their relative motion enters east and up</span></label>
+          <div class="field"><span class="field-label-row"><label for="combine-step">Epoch spacing</label><span id="combine-step-help"></span><span class="unit">days</span></span>
+            <input id="combine-step" class="control" type="text" inputmode="decimal" value="12"></div>
+          <div class="field"><span class="field-label-row"><label for="combine-components">Components</label><span id="combine-components-help"></span></span>
+            <select class="control" id="combine-components"><option value="auto">Automatic</option><option value="2D">East and up (north assumed zero)</option><option value="3D">East, north and up</option></select></div>
+          <div class="field"><span class="field-label-row"><label for="combine-north">Maximum north noise amplification</label><span id="combine-north-help"></span></span>
+            <input id="combine-north" class="control" type="text" inputmode="decimal" value="6"></div>
+          <div id="combine-reference-row" class="combine-reference hidden"><input id="combine-reference" type="checkbox"> <label for="combine-reference">Combine although the reference areas differ</label><span id="combine-reference-help"></span></div>
           <p class="combine-note">Each model is interpolated in time to common epochs over the shared period and restarts from zero at its first epoch. Weights come from the model standard deviations; full prediction covariance is propagated through interpolation, temporal referencing and the weighted solution. Different tracks are assumed independent. Confirm the antenna look side when SNAP metadata is unavailable. Results are saved in this project's model folder as series that PHASE Model can read, with GeoTIFFs for 2D grids.</p>
         </div>
         <div class="page-controls">

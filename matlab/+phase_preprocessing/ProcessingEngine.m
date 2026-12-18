@@ -1145,28 +1145,21 @@ classdef ProcessingEngine < handle
                         date_str_start = char(datetime(min_date, 'Format', 'MMMyy', 'Locale', 'en_US'));
                         date_str_end   = char(datetime(max_date, 'Format', 'MMMyy', 'Locale', 'en_US'));
 
-                        % 2. Read the Ground Truth Orbit from the Master .dim XML
-                        dim_path = fullfile(dim_files(1).folder, dim_files(1).name);
-                        dim_text = fileread(dim_path);
-
-                        orbit_type = 'UNKNOWN';
-                        if contains(upper(dim_text), 'ASCENDING')
-                            orbit_type = 'ASC';
-                        elseif contains(upper(dim_text), 'DESCENDING')
-                            orbit_type = 'DSC';
-                        end
-
-                        % 3. Automatically Construct the Target Folder Name!
+                        % Only the active track's immediate coreg folder is scanned.
+                        product = fullfile(dim_files(1).folder,dim_files(1).name);
                         track = phase_preprocessing.activeTrack(app.ProjectRoot);
-                        if isempty(track)
-                            stamps_folder = sprintf('%s_%s_%s', orbit_type, date_str_start, date_str_end);
-                        else
-                            stamps_folder = sprintf('%s_%s_%s_%s', orbit_type, track.id, date_str_start, date_str_end);
-                        end
+                        stamps_folder = phase_preprocessing.datasetName( ...
+                            product,track,date_str_start,date_str_end);
                         updateOutput(app, ['Dynamically generated StaMPS folder name: ' stamps_folder]);
 
                         project_parent_path_full = phase_preprocessing.stampsFolder(app.ProjectRoot);
                         stamps_folder_full = fullfile(project_parent_path_full, stamps_folder);
+                        if ~isempty(track) && isfolder(stamps_folder_full) && ...
+                                ~strcmp(phase_project.datasetTrack(stamps_folder_full),track.id)
+                            % Two distinct track IDs can simplify to the same folder prefix.
+                            stamps_folder = sprintf('%s_track-%s',stamps_folder,track.id);
+                            stamps_folder_full = fullfile(project_parent_path_full,stamps_folder);
+                        end
                         if ~isfolder(stamps_folder_full)
                             mkdir(stamps_folder_full);
                             updateOutput(app, ['Created StaMPS dataset folder: ' stamps_folder_full]);
@@ -1927,28 +1920,21 @@ classdef ProcessingEngine < handle
                         date_str_start = char(datetime(min_date, 'Format', 'MMMyy', 'Locale', 'en_US'));
                         date_str_end   = char(datetime(max_date, 'Format', 'MMMyy', 'Locale', 'en_US'));
 
-                        % 2. Read the Ground Truth Orbit from the Master .dim XML
-                        dim_path = fullfile(dim_files(1).folder, dim_files(1).name);
-                        dim_text = fileread(dim_path);
-
-                        orbit_type = 'UNKNOWN';
-                        if contains(upper(dim_text), 'ASCENDING')
-                            orbit_type = 'ASC';
-                        elseif contains(upper(dim_text), 'DESCENDING')
-                            orbit_type = 'DSC';
-                        end
-
-                        % 3. Automatically Construct the Target Folder Name!
+                        % Only the active track's immediate coreg folder is scanned.
+                        product = fullfile(dim_files(1).folder,dim_files(1).name);
                         track = phase_preprocessing.activeTrack(app.ProjectRoot);
-                        if isempty(track)
-                            stamps_folder = sprintf('%s_%s_%s', orbit_type, date_str_start, date_str_end);
-                        else
-                            stamps_folder = sprintf('%s_%s_%s_%s', orbit_type, track.id, date_str_start, date_str_end);
-                        end
+                        stamps_folder = phase_preprocessing.datasetName( ...
+                            product,track,date_str_start,date_str_end);
                         updateOutput(app, ['Dynamically generated StaMPS folder name: ' stamps_folder]);
 
                         project_parent_path_full = phase_preprocessing.stampsFolder(app.ProjectRoot);
                         stamps_folder_full = fullfile(project_parent_path_full, stamps_folder);
+                        if ~isempty(track) && isfolder(stamps_folder_full) && ...
+                                ~strcmp(phase_project.datasetTrack(stamps_folder_full),track.id)
+                            % Two distinct track IDs can simplify to the same folder prefix.
+                            stamps_folder = sprintf('%s_track-%s',stamps_folder,track.id);
+                            stamps_folder_full = fullfile(project_parent_path_full,stamps_folder);
+                        end
                         if ~isfolder(stamps_folder_full)
                             mkdir(stamps_folder_full);
                             updateOutput(app, ['Created StaMPS dataset folder: ' stamps_folder_full]);

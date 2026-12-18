@@ -74,6 +74,7 @@ function setup(htmlComponent) {
 function wireStaticControls() {
   if (wireStaticControls.done) return;
   wireStaticControls.done = true;
+  byId("move-next").addEventListener("click", () => send("MoveToNext", {}));
   byId("load-button").addEventListener("click", () => send("Load", {}));
   byId("save-button").addEventListener("click", save);
   byId("banner-save").addEventListener("click", save);
@@ -241,7 +242,7 @@ function createField(item) {
   const heading = document.createElement("div");
   heading.className = "field-label-row";
   heading.innerHTML = `<label for="field-${item.id}">${escapeHtml(item.label)}</label>${item.unit ? `<span class="unit">${escapeHtml(item.unit)}</span>` : ""}`;
-  const info = PhaseParamHelp.button(item.id, item.label);
+  const info = PhaseParamHelp.button(item.id, item.label, PSI_PARAM_HELP[item.id]);
   if (info) heading.querySelector("label").after(info);
   wrapper.appendChild(heading);
 
@@ -376,6 +377,7 @@ function isItemVisible(item) {
 
 /** Status indicator and button states. */
 function renderStatus() {
+  byId("move-next").classList.toggle("hidden", !(PhaseUI.state?.embedded && PhaseUI.state?.status === "success"));
   const status = PhaseUI.state?.status || "idle";
   const detail = PhaseUI.state?.statusDetail || "Ready";
   const dirty = PhaseUI.localDirty;

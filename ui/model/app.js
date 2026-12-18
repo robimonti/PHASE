@@ -26,6 +26,10 @@ function setup(htmlComponent) {
     collectVisibleForm(false);
     send("SaveForRestart", { ...payload(), requestId: event.Data.requestId, dirty: Boolean(ModelUI.localDirty || ModelUI.state?.dirty) });
   });
+  htmlComponent.addEventListener("CombineSettingsError", event => {
+    ModelUI.combineSettingsError = event.Data;
+    renderCombine();
+  });
   htmlComponent.addEventListener("DataChanged", () => receiveState(htmlComponent.Data));
   htmlComponent.addEventListener("PhaseLog", event => appendLog(event.Data));
   htmlComponent.addEventListener("PhaseStatus", event => receiveStatus(event.Data));
@@ -54,7 +58,10 @@ function wireStaticControls() {
     send("ClearLog", {});
   });
   listen("previous-section", "click", () => moveSection(-1));
-  listen("next-section", "click", () => moveSection(1));
+  listen("next-section", "click", () => {
+    if (ModelUI.active === visibleGroups().at(-1)?.id) start();
+    else moveSection(1);
+  });
   ModelUI.aoiMap = new PhaseMap(byId("aoi-map"), {
     onPolygonChanged: handleMapPolygon,
     onTilesRequested: requests => {
@@ -84,6 +91,7 @@ function wireStaticControls() {
 function receiveState(state) {
   if (!state || state.kind !== "state") return;
   const wasRunning = Boolean(ModelUI.state?.running);
+  const diaryChanged = ModelUI.state?.liveLogUrl !== state.liveLogUrl;
   ModelUI.state = state;
   ModelUI.schema = state.schema || { groups: [], fields: [] };
   ModelUI.config = { ...(state.config || {}) };
@@ -91,7 +99,7 @@ function receiveState(state) {
   ModelUI.localDirty = Boolean(state.dirty);
   ModelUI.logs = asArray(state.logs);
   ModelUI.clockReceivedAt = Date.now();
-  if (!wasRunning && state.running) {
+  if (diaryChanged || (!wasRunning && state.running)) {
     ModelUI.liveRaw = "";
     ModelUI.liveLines = [];
   }
@@ -171,12 +179,14 @@ function renderNavigation() {
 function switchPage(id) {
   collectVisibleForm(false);
   ModelUI.active = id;
+  if (id === "combine") send("CombineRefresh", {});
   renderNavigation();
   renderPage();
 }
 
 /** Show the run monitor or the form of the active settings group. */
 function renderPage() {
+  PhaseParamHelp.hide(true);
   byId("form-page").classList.toggle("active", !["run", "combine"].includes(ModelUI.active));
   byId("run-page").classList.toggle("active", ModelUI.active === "run");
   byId("combine-page").classList.toggle("active", ModelUI.active === "combine");
@@ -268,6 +278,7 @@ function renderPage() {
       const source = document.createElement("div");
       source.className = "field-card wide";
       source.innerHTML = '<div class="field-label">AOI source</div>';
+      source.firstElementChild.appendChild(modelHelpButton(meta));
       const row = document.createElement("div"); row.className = "choice-switch";
       row.setAttribute("role","group"); row.setAttribute("aria-label","AOI source");
       [[false,"Load shapefile"],[true,"Draw on map"]].forEach(([value,label]) => {
@@ -286,6 +297,7 @@ function renderPage() {
       aoiSource.appendChild(createImportAoiGridAction());
       return;
     }
+    if (meta.id === "t0IN" && !ModelUI.config.filepathIN) return;
     if (group.id === "aoi" && !isRelevant(meta)) return;
     if (group.id === "custom" && !isRelevant(meta)) return;
     const card = createField(meta);
@@ -326,7 +338,9 @@ function renderPage() {
   const groups = visibleGroups();
   const index = groups.findIndex(item => item.id === group.id);
   byId("previous-section").disabled = index <= 0;
-  byId("next-section").disabled = index < 0 || index >= groups.length - 1;
+  const last = index === groups.length - 1;
+  byId("next-section").textContent = last ? "Start modeling" : "Next";
+  byId("next-section").disabled = index < 0 || (last && (ModelUI.state?.running || ModelUI.state?.status === "error"));
   if (group.id === "aoi") window.setTimeout(() => ModelUI.aoiMap?.queueRender(),30);
 }
 
@@ -355,6 +369,12 @@ function renderContextNote(groupId) {
 
 /** Field card: label, unit, control, optional Browse button and description. */
 function createField(meta) {
+  if (meta.id === "t0IN" && ModelUI.state?.datedInput) {
+    const date = document.createElement("p");
+    date.textContent = `Reference date: ${ModelUI.config.t0IN}, from the export `;
+    date.appendChild(modelHelpButton(meta));
+    return date;
+  }
   const card = document.createElement("div");
   card.className = `field-card${meta.type === "path" ? " wide" : ""}`;
   if (meta.id === "flag_AOIbb" || meta.type === "multiline") card.classList.add("wide");
@@ -370,6 +390,7 @@ function createField(meta) {
   header.className = "field-label-row";
   header.innerHTML = `<label class="field-label" for="field-${escapeAttribute(meta.id)}">${escapeHtml(meta.label)}</label>` +
     `<span class="field-unit">${escapeHtml(meta.unit || "")}</span>`;
+  header.querySelector("label").after(modelHelpButton(meta));
   card.appendChild(header);
   const row = document.createElement("div");
   row.className = meta.browse ? "control-row path-control" : "control-row";
@@ -391,7 +412,7 @@ function createField(meta) {
   card.appendChild(row);
   const description = document.createElement("div");
   description.className = "field-description";
-  description.textContent = meta.description || "";
+  description.textContent = (meta.id === "filepathIN" && ModelUI.state?.inputSource) || meta.description || "";
   card.appendChild(description);
   return card;
 }
@@ -420,7 +441,7 @@ function createImportAoiGridAction() {
   const card = document.createElement("div");
   card.className = "field-card wide aoi-extent-card";
   const copy = document.createElement("div");
-  copy.innerHTML = `<strong>Use the AOI and grid of another project</strong><span>Copy the area, 1D/2D choice and resolutions of another PHASE project, so both models have the same nodes and can be combined (e.g. ascending and descending).</span>`;
+  copy.innerHTML = `<strong>Use the AOI and grid of another project</strong><span>AOI and grid are shared by all tracks of this project. To copy them from another PHASE project, choose its main folder.</span>`;
   const button = document.createElement("button");
   button.type = "button";
   button.className = "button secondary";
@@ -531,6 +552,10 @@ function createControl(meta) {
   });
   control.addEventListener("input", () => {
     collectControl(control);
+    // Only an actual edit to a geographic bound changes a polygon to a rectangle.
+    if (["lonMinAOI","lonMaxAOI","latMinAOI","latMaxAOI"].includes(meta.id)) {
+      ModelUI.config.aoi_polygon_lonlat = [];
+    }
     localChange(false);
   });
   return control;
@@ -679,9 +704,7 @@ function collectControl(control) {
   if (id === "procType" && !["spatialDET", "spatialSTC"].includes(control.value)) {
     ModelUI.config.deterministicModelMode = "automatic";
   }
-  if (["lonMinAOI","lonMaxAOI","latMinAOI","latMaxAOI"].includes(id)) {
-    ModelUI.config.aoi_polygon_lonlat = [];
-  }
+
 }
 
 /** Table editor of the query points, stored as JSON in a hidden field. */
@@ -900,6 +923,10 @@ function handleMapPolygon(polygon) {
   ModelUI.config.lonMaxAOI = bbox.maxLon;
   ModelUI.config.latMinAOI = bbox.minLat;
   ModelUI.config.latMaxAOI = bbox.maxLat;
+  for (const id of ["lonMinAOI","lonMaxAOI","latMinAOI","latMaxAOI"]) {
+    const field = byId(`field-${id}`);
+    if (field) field.value = ModelUI.config[id];
+  }
   localChange(false);
   updateMapMeta(closed);
   send("MapAoiChanged", { polygon: closed, bbox });
@@ -987,7 +1014,11 @@ function renderLogs() {
 /** Poll the MATLAB diary every 500 ms while running; read it once more at the end. */
 function syncLiveLogPolling() {
   const url = ModelUI.state?.liveLogUrl;
-  if (!url) return;
+  if (!url) {
+    window.clearInterval(ModelUI.liveTimer);
+    ModelUI.liveTimer = null;
+    return;
+  }
   if (ModelUI.state?.running && !ModelUI.liveTimer) {
     pollLiveLog();
     ModelUI.liveTimer = window.setInterval(pollLiveLog, 500);
@@ -1007,6 +1038,7 @@ async function pollLiveLog() {
     const response = await fetch(`${url}?v=${Date.now()}`, { cache: "no-store" });
     if (!response.ok) return;
     const raw = await response.text();
+    if (url !== ModelUI.state?.liveLogUrl) return;
     if (raw === ModelUI.liveRaw) return;
     ModelUI.liveRaw = raw;
     ModelUI.liveLines = raw
@@ -1023,57 +1055,64 @@ async function pollLiveLog() {
 /** Combine geometries page: chosen model results, checks and settings. */
 function renderCombine() {
   const combine = ModelUI.state?.combine || {};
-  const models = asArray(combine.models);
+  const rows = asArray(combine.rows);
   const report = combine.report || {};
   const running = Boolean(ModelUI.state?.running);
-  byId("combine-meta").textContent = models.length === 1 ? "1 model" : `${models.length} models`;
+  const count = Number(combine.selectedCount || 0);
+  byId("combine-meta").textContent = count === 1 ? "1 selected model" : `${count} selected models`;
   const list = byId("combine-models");
-  list.innerHTML = "";
-  if (!models.length) {
-    list.innerHTML = `<li class="combine-empty">No model results yet. Add one ascending and one descending result, or more geometries.</li>`;
+  list.replaceChildren();
+  if (!rows.length) {
+    list.innerHTML = '<li class="combine-empty">No model results available.</li>';
   }
-  models.forEach((model, index) => {
+  rows.forEach(model => {
     const item = document.createElement("li");
     item.className = "combine-item";
+    item.classList.toggle("selected", model.selected);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "combine-select";
+    button.disabled = running || Boolean(model.reason);
+    button.setAttribute("aria-pressed", String(Boolean(model.selected)));
     const orbit = String(model.orbit || "");
-    item.innerHTML = `<span class="orbit-badge ${escapeHtml(orbit)}">${orbit === "descending" ? "DSC" : orbit === "ascending" ? "ASC" : "?"}</span>
-      <div class="combine-item-main"><strong>${escapeHtml(model.label)}</strong>
-      <span>${escapeHtml(model.dimension)} · ${escapeHtml(String(model.nodes))} nodes · ${escapeHtml(model.period)} · incidence ${escapeHtml(model.incidence)}</span></div>`;
-    const remove = document.createElement("button");
-    remove.type = "button"; remove.className = "button ghost"; remove.textContent = "Remove";
-    remove.disabled = running;
-    remove.setAttribute("aria-label", `Remove ${model.label}`);
-    remove.addEventListener("click", () => send("CombineRemove", { index: index + 1 }));
-    const side = document.createElement('select');
-    side.setAttribute('aria-label', `Antenna look side for ${model.label}`);
-    side.innerHTML = `${model.lookSideVerified ? '' : '<option value="">Confirm antenna look side…</option>'}<option value="right">Right-looking</option><option value="left">Left-looking</option>`;
-    side.value = model.lookSideVerified ? model.lookSide : '';
-    side.disabled = running;
-    side.addEventListener('change', () => { if (side.value) send('CombineLookSide', {index:index+1,side:side.value}); });
-    item.appendChild(side);
-    item.appendChild(remove);
+    button.innerHTML = `<span class="orbit-badge ${escapeAttribute(orbit)}">${orbit === "descending" ? "DSC" : orbit === "ascending" ? "ASC" : "—"}</span>
+      <span class="combine-item-main"><strong>${escapeHtml(model.label)}</strong>
+      <span>${escapeHtml(model.detail)}</span>
+      ${model.reason ? `<span class="combine-reason">${escapeHtml(model.reason)}</span>` : ""}</span>
+      ${model.selected ? '<span class="selection-mark" aria-hidden="true">✓</span>' : ""}`;
+    button.addEventListener("click", () => model.selected
+      ? send("CombineRemove", {index: model.index})
+      : send("CombineAdd", {folder: model.folder}));
+    item.appendChild(button);
+    if (model.selected) {
+      const field = document.createElement("div");
+      field.className = "combine-look-side";
+      const side = document.createElement("select");
+      side.className = "control";
+      side.setAttribute("aria-label", `Look side for ${model.label}`);
+      side.innerHTML = '<option value="">Confirm look side…</option><option value="right">Right-looking</option><option value="left">Left-looking</option>';
+      side.value = model.lookSideVerified ? model.lookSide : "";
+      side.options[0].disabled = true;
+      side.disabled = running;
+      side.addEventListener("change", () => send("CombineLookSide", {index:model.index,side:side.value}));
+      field.appendChild(side);
+      item.appendChild(field);
+    }
     list.appendChild(item);
   });
-  const available = asArray(combine.available).filter(item => !item.added);
-  const availableBox = byId("combine-available");
-  availableBox.innerHTML = "";
-  if (available.length) {
-    const label = document.createElement("span");
-    label.textContent = "In this project:";
-    availableBox.appendChild(label);
-    available.forEach(item => {
-      const button = document.createElement("button");
-      button.type = "button"; button.className = "button ghost"; button.textContent = `+ ${item.name}`;
-      button.disabled = running;
-      button.addEventListener("click", () => send("CombineAdd", { folder: item.folder }));
-      availableBox.appendChild(button);
-    });
-  }
+  const lookNote = byId("combine-look-note");
+  lookNote.classList.toggle("hidden", count === 0);
   const messages = byId("combine-messages");
   messages.innerHTML = "";
+  if (ModelUI.combineSettingsError) {
+    const error = document.createElement("li");
+    error.className = "error";
+    error.textContent = ModelUI.combineSettingsError;
+    messages.appendChild(error);
+  }
   const entries = asArray(report.messages);
   if (!entries.length) {
-    messages.innerHTML = `<li class="info">Checks run when at least two model results are added.</li>`;
+    messages.insertAdjacentHTML("beforeend", `<li class="info">Select two models to check their compatibility.</li>`);
   }
   entries.forEach(entry => {
     const item = document.createElement("li");
@@ -1082,7 +1121,7 @@ function renderCombine() {
     messages.appendChild(item);
   });
   byId("combine-mode").textContent = report.mode ? (report.mode === "3D" ? "East, north, up" : "East and up") : "";
-  byId("combine-run").disabled = running || !report.ok;
+  byId("combine-run").disabled = running || !report.ok || Boolean(ModelUI.combineSettingsError);
   const allowed = Boolean(combine.allowDifferentReference);
   byId("combine-reference-row").classList.toggle("hidden", !(report.referenceDiffers || allowed));
   byId("combine-reference").checked = allowed;
@@ -1104,11 +1143,28 @@ function bindCombine() {
   listen("combine-add-other", "click", () => send("CombineAdd", {}));
   listen("combine-open", "click", () => send("CombineOpen", {}));
   listen("combine-reference", "change", event => send("CombineReference", { allow: event.target.checked }));
-  listen("combine-run", "click", () => send("CombineRun", {
+  const settings = () => ({
     stepDays: byId("combine-step").value.replace(",", "."),
     components: byId("combine-components").value,
     maxNorthAmplification: byId("combine-north").value.replace(",", ".")
-  }));
+  });
+  listen("combine-run", "click", () => send("CombineRun", settings()));
+  for (const id of ["combine-step","combine-components","combine-north"]) {
+    listen(id,"change",() => {
+      ModelUI.combineSettingsError = "";
+      byId("combine-run").disabled = true;
+      send("CombineSettings",settings());
+    });
+  }
+  const help = {
+    "combine-step": ["Epoch spacing", "Interval between common prediction epochs, in days. Increase for a coarser series. At least two epochs must fit inside the shared period.", "12 days"],
+    "combine-components": ["Components", "2D estimates east and up with north set to zero. North leakage shows how actual north motion would appear in those components. 3D needs at least three independent look vectors. A left-looking track or a different heading can provide north sensitivity.", "Automatic"],
+    "combine-north": ["Maximum north noise amplification", "Ratio of north-component noise to unit LOS noise. Near-polar tracks may poorly constrain north. In Automatic, values above this threshold switch the solution to east and up. Lower it to require stronger north sensitivity.", "6 (ratio)"],
+    "combine-reference": ["Different reference areas", "Each track measures motion relative to its own reference area. Enable this only if you accept their relative motion entering the combined components.", "Disabled"]
+  };
+  Object.entries(help).forEach(([id,[label,what,defaults]]) => {
+    byId(id + "-help").appendChild(PhaseParamHelp.button(id,label,{what,defaults}));
+  });
 }
 
 /** Send event NAME with DATA to MATLAB. */
@@ -1129,6 +1185,9 @@ function asArray(value) { if (!value) return []; return Array.isArray(value) ? v
 function matrix(value) {
   if (!Array.isArray(value)) return [];
   let rows = value;
+  if (rows.length >= 6 && rows.length % 2 === 0 && rows.every(Number.isFinite)) {
+    rows = Array.from({length: rows.length/2}, (_, i) => rows.slice(2*i, 2*i+2));
+  }
   while (rows.length === 1 && Array.isArray(rows[0]) && Array.isArray(rows[0][0])) rows = rows[0];
   if (rows.length === 2 && rows[0]?.length > 2 && rows[0].length === rows[1]?.length) {
     rows = rows[0].map((lon,index) => [lon,rows[1][index]]);

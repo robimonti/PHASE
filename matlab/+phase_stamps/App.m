@@ -242,6 +242,10 @@ classdef App < handle
                             obj.RestartSaveError=ME.message;
                             obj.RestartSaveState='failed';
                         end
+                    case 'movetonext'
+                        if strcmp(obj.Status,'success') && ~obj.OwnsFigure
+                            obj.UIFigure.UserData.showSection('model');
+                        end
                     case 'ready'
                         obj.sendState();
                         obj.markPageReady();
@@ -503,19 +507,8 @@ classdef App < handle
             end
             clear diaryCleanup
             obj.sendState();
-            if result.ok
-                obj.offerModelLaunch();
-            end
-        end
-
-        function offerModelLaunch(obj)
-            %OFFERMODELLAUNCH Offer Displacement Modeling once StaMPS has finished.
-            if ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App')
-                obj.UIFigure.UserData.offerNextStage('stamps');
-            else
-                uialert(obj.UIFigure, ...
-                    'StaMPS PSI completed. Open Displacement Modeling from the PHASE hub when ready.', ...
-                    'StaMPS PSI completed','Icon','success');
+            if result.ok && ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App')
+                obj.UIFigure.UserData.productsReady('stamps');
             end
         end
 
@@ -906,6 +899,7 @@ classdef App < handle
             state.detectedFields = obj.AutoDetectedFields;
             state.dirty = obj.IsDirty;
             state.running = obj.IsRunning;
+            state.embedded = ~obj.OwnsFigure;
             state.status = obj.Status;
             state.statusDetail = obj.StatusDetail;
             state.logs = obj.Logs;

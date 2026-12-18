@@ -52,6 +52,29 @@ assert(strcmp(phase_stamps.exportPath(root,'20200101','S1-ascending-117'),ascExp
 assert(strcmp(phase_stamps.exportPath(root,'20200101',track.id),dscExport));
 assert(strcmp(phase_stamps.exportPath(root,'20200101'),dscExport)); % active track first
 
+% Only the PASS attribute determines orbit, even with ascending-node text.
+product = fullfile(p.preprocessing,'descending.dim');
+writeText(product,'<note>ascending node</note><MDATTR name="PASS" type="ascii">DESCENDING</MDATTR>');
+assert(strcmp(phase_preprocessing.datasetName(product,struct('id','DSC-S1'),'Jan20','Dec20'), ...
+    'DSC_S1_Jan20_Dec20'));
+activeDatasets = phase_project.activeDatasets(p);
+assert(isequal({activeDatasets.name},{'DSC_S1-descending-168_20200101_20201231'}));
+
+% Dataset metadata, rather than a folder prefix, controls model input.
+for name = {ascDataset,dscDataset}
+    [~,dataset] = fileparts(name{1});
+    folder = fullfile(p.exports,dataset);
+    mkdir(folder);
+    writeText(fullfile(folder,'series.csv'),'point,lon,lat,vel,2024-01-03\ndays,,,,2\n');
+    phase_project.writeJson(fullfile(folder,'series_series.json'), ...
+        struct('quantity','line-of-sight displacement'));
+    writeText(fullfile(folder,'series_geometry.csv'),'point,heading');
+end
+[latest,source] = phase_model.projectInput(root);
+assert(contains(source,'DSC_S1') && endsWith(latest,'series.csv'));
+assert(phase_model.exportDate(latest)==datetime(2024,1,1));
+assert(phase_project.orbitDirection(190)=="descending");
+
 % Each StaMPS dataset reads its own stack.
 [ascCfg,fields] = phase_stamps.autoDetectConfig(phase_stamps.defaultConfig(),ascDataset);
 assert(strcmp(ascCfg.project_track,'S1-ascending-117') && ismember('project_track',fields));

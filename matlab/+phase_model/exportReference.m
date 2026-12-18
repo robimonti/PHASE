@@ -1,49 +1,52 @@
-function [centerLonLat, radiusM] = exportReference(exportPath)
-%EXPORTREFERENCE Reference area of a PSI displacement export.
-%   [CENTERLONLAT, RADIUSM] = phase_model.exportReference(EXPORTPATH)
-%   returns the circular reference area the displacements of EXPORTPATH
-%   are referred to:
-%     - for an export re-referenced by PHASE StaMPS, the area recorded in
-%       <export>_series.json next to it;
-%     - otherwise the StaMPS reference (ref_centre_lonlat, ref_radius) in
-%       input_StaMPS.mat of the dataset folder (parent of EXPORT).
-%   Returns [NaN NaN] and NaN when unknown, when StaMPS used the whole
-%   area as reference (centre 0, 0) or for a polygonal area.
-%
-%   See also phase_stamps.createReferencedExport.
-
+function [centerLonLat,radiusM,area] = exportReference(exportPath)
+%EXPORTREFERENCE Read the reference area of a PSI displacement export.
+%   Use an explicitly re-referenced area when recorded in the series
+%   metadata. Published project exports can also use a StaMPS configuration
+%   from the matching dataset. Older exports may have no known reference.
 centerLonLat = [NaN NaN];
 radiusM = NaN;
-[folder, name] = fileparts(exportPath);
-
-metadataPath = fullfile(folder, [name '_series.json']);
-if isfile(metadataPath)
-    try
-        metadata = jsondecode(fileread(metadataPath));
-        if isfield(metadata,'reference') && isfield(metadata.reference,'area')
-            area = metadata.reference.area;
-            if isfield(area,'type') && strcmpi(area.type,'circle')
-                centerLonLat = double(area.centerLonLat(:))';
-                radiusM = double(area.radiusM);
-            end
-            return
-        end
-    catch
-        % An unreadable metadata file falls back to the StaMPS settings.
+area = struct('type','unknown');
+[folder,name] = fileparts(exportPath);
+metadata = phase_stamps.seriesMetadata(folder,name);
+if isfield(metadata,'reference') && isfield(metadata.reference,'area')
+    area = metadata.reference.area;
+    if strcmpi(area.type,'circle')
+        centerLonLat = double(area.centerLonLat(:))';
+        radiusM = double(area.radiusM);
     end
+    return
+end
+if isfield(metadata,'referenceArea')
+    area = metadata.referenceArea;
+    if strcmpi(area.type,'circle')
+        centerLonLat = double(area.centerLonLat(:))';
+        radiusM = double(area.radiusM);
+    end
+    return
 end
 
-configPath = fullfile(fileparts(folder), 'input_StaMPS.mat');
+[dataset,leaf] = fileparts(folder);
+if ~strcmpi(leaf,'EXPORT')
+    root = phase_project.findRoot(folder);
+    if ~isempty(root)
+        p = phase_project.paths(root);
+        dataset = fullfile(p.stamps,leaf);
+    end
+end
+configPath = fullfile(dataset,'input_StaMPS.mat');
 if ~isfile(configPath), return; end
 try
-    saved = load(configPath, 'ref_centre_lonlat', 'ref_radius');
+    saved = load(configPath,'ref_centre_lonlat','ref_radius');
 catch
     return
 end
 if ~isfield(saved,'ref_centre_lonlat') || ~isfield(saved,'ref_radius'), return; end
 centre = double(saved.ref_centre_lonlat(:))';
-if numel(centre) == 2 && ~(centre(1) == 0 && centre(2) == 0)
+if isequal(centre,[0 0])
+    area = struct('type','whole');
+elseif numel(centre)==2 && all(isfinite(centre)) && isfinite(saved.ref_radius)
     centerLonLat = centre;
     radiusM = double(saved.ref_radius);
+    area = struct('type','circle','centerLonLat',centerLonLat,'radiusM',radiusM);
 end
 end

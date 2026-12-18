@@ -1020,6 +1020,14 @@ end % source all the softwares and prepare the data
                 'step8CorrectionApplied',strcmp(exportValueType,'v-dso'), ...
                 'timeOrigin',char(D,'yyyy-MM-dd'), ...
                 'wavelengthM',lambda);
+            % Preserve the reference that was actually used at export time,
+            % independently of subsequent edits to the dataset settings.
+            center = double(ref_centre_lonlat(:))';
+            if isequal(center,[0 0])
+                seriesInfo.referenceArea = struct('type','whole');
+            elseif numel(center)==2 && all(isfinite(center)) && isfinite(ref_radius)
+                seriesInfo.referenceArea = struct('type','circle','centerLonLat',center,'radiusM',ref_radius);
+            end
             % Line-of-sight geometry of each exported PS (incidence and
             % heading), for combining ascending and descending datasets.
             % A missing geometry never blocks the displacement export.

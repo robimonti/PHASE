@@ -111,7 +111,7 @@ classdef App < handle
                 paths = {''};
             else
                 p = phase_project.paths(obj.ProjectRoot);
-                datasets = phase_project.listPsiDatasets(p.stamps);
+                datasets = phase_project.activeDatasets(p);
                 names = {datasets.name};
                 paths = cellfun(@(name) fullfile(p.stamps,name),names, ...
                     'UniformOutput',false);
@@ -162,31 +162,33 @@ classdef App < handle
             obj.selectSection(tab);
         end
 
-        function offerNextStage(obj, completed)
-            %OFFERNEXTSTAGE Ask whether to continue after a finished stage.
-            %   COMPLETED is 'preprocessing' or 'stamps'. Modules call this
-            %   when a run publishes its products; the user may then jump
-            %   to the next workflow section or stay where they are.
-            if obj.IsClosing || isempty(obj.UIFigure) || ~isvalid(obj.UIFigure), return; end
-            obj.refreshDatasets();
-            switch char(string(completed))
-                case 'preprocessing'
-                    next = 'stamps';
-                    label = 'StaMPS PSI';
-                    message = ['Preprocessing completed. The StaMPS dataset is ready ' ...
-                        'in this project. Continue to StaMPS PSI now?'];
-                case 'stamps'
-                    next = 'model';
-                    label = 'Displacement Modeling';
-                    message = ['StaMPS PSI completed and its exports are available. ' ...
-                        'Continue to Displacement Modeling now?'];
-                otherwise
-                    return
+        function prepareTrackChange(obj)
+            % Flush edits before the project manifest selects another track.
+            obj.assertCanSwitchProject();
+            if ~isempty(obj.StampsApp) && isvalid(obj.StampsApp)
+                obj.StampsApp.saveForRestart();
             end
-            choice = uiconfirm(obj.UIFigure,message,'PHASE workflow', ...
-                'Options',{['Open ' label],'Stay here'}, ...
-                'DefaultOption',1,'CancelOption',2,'Icon','success');
-            if strcmp(choice,['Open ' label]), obj.showSection(next); end
+        end
+
+        function refreshTrack(obj)
+            % Update the shared model settings and reload StaMPS lazily.
+            if ~isempty(obj.StampsApp) && isvalid(obj.StampsApp), delete(obj.StampsApp); end
+            if ~isempty(obj.ModelApp) && isvalid(obj.ModelApp), obj.ModelApp.refreshProjectInput(true); end
+            obj.StampsApp = [];
+            obj.CurrentStampsDir = '';
+            obj.SelectedStampsDir = '';
+            obj.refreshDatasets();
+        end
+
+        function productsReady(obj,stage)
+            % Rescan products without stealing focus from the completed run.
+            if strcmp(stage,'preprocessing')
+                obj.SelectedStampsDir = '';
+                obj.refreshDatasets();
+            elseif ~isempty(obj.ModelApp) && isvalid(obj.ModelApp) && ~obj.ModelApp.IsRunning
+                obj.ModelApp.refreshProjectInput();
+            end
+            obj.updateHome();
         end
 
         function delete(obj)
