@@ -15,7 +15,7 @@ parts = {python,'-I',script,'prepare','--prefix',prefix,'--pid', ...
     sprintf('%d',feature('getpid'))};
 % Without an open project the option is left out: on Windows Java drops
 % empty arguments, which would leave --project without its value.
-projectRoot = strtrim(char(string(projectRoot)));
+projectRoot = char(string(projectRoot));
 if ~isempty(projectRoot)
     parts = [parts,{'--project',projectRoot}];
 end

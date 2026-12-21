@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased — v7.6.3
+## v7.6.3 — 2026-12-21
 
 - **Update restart on Windows.** Updating with no project open no longer fails with "argument --project: expected one argument". The option is now sent only when a project is open.
 - **README.** The DOI badge points to the Zenodo record of all versions instead of v4.0.1.

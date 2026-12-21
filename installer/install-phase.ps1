@@ -1,21 +1,21 @@
 ﻿# =============================================================================
-# PHASE Windows Installer - wizard end-to-end per il porting Windows di PHASE.
+# PHASE Windows Installer - setup wizard for PHASE and its prerequisites.
 #
-# Cosa fa, nell'ordine:
-#   1. Welcome (logo + intro).
-#   2. Verifica MATLAB (auto-detect + override).
-#   3. Verifica SNAP   (auto-detect + override + lancio installer bundled).
-#   4. Verifica/installa Python 3.11+ (silent install da python.org se assente).
-#   5. Sceglie cartella destinazione (default: LocalAppData\Programs\PHASE).
-#   6. Clona PHASE, StaMPS, TRAIN sotto <dest>\engine\ (sorgenti visibili).
-#   7. Scarica i binari nativi StaMPS precompilati (stamps-win64-binaries.zip).
-#   8. Configura tutto: MATLAB_EXE, %APPDATA%\PHASE\python.txt, savepath MATLAB.
-#   9. Crea un solo collegamento PHASE Hub + un README.
+# Setup sequence:
+#   1. Show the PHASE logo and introduction.
+#   2. Detect MATLAB and allow manual selection.
+#   3. Detect SNAP, allow manual selection or start the bundled installer.
+#   4. Detect Python 3.11+ or install it silently from python.org.
+#   5. Choose the destination (default: LocalAppData\Programs\PHASE).
+#   6. Clone PHASE, StaMPS and TRAIN into <dest>\engine\ with visible sources.
+#   7. Download the prebuilt native StaMPS binaries (stamps-win64-binaries.zip).
+#   8. Configure MATLAB_EXE, %APPDATA%\PHASE\python.txt and the MATLAB path.
+#   9. Create one PHASE Hub shortcut and a README.
 #
-# Usage (sorgente):
+# Run from source:
 #   powershell -ExecutionPolicy Bypass -File install-phase.ps1
 #
-# Per compilare in .exe distribuibile vedere compile-to-exe.ps1.
+# See compile-to-exe.ps1 to build the distributable executable.
 # =============================================================================
 
 [CmdletBinding()]
@@ -34,7 +34,7 @@ Add-Type -AssemblyName System.Windows.Forms
 # -----------------------------------------------------------------------------
 $Script:PhaseRepo  = 'https://github.com/robimonti/PHASE.git'
 $Script:PhaseBranch = $PhaseBranch
-$Script:StampsRepo = 'https://github.com/pyccino/StaMPS.git'   # fork con TS picker + GUI fixes
+$Script:StampsRepo = 'https://github.com/pyccino/StaMPS.git'   # fork with a time-series picker and GUI fixes
 $Script:StampsBranch = 'master'
 $Script:StampsCommit = '7cabf05eddf8ebe8694e5346fe0f9d48aaef4962'
 $Script:TrainRepo  = 'https://github.com/pyccino/TRAIN.git'
@@ -48,11 +48,9 @@ $Script:GmtZipUrl = 'https://github.com/GenericMappingTools/gmt/releases/downloa
 $Script:SnapInstallerUrl = 'https://download.esa.int/step/snap/13.0/installers/esa-snap_sentinel_windows-13.0.0.exe'
 
 # Resolve script directory for finding bundled SNAP installer.
-# Tre casi:
-#   1. Sorgente .ps1 normale          -> $PSScriptRoot
-#   2. Sorgente . sourced             -> $MyInvocation.MyCommand.Path
-#   3. Compilato in .exe con PS2EXE   -> entrambi sopra sono null, fallback
-#      al path del processo corrente.
+# A script run normally uses $PSScriptRoot. A dot-sourced script can use
+# $MyInvocation.MyCommand.Path. The PS2EXE build falls back to the current
+# process path when neither value is available.
 $Script:ScriptDir = if ($PSScriptRoot) {
     $PSScriptRoot
 } elseif ($MyInvocation.MyCommand.Path) {
@@ -102,20 +100,18 @@ function Find-Matlab {
     return $null
 }
 
-# Verifica quali toolbox MATLAB sono installate ispezionando le sub-directory
-# di <MATLABROOT>\toolbox\. Molto piu' veloce di matlab -batch "v=ver" (<100ms
-# vs 30s di startup MATLAB). Affidabile: ogni MathWorks toolbox crea sempre
-# la sua sub-folder dedicata con quel nome canonico.
+# Detect installed MATLAB toolboxes by checking their canonical directories
+# in <MATLABROOT>\toolbox\. This avoids starting MATLAB solely to run ver.
 #
 # Returns hashtable @{ 'Mapping Toolbox' = $true/$false; ... }.
 function Find-MatlabToolboxes {
     param([Parameter(Mandatory)] [string]$MatlabExe)
 
-    # <MATLABROOT> = parent di bin\ = parent di matlab.exe parent
+    # <MATLABROOT> is the parent of the bin directory that contains matlab.exe.
     $matlabRoot = Split-Path -Parent (Split-Path -Parent $MatlabExe)
     $toolboxDir = Join-Path $matlabRoot 'toolbox'
 
-    # Mapping (display name) -> (cartella sotto toolbox\)
+    # Map each display name to its directory under toolbox\.
     $toolboxFolders = [ordered]@{
         'Mapping Toolbox' = 'map'
         'Image Processing Toolbox' = 'images'
@@ -132,10 +128,10 @@ function Find-MatlabToolboxes {
     return $result
 }
 
-# Toolbox bloccanti per PHASE - se mancano, non si può fare PSI.
+# MATLAB toolboxes required to run the PHASE PSI workflow.
 $Script:RequiredToolboxes = @('Mapping Toolbox', 'Image Processing Toolbox')
 
-# SNAP: cerca gpt.exe in tutte le install standard.
+# SNAP: look for gpt.exe in standard installation locations.
 # Returns absolute path to gpt.exe or $null.
 function Find-Snap {
     $globs = @(
@@ -155,8 +151,8 @@ function Find-Snap {
     return $null
 }
 
-# Python 3.11+: prova `py -3.X` per X=20..11 poi `python` su PATH.
-# Esclude esplicitamente lo stub Microsoft Store sotto \WindowsApps\.
+# Python 3.11+: try `py -3.X` for X=20..11, then `python` on PATH.
+# Skip the Microsoft Store stub under \WindowsApps\.
 # Returns @{ Exe = '...'; Version = '3.11.9' } or $null.
 function Find-Python {
     $candidates = @()
@@ -207,7 +203,7 @@ function Find-Git {
         'C:\Program Files\Git\bin\git.exe',
         'C:\Program Files (x86)\Git\bin\git.exe',
         "$env:LOCALAPPDATA\Programs\Git\bin\git.exe",
-        # Portable Git installato dall'installer (se gia' eseguito una volta)
+        # Portable Git from an earlier run of the installer.
         "$env:LOCALAPPDATA\PHASE\portable-git\bin\git.exe"
     )) {
         if (Test-Path $p) { return $p }
@@ -215,11 +211,10 @@ function Find-Git {
     return $null
 }
 
-# GMT (Generic Mapping Tools): cerca gmt.exe in Program Files glob + PATH
-# + dir portable dell'installer.
-# Returns absolute path a gmt.exe oppure $null.
+# GMT (Generic Mapping Tools): search the portable install, Program Files
+# and PATH. Return the absolute path to gmt.exe or $null.
 function Find-Gmt {
-    # Portable estratto dall'installer (preferito - controllato per primo)
+    # Prefer the portable copy installed by this wizard.
     $portable = Join-Path $env:LOCALAPPDATA 'PHASE\gmt\bin\gmt.exe'
     if (Test-Path $portable) { return $portable }
 
@@ -238,15 +233,12 @@ function Find-Gmt {
     return $null
 }
 
-# Scarica e ESTRAE la versione portable di GMT (~182 MB zip, ~700 MB
-# estratto). Necessario per TRAIN con tropo_method='a_gacos'.
+# Download and extract portable GMT (~182 MB ZIP, ~700 MB extracted).
+# TRAIN needs it for tropo_method='a_gacos'.
 #
-# Strategia ZIP portable (no installer NSIS):
-#   - Niente prompt UAC (estrazione in %LOCALAPPDATA%\PHASE\gmt)
-#   - Niente dialog "Failed to add to PATH" (l'installer NSIS lo mostra
-#     anche in silent mode quando manca admin per HKLM)
-#   - Pattern identico a Portable Git
-#   - Idempotente (skip se gmt.exe gia' presente)
+# Extracting the ZIP to %LOCALAPPDATA%\PHASE\gmt needs no UAC prompt and
+# avoids the NSIS installer dialog about an unwritable HKLM PATH.
+# As with Portable Git, reuse the existing copy when gmt.exe is present.
 function Install-GmtSilent {
     param(
         [Parameter(Mandatory)] [scriptblock]$StatusCallback,
@@ -255,7 +247,7 @@ function Install-GmtSilent {
     $existing = Find-Gmt
     if ($existing) {
         & $StatusCallback "GMT already present: $existing"
-        # Anche se gia' presente, mi assicuro che <bin> sia su PATH user
+        # Ensure the bin directory is on the user PATH even if GMT is present.
         $existingBin = Split-Path -Parent $existing
         Add-DirToUserPath -Dir $existingBin -StatusCallback $StatusCallback
         return $existing
@@ -273,7 +265,7 @@ function Install-GmtSilent {
         if (-not (Test-Path $destDir)) {
             New-Item -ItemType Directory -Path $destDir -Force | Out-Null
         }
-        # Lo zip GMT ha bin/, share/, lib/ al top-level (niente sub-cartella)
+        # The GMT archive has bin/, share/ and lib/ at its root.
         Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
         [System.IO.Compression.ZipFile]::ExtractToDirectory($tmpZip, $destDir)
 
@@ -283,7 +275,7 @@ function Install-GmtSilent {
 
         $gmtBin = Split-Path -Parent $gmtExe
         Add-DirToUserPath -Dir $gmtBin -StatusCallback $StatusCallback
-        # Aggiorno anche il PATH della sessione corrente
+        # Update the current process PATH as well.
         $env:Path = "$env:Path;$gmtBin"
 
         & $StatusCallback "[OK] GMT portable installed: $gmtExe"
@@ -293,8 +285,8 @@ function Install-GmtSilent {
     }
 }
 
-# Helper: aggiunge una directory al PATH user-scope se non gia' presente.
-# Usato per GMT bin e potenzialmente altre tool che devono essere su PATH.
+# Add a directory to the user PATH if absent. GMT uses this to expose its
+# bin directory to later processes.
 function Add-DirToUserPath {
     param(
         [Parameter(Mandatory)] [string]$Dir,
@@ -307,17 +299,15 @@ function Add-DirToUserPath {
     }
     $newPath = if ($userPath) { "$userPath;$Dir" } else { $Dir }
     [Environment]::SetEnvironmentVariable('Path', $newPath, 'User')
-    & $StatusCallback "[OK] $Dir aggiunto al PATH user"
+    & $StatusCallback "[OK] Added $Dir to the user PATH"
 }
 
-# Scarica Portable Git da git-for-windows e lo estrae in una sotto-cartella
-# %LOCALAPPDATA%\PHASE\portable-git. NON tocca l'installazione di sistema -
-# resta una install isolata usata solo dall'installer e da PHASE.
+# Download Git for Windows and extract it under
+# %LOCALAPPDATA%\PHASE\portable-git for use by this installer and PHASE.
 #
-# Il .7z.exe e' self-extracting: lanciato con `-o<dir> -y` estrae silent
-# senza UAC ne' prompt (binari Inno Setup-style con flag standard 7-zip SFX).
-#
-# Non richiede credenziali git (i 3 repo sono pubblici, clone HTTPS anonimo).
+# The self-extracting .7z.exe accepts the standard 7-Zip SFX flags
+# `-o<dir> -y` for unattended extraction. All three repositories
+# are public and can be cloned over HTTPS without Git credentials.
 function Install-PortableGit {
     param(
         [Parameter(Mandatory)] [scriptblock]$StatusCallback,
@@ -431,10 +421,10 @@ function Install-PythonSilent {
     $tmp = Join-Path $env:TEMP 'phase-python-installer.exe'
     Get-RemoteFile -Url $Script:PythonUrl -OutFile $tmp -ProgressCallback $ProgressCallback | Out-Null
 
-    & $StatusCallback 'Installazione silenziosa Python 3.11.9...'
-    # InstallAllUsers=1 -> sotto Program Files (richiede UAC)
-    # InstallAllUsers=0 -> sotto AppData\Local\Programs\Python\Python311 (no UAC)
-    # Scegliamo per-user per evitare il prompt UAC dentro al wizard.
+    & $StatusCallback 'Installing Python 3.11.9 silently...'
+    # InstallAllUsers=1 uses Program Files and requires UAC.
+    # InstallAllUsers=0 uses AppData\Local\Programs\Python\Python311.
+    # Choose per-user installation to avoid a UAC prompt in the wizard.
     $args = @(
         '/quiet',
         'InstallAllUsers=0',
@@ -449,8 +439,8 @@ function Install-PythonSilent {
         throw "Python installer exited with code $($proc.ExitCode)"
     }
 
-    # Aggiorna PATH della sessione corrente (l'installer lo setta nel registro
-    # ma il processo corrente eredita il vecchio PATH)
+    # The installer updates the registry. Refresh PATH for this process,
+    # which inherited the old value.
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $machinePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
     $env:Path = "$machinePath;$userPath"
@@ -476,17 +466,15 @@ function Install-PythonPackages {
         & $StatusCallback '[OK] Python packages, including Pillow for Excel images, are available.'
         return
     }
-    # Pacchetti Python richiesti da PHASE:
-    #   openpyxl    -> export/lettura Excel
-    #   requests    -> download HTTP
-    #   asf_search  -> ricerca e download dati SAR da ASF (Sentinel-1)
-    #   shapely     -> geometrie / footprint AOI
+    # Python dependencies for Excel import and export (openpyxl), HTTP
+    # downloads (requests), ASF SAR search and download (asf_search),
+    # and AOI geometry (shapely).
     $packages = @('openpyxl', 'Pillow', 'requests', 'asf_search', 'shapely', 'certifi', 'rasterio')
     foreach ($pkg in $packages) {
         & $StatusCallback "pip install $pkg..."
         $proc = Start-Process -FilePath $PythonExe -ArgumentList '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', $pkg -Wait -PassThru -NoNewWindow
         if ($proc.ExitCode -ne 0) {
-            throw "pip install $pkg fallito con exit code $($proc.ExitCode)"
+            throw "pip install $pkg failed with exit code $($proc.ExitCode)"
         }
     }
 }
@@ -743,7 +731,7 @@ function Invoke-GitClone {
         Write-ProcessDiagnostics -Result $copyResult -StatusCallback $StatusCallback -Prefix 'robocopy'
         # Robocopy exit codes 0..7 are success/non-fatal status combinations.
         if ($copyResult.ExitCode -gt 7) {
-            throw "robocopy verso $Destination fallito con exit code $($copyResult.ExitCode)"
+            throw "robocopy to $Destination failed with exit code $($copyResult.ExitCode)"
         }
         & $StatusCallback "Repository ready at $Destination"
     } catch {
@@ -760,8 +748,8 @@ function Invoke-GitClone {
     }
 }
 
-# Scrive %APPDATA%\PHASE\python.txt con il path al Python interpreter.
-# Letto da StaMPS\bin\mt_prep_snap.bat:27 per bypassare la ricerca di `py -3`.
+# Store the Python interpreter path in %APPDATA%\PHASE\python.txt.
+# StaMPS\bin\mt_prep_snap.bat uses it in place of its `py -3` lookup.
 function Set-PhasePythonConfig {
     param([Parameter(Mandatory)] [string]$PythonExe)
     $dir = Join-Path $env:APPDATA 'PHASE'
@@ -770,7 +758,7 @@ function Set-PhasePythonConfig {
     Set-Content -Path $file -Value $PythonExe -Encoding ASCII -NoNewline
 }
 
-# setx MATLAB_EXE (user scope, persistente).
+# Persist MATLAB_EXE at user scope with setx.
 function Set-MatlabEnvVar {
     param([Parameter(Mandatory)] [string]$MatlabExe)
     [Environment]::SetEnvironmentVariable('MATLAB_EXE', $MatlabExe, 'User')
@@ -782,10 +770,9 @@ function Set-PhaseGptEnvVar {
     $env:PHASE_GPTBIN = $SnapGpt
 }
 
-# Lancia MATLAB in batch per:
-#   addpath + savepath su StaMPS\matlab, StaMPS\matlab_compat e TRAIN\matlab.
-# Fallback graceful: se MATLAB rifiuta -batch (vecchie versioni) o se la
-# licenza non è ancora attivata, scrive un warning nel log ma non blocca.
+# Run MATLAB in batch to add and save the StaMPS and TRAIN paths.
+# Log a warning if MATLAB cannot run in batch or its license is inactive,
+# then continue installation.
 function Invoke-MatlabSavePath {
     param(
         [Parameter(Mandatory)] [string]$MatlabExe,
@@ -793,9 +780,8 @@ function Invoke-MatlabSavePath {
         [string]$TrainRoot,
         [Parameter(Mandatory)] [scriptblock]$StatusCallback
     )
-    # Costruisco lo script MATLAB come file .m temporaneo. Più affidabile
-    # che passare statement inline a -batch (evita escaping di virgolette
-    # e apostrofi attraverso PowerShell -> cmd -> matlab.exe).
+    # Write a temporary MATLAB script to avoid escaping quotes and
+    # apostrophes across PowerShell, cmd and matlab.exe.
     $stampsM = $StampsRoot.Replace('\','/')
     $mLines = @(
         "try"
@@ -866,10 +852,8 @@ function Invoke-MatlabSavePath {
 
     & $StatusCallback 'MATLAB savepath (may take 30-60s)...'
 
-    # Uso System.Diagnostics.Process direttamente. Start-Process con
-    # -NoNewWindow + -Wait + -RedirectStandardOutput non funziona affidabile
-    # con app GUI come matlab.exe (il process parent puo' exit prima del
-    # batch completion).
+    # Use System.Diagnostics.Process directly. Start-Process with output
+    # redirection can return before the MATLAB GUI finishes its batch task.
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $MatlabExe
     $psi.Arguments = "-batch ""run('$($tmpScript.Replace('\','/'))')"""
@@ -912,21 +896,18 @@ function Invoke-MatlabSavePath {
     }
 }
 
-# Scarica i 9 .exe di StaMPS dalla release "windows-port-bins-v1" di
+# Download the nine StaMPS executables from the "windows-port-bins-v1" release of
 # pyccino/StaMPS (asset stamps-win64-binaries.zip, ~4 MB compressed):
 #   - 7 core tools (calamp, cpxsum, pscphase, pscdem, psclonlat, selpsc_patch,
 #     selsbc_patch) → StaMPS/bin/
 #   - triangle.exe → StaMPS/external/triangle/bin/
 #   - snaphu.exe   → StaMPS/external/snaphu/bin/
-# Necessari per il workflow PSI (mt_prep_snap, ps_load_initial_gamma) e per
-# l'unwrap statistical-cost (ps_unwrap → uw_3d → uw_stat_costs invoca snaphu).
-# Senza, StaMPS non puo' processare nulla (mt_prep fallisce al primo step,
-# l'unwrap senza snaphu cadrebbe sul vecchio uw_nosnaphu che entra in loop
-# infinito su AOI sparse).
+# StaMPS preparation needs the core tools and Triangle. Statistical-cost
+# unwrapping calls SNAPHU via ps_unwrap, uw_3d and uw_stat_costs. The older
+# uw_nosnaphu fallback can loop indefinitely on sparse AOIs.
 #
-# Questo e' il comportamento unico e di default: non tentiamo piu' di
-# compilare Triangle/snaphu da sorgente con install-windows.ps1 (richiedeva
-# MSVC/CMake e in pratica falliva sempre, attivando comunque questo fallback).
+# Use prebuilt executables for all installations. The earlier source build
+# via install-windows.ps1 needed MSVC and CMake and often fell back here.
 function Invoke-StampsBinariesDownload {
     param(
         [Parameter(Mandatory)] [string]$StampsRoot,
@@ -945,11 +926,9 @@ function Invoke-StampsBinariesDownload {
         New-Item -ItemType Directory -Path $snaphuBinDir -Force | Out-Null
     }
 
-    # Mappa dei .exe richiesti al loro dest path. Tutti i .exe vivono al
-    # root della zip; il routing per-nome decide se vanno in StaMPS/bin/
-    # (tools StaMPS) o in StaMPS/external/triangle/bin/ (Triangle e' una
-    # dipendenza esterna referenziata cosi' da mt_prep_snap.bat e
-    # StaMPS_CONFIG.ps1).
+    # Map the executables at the ZIP root to their runtime destinations.
+    # StaMPS tools go under StaMPS/bin. Triangle and SNAPHU use their
+    # external tool directories, as expected by StaMPS.
     $exeDest = @{
         'calamp.exe'       = $binDir
         'cpxsum.exe'       = $binDir
@@ -967,7 +946,7 @@ function Invoke-StampsBinariesDownload {
         & $StatusCallback "All $($required.Count) StaMPS .exe already present, checking Triangle dependencies"
         return Install-TriangleRuntime -TriangleBinDir $triangleBinDir -StatusCallback $StatusCallback
     }
-    & $StatusCallback "Mancano $($missing.Count)/$($required.Count) .exe StaMPS, scarico stamps-win64-binaries.zip..."
+    & $StatusCallback "$($missing.Count) of $($required.Count) StaMPS executables are missing. Downloading stamps-win64-binaries.zip..."
 
     $url = 'https://github.com/pyccino/StaMPS/releases/download/windows-port-bins-v1/stamps-win64-binaries.zip'
     $tmpZip = Join-Path $env:TEMP "stamps-win64-binaries_$(Get-Random).zip"
@@ -989,15 +968,14 @@ function Invoke-StampsBinariesDownload {
         $out.Close(); $in.Close(); $resp.Close()
         & $StatusCallback "Download complete ($([math]::Round($totalRead/1MB,1)) MB)"
 
-        # Estrai i .exe nella loro dest dir (StaMPS/bin/ o
-        # StaMPS/external/triangle/bin/ a seconda del nome).
+        # Extract each executable to the directory specified in the map.
         Add-Type -AssemblyName System.IO.Compression.FileSystem -ErrorAction SilentlyContinue
         $zip = [System.IO.Compression.ZipFile]::OpenRead($tmpZip)
         try {
             foreach ($entry in $zip.Entries) {
                 if ($exeDest.ContainsKey($entry.Name)) {
                     $dest = Join-Path $exeDest[$entry.Name] $entry.Name
-                    # Sovrascrive (i .exe possono evolvere tra release)
+                    # Replace existing files with the executables from this release.
                     if (Test-Path $dest) { Remove-Item -LiteralPath $dest -Force }
                     [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $dest)
                 }
@@ -1006,17 +984,17 @@ function Invoke-StampsBinariesDownload {
             $zip.Dispose()
         }
 
-        # Verifica finale
+        # Verify the extracted executables.
         $stillMissing = $required | Where-Object { -not (Test-Path (Join-Path $exeDest[$_] $_)) }
         if ($stillMissing.Count -eq 0) {
-            & $StatusCallback "$($required.Count)/$($required.Count) .exe StaMPS estratti (bin/ + external/triangle/bin/ + external/snaphu/bin/)"
+            & $StatusCallback "$($required.Count)/$($required.Count) StaMPS executables extracted (bin/ + external/triangle/bin/ + external/snaphu/bin/)"
             return Install-TriangleRuntime -TriangleBinDir $triangleBinDir -StatusCallback $StatusCallback
         } else {
-            & $StatusCallback "ERRORE: dopo l'estrazione mancano ancora: $($stillMissing -join ', ')"
+            & $StatusCallback "ERROR: Still missing after extraction: $($stillMissing -join ', ')"
             return $false
         }
     } catch {
-        & $StatusCallback "ERRORE download/estrazione binari StaMPS: $($_.Exception.Message)"
+        & $StatusCallback "ERROR: StaMPS executable download or extraction failed: $($_.Exception.Message)"
         return $false
     } finally {
         Remove-Item $tmpZip -Force -ErrorAction SilentlyContinue
@@ -1097,19 +1075,19 @@ function Install-TriangleRuntime {
         <!-- ============== PALETTE PHASE — light scientific ==============
              surface:  #F5F5F7  base / window (off-white)
              elevated: #FFFFFF  cards, textboxes (pure white)
-             sidebar:  #EEEEF1  sidebar tinted off-white (separazione)
+             sidebar:  #EEEEF1  sidebar background (tinted off-white)
              border:   #E1E1E5  hairline default
              borderHi: #C8C8CD  hairline hover
              text:     #1F2023  primary text (deep ink navy)
              text2:    #55575B  secondary text
              text3:    #66686C  tertiary / placeholder / muted
-             accent:   #3565CF  primary blue (vivido, leggibile su bianco)
-             accent2:  #CB2E6C  magenta del logo
+             accent:   #3565CF  primary blue with contrast on white
+             accent2:  #CB2E6C  logo magenta
              accentLt: #EEF3FC  hover/selected very light blue
              success:  #1F7A3D
              warning:  #E89A1C  -->
 
-        <!-- Solid blue primary button con glow soft (Avanti / Avvia) -->
+        <!-- Solid blue primary button with a soft glow (Next / Start) -->
         <Style x:Key="PrimaryButton" TargetType="Button">
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="Background" Value="#3565CF"/>
@@ -1144,7 +1122,7 @@ function Install-TriangleRuntime {
             </Setter>
         </Style>
 
-        <!-- Ghost outlined secondary button (Indietro / Sfoglia / Annulla) -->
+        <!-- Outlined secondary button (Back / Browse / Cancel) -->
         <Style x:Key="SecondaryButton" TargetType="Button">
             <Setter Property="Background" Value="#E6ECF8"/>
             <Setter Property="Foreground" Value="#2C57B5"/>
@@ -1212,7 +1190,7 @@ function Install-TriangleRuntime {
             </Setter>
         </Style>
 
-        <!-- Step indicator dot — hairline minimal su sfondo light -->
+        <!-- Step indicator dot with a thin outline on a light background -->
         <Style x:Key="StepDot" TargetType="Border">
             <Setter Property="Width" Value="26"/>
             <Setter Property="Height" Value="26"/>
@@ -1246,7 +1224,7 @@ function Install-TriangleRuntime {
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Hairline divider verticale tra sidebar e content -->
+            <!-- Thin vertical divider between the sidebar and content -->
             <Border Grid.Row="0" Grid.RowSpan="3" Width="1" Background="#E1E1E5" HorizontalAlignment="Right"/>
 
 
@@ -1256,9 +1234,9 @@ function Install-TriangleRuntime {
                 <Image x:Name="LogoImage" Stretch="Uniform" HorizontalAlignment="Left" RenderOptions.BitmapScalingMode="HighQuality"/>
             </Grid>
 
-            <!-- Step indicator: hairline minimal, numerazione monospace -->
+            <!-- Step indicator with a thin border and monospaced numbers -->
             <Grid Grid.Row="1" Margin="34,8,24,0">
-                <!-- Linea verticale di connessione (hairline) -->
+                <!-- Thin vertical connector -->
                 <Border Background="#D9D9DE" Width="1" HorizontalAlignment="Left" Margin="13,18,0,12"/>
                 <StackPanel>
                     <TextBlock Text="Setup" FontSize="11" FontWeight="SemiBold" Foreground="#66686C" Margin="0,0,0,12"/>
@@ -1316,7 +1294,7 @@ function Install-TriangleRuntime {
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Step label header — monospace, blu primary, breadcrumb tecnico -->
+            <!-- Step header in monospaced primary blue -->
             <Border Grid.Row="0" Background="Transparent" Padding="40,28,40,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
@@ -1644,10 +1622,9 @@ $labels = @{
 $Script:CurrentPage = 1
 $Script:SetupLogPath = Join-Path $env:TEMP "phase-installer-$(Get-Date -Format 'yyyyMMdd-HHmmss').log"
 
-# Aggiorna lo step indicator nella sidebar (light theme).
-# done    = blu solido con check bianco
-# current = blu solido con numero bianco + soft glow
-# pending = bianco con hairline grigio, numero muted
+# Update the sidebar step indicator for the light theme.
+# Done steps use a white check mark. The current step uses a white number
+# with a soft glow. Pending steps use a gray border and muted text.
 function Update-StepIndicator {
     param([int]$Current)
     $blue        = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF3565CF')
@@ -1657,7 +1634,7 @@ function Update-StepIndicator {
     $ink         = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF1F2023')
     $textMuted   = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF66686C')
 
-    # Soft glow per il dot corrente
+    # Soft glow for the current step.
     $glowEffect = New-Object System.Windows.Media.Effects.DropShadowEffect
     $glowEffect.Color = [System.Windows.Media.ColorConverter]::ConvertFromString('#FF3565CF')
     $glowEffect.BlurRadius = 14
@@ -1676,7 +1653,7 @@ function Update-StepIndicator {
         $txt = Get-Element "StepText$i"
         if (-not $dot) { continue }
         if ($i -lt $Current) {
-            # Done: dot blu pieno con check bianco
+            # Done: solid blue dot with a white check mark.
             $dot.Background = $blueBrush
             $dot.BorderBrush = $blueBrush
             $dot.Effect = $null
@@ -1687,7 +1664,7 @@ function Update-StepIndicator {
             $txt.Opacity = 0.85
             $txt.FontWeight = 'Normal'
         } elseif ($i -eq $Current) {
-            # Current: dot blu pieno con numero bianco + glow
+            # Current: solid blue dot with a white number and glow.
             $dot.Background = $blueBrush
             $dot.BorderBrush = $blueBrush
             $dot.Effect = $null
@@ -1698,7 +1675,7 @@ function Update-StepIndicator {
             $txt.Opacity = 1.0
             $txt.FontWeight = 'Bold'
         } else {
-            # Pending: dot bianco con hairline, numero muted
+            # Pending: white dot with a thin border and muted number.
             $dot.Background = $whiteBrush
             $dot.BorderBrush = $borderBrush
             $dot.Effect = $null
@@ -1753,15 +1730,14 @@ function Initialize-MatlabPage {
         (Get-Element 'MatlabStatus').Foreground = '#FFA04000'
         (Get-Element 'MatlabPathBox').Text = ''
         (Get-Element 'MatlabDownloadHint').Visibility = 'Visible'
-        (Get-Element 'MatlabHint').Text = "Inserisci il path completo a matlab.exe (es. C:\Program Files\MATLAB\R2025a\bin\matlab.exe)."
+        (Get-Element 'MatlabHint').Text = "Enter the full path to matlab.exe (for example, C:\Program Files\MATLAB\R2025a\bin\matlab.exe)."
         (Get-Element 'MatlabToolboxStatus').Visibility = 'Collapsed'
     }
     Update-MatlabValidation
 }
 
-# Aggiorna il pannello "Toolbox MATLAB" della Page 2 con detection via
-# filesystem (<MATLABROOT>\toolbox\<name>\). Non-bloccante: mostra solo
-# lo stato, l'utente prosegue comunque.
+# Update the MATLAB toolbox panel on page 2 using the directories
+# under <MATLABROOT>\toolbox. The status is informational.
 function Update-MatlabToolboxStatus {
     param([string]$MatlabExe)
     if (-not $MatlabExe -or -not (Test-Path $MatlabExe)) {
@@ -1775,14 +1751,14 @@ function Update-MatlabToolboxStatus {
         return
     }
 
-    # Costruisco la lista visibile + flag se qualcosa di richiesto manca
+    # Build the display list and flag missing required toolboxes.
     $lines = @()
     $missingRequired = @()
     foreach ($name in $toolboxes.Keys) {
         $installed = $toolboxes[$name]
         $isRequired = $Script:RequiredToolboxes -contains $name
         $marker = if ($installed) { '[OK]' } else { if ($isRequired) { '[X]' } else { '[ ]' } }
-        $tag = if ($isRequired) { ' (richiesta)' } else { ' (opzionale)' }
+        $tag = if ($isRequired) { ' (required)' } else { ' (optional)' }
         $lines += "$marker $name$tag"
         if (-not $installed -and $isRequired) { $missingRequired += $name }
     }
@@ -1790,11 +1766,11 @@ function Update-MatlabToolboxStatus {
     (Get-Element 'MatlabToolboxList').Text = ($lines -join "`n")
 
     if ($missingRequired.Count -eq 0) {
-        (Get-Element 'MatlabToolboxHeader').Text = "Toolbox MATLAB - tutte le richieste presenti"
+        (Get-Element 'MatlabToolboxHeader').Text = "MATLAB toolboxes - all required toolboxes found"
         (Get-Element 'MatlabToolboxHeader').Foreground = '#FF008000'
         (Get-Element 'MatlabToolboxHint').Visibility = 'Collapsed'
     } else {
-        (Get-Element 'MatlabToolboxHeader').Text = "Toolbox MATLAB - $($missingRequired.Count) richiesta/e mancanti"
+        (Get-Element 'MatlabToolboxHeader').Text = "MATLAB toolboxes - $($missingRequired.Count) required toolboxes missing"
         (Get-Element 'MatlabToolboxHeader').Foreground = '#FFA04000'
         (Get-Element 'MatlabToolboxHint').Visibility = 'Visible'
         (Get-Element 'MatlabToolboxHint').Text = "To install missing toolboxes: open MATLAB -> Home -> Add-Ons -> Get Add-Ons -> search by name -> Install. You are already signed in to MATLAB, no extra credentials required. You can continue the wizard now and add the toolboxes later."
@@ -1882,7 +1858,7 @@ function Update-DestValidation {
         $hint = 'Non-ASCII characters detected. Use a folder with ASCII characters only.'
     } elseif ($path -like '*OneDrive*') {
         $hint = '[!] Path under OneDrive: risk of file locks during long runs. Recommended to change.'
-        $valid = $true   # warning, non blocco
+        $valid = $true   # Show a warning and allow the user to continue.
     } else {
         $parent = Split-Path -Parent $path
         if (-not $parent -or (Test-Path $parent)) {
@@ -2177,7 +2153,7 @@ function Set-SetupProgress {
 (Get-Element 'MatlabBrowseBtn').Add_Click({
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Filter = 'matlab.exe|matlab.exe'
-    $dlg.Title = 'Seleziona matlab.exe'
+    $dlg.Title = 'Select matlab.exe'
     if ($dlg.ShowDialog() -eq 'OK') {
         (Get-Element 'MatlabPathBox').Text = $dlg.FileName
     }
@@ -2192,7 +2168,7 @@ function Set-SetupProgress {
 (Get-Element 'SnapBrowseBtn').Add_Click({
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Filter = 'gpt.exe|gpt.exe'
-    $dlg.Title = 'Seleziona gpt.exe (in SNAP\bin\)'
+    $dlg.Title = 'Select gpt.exe (in SNAP\bin\)'
     if ($dlg.ShowDialog() -eq 'OK') {
         (Get-Element 'SnapPathBox').Text = $dlg.FileName
     }
@@ -2289,7 +2265,7 @@ function Set-SetupProgress {
 
 (Get-Element 'DestBrowseBtn').Add_Click({
     $dlg = New-Object System.Windows.Forms.FolderBrowserDialog
-    $dlg.Description = 'Cartella di destinazione per PHASE'
+    $dlg.Description = 'Select the destination folder for PHASE'
     $dlg.SelectedPath = (Get-Element 'DestPathBox').Text
     if ($dlg.ShowDialog() -eq 'OK') {
         (Get-Element 'DestPathBox').Text = $dlg.SelectedPath
@@ -2305,7 +2281,7 @@ function Set-SetupProgress {
         Invoke-FullSetup
         Show-Page 7
     } catch {
-        Add-SetupLog "ERRORE FATALE: $($_.Exception.Message)"
+        Add-SetupLog "FATAL ERROR: $($_.Exception.Message)"
         [System.Windows.MessageBox]::Show("Installation failed:`n$($_.Exception.Message)`n`nLog: $Script:SetupLogPath", 'Error', 'OK', 'Error') | Out-Null
         (Get-Element 'CancelBtn').IsEnabled = $true
     }
@@ -2689,8 +2665,7 @@ function Invoke-FullSetup {
     Update-Task -Key 'clone-train' -Status 'done'
     Add-SetupLog "[OK] TRAIN cloned at $trainDir"
 
-    # Task 5: StaMPS native binaries (sempre da release precompilata - non
-    # tentiamo piu' la build da sorgente con install-windows.ps1)
+    # Task 5: Install the prebuilt StaMPS native binaries.
     Set-SetupProgress 60 'downloading native binaries'
     Update-Task -Key 'stamps-bin' -Status 'running' -Detail 'fetching stamps-win64-binaries.zip (~4 MB)...'
     $binOk = Invoke-StampsBinariesDownload -StampsRoot $stampsDir -StatusCallback { param($m) Add-SetupLog $m; Set-TaskDetail -Key 'stamps-bin' -Detail $m }
