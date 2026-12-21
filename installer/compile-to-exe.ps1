@@ -1,21 +1,21 @@
-﻿# Compila install-phase.ps1 in install-phase.exe via PS2EXE.
+﻿# Compile install-phase.ps1 into install-phase.exe with PS2EXE.
 #
-# Una tantum, installa PS2EXE:
+# Install PS2EXE once:
 #   Install-Module -Name ps2exe -Scope CurrentUser -Force
 #
-# Poi:
+# Then run:
 #   powershell -ExecutionPolicy Bypass -File compile-to-exe.ps1
 #
-# Output: install-phase.exe accanto a questo script.
+# Output: install-phase.exe next to this script.
 #
-# Nota: il .exe NON include l'installer SNAP bundled (~500 MB).
-# Per distribuirlo come pacchetto:
-#   1. Compila .exe con questo script.
-#   2. Crea un .zip con dentro:
+# The executable is distributed separately from the SNAP installer (~500 MB).
+# To distribute both in one package:
+#   1. Compile the executable with this script.
+#   2. Create a ZIP containing:
 #        install-phase.exe
-#        installers\esa-snap_sentinel_windows-13.0.0.exe   (copialo da F:\phase\installers\)
-#   3. L'utente finale estrae lo zip e fa doppio click su install-phase.exe.
-#      Lo script cerca l'installer SNAP in .\installers\ accanto a sé.
+#        installers\esa-snap_sentinel_windows-13.0.0.exe   (copy from F:\phase\installers\)
+#   3. Extract the ZIP and open install-phase.exe.
+#      The script looks for the SNAP installer in the adjacent .\installers\ folder.
 
 [CmdletBinding()]
 param(
@@ -50,25 +50,25 @@ if ([string]::IsNullOrWhiteSpace($IconFile)) {
 }
 
 if (-not (Test-Path $Source)) {
-    throw "Source non trovato: $Source"
+    throw "Source file not found: $Source"
 }
 
 if (-not (Get-Module -ListAvailable -Name ps2exe)) {
-    Write-Host "Modulo ps2exe non installato. Lo installo nell'utente corrente..."
+    Write-Host "Installing the PS2EXE module for the current user..."
     Install-Module -Name ps2exe -Scope CurrentUser -Force -AllowClobber
 }
 
 Import-Module ps2exe
 
 if ((Test-Path $Output) -and -not $Force) {
-    $ans = Read-Host "$Output esiste già. Sovrascrivo? (s/N)"
+    $ans = Read-Host "$Output already exists. Overwrite? (y/N)"
     if ($ans -notin @('s','S','y','Y')) {
-        Write-Host "Compilazione annullata."
+        Write-Host "Build canceled."
         exit 0
     }
 }
 
-Write-Host "Compilazione $Source -> $Output ..." -ForegroundColor Cyan
+Write-Host "Compiling $Source -> $Output ..." -ForegroundColor Cyan
 
 $ps2exeArgs = @{
     inputFile  = $Source
@@ -77,7 +77,7 @@ $ps2exeArgs = @{
     description = 'PHASE 7 unified hub installer'
     company    = 'Roberto Monti and pyccino'
     product    = 'PHASE'
-    version    = '7.6.2.0'
+    version    = '7.6.3.0'
     noConsole  = $true
     requireAdmin = $false
     STA        = $true
@@ -102,7 +102,7 @@ try {
         }
         $scriptText = $scriptText.Replace($marker, "[string]`$PhaseBranch = '$DefaultPhaseBranch'")
         if ($DefaultPhaseBranch -match '^v7\.\d+\.\d+$') {
-            $scriptText = $scriptText.Replace('v7.6.2 preview', $DefaultPhaseBranch)
+            $scriptText = $scriptText.Replace('v7.6.3 preview', $DefaultPhaseBranch)
         }
         Write-Host "Embedded PHASE branch: $DefaultPhaseBranch"
     }
@@ -128,14 +128,14 @@ try {
 
 if (Test-Path $Output) {
     $size = (Get-Item $Output).Length / 1MB
-    Write-Host "✓ Compilato: $Output ($([math]::Round($size, 2)) MB)" -ForegroundColor Green
+    Write-Host "✓ Built: $Output ($([math]::Round($size, 2)) MB)" -ForegroundColor Green
     Write-Host ""
-    Write-Host "Per distribuire come pacchetto completo (con SNAP bundled):"
+    Write-Host "To distribute a complete package with SNAP:"
     Write-Host "  1. mkdir phase-installer-package"
     Write-Host "  2. copy install-phase.exe phase-installer-package\"
     Write-Host "  3. mkdir phase-installer-package\installers"
     Write-Host "  4. copy F:\phase\installers\esa-snap_sentinel_windows-13.0.0.exe phase-installer-package\installers\"
     Write-Host "  5. Compress-Archive phase-installer-package phase-installer-v7.zip"
 } else {
-    throw "Compilazione fallita: $Output non creato."
+    throw "Build failed: $Output was not created."
 }

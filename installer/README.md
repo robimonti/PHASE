@@ -1,23 +1,14 @@
-﻿# Installer PHASE
+﻿# PHASE installer
 
-> **PHASE 7:** Windows e macOS Apple Silicon hanno completato test guidati.
-> Linux ha un installer e un build nativo predisposti, ma non una prova PSI
-> reale. Il DMG macOS pubblico non è firmato né notarizzato da Apple.
+> **PHASE 7:** The Windows and macOS Apple Silicon versions have completed guided tests. Linux has automated installer and native runtime builds. A Linux PSI run with real data is still pending. The public macOS DMG is ad hoc signed and has no Apple notarization.
 
-## Installazione dell'hub PHASE 7
+## Install the PHASE 7 hub
 
-Una sola installazione del codice serve più progetti. L'hub crea/apre cartelle
-di progetto separate, con dati e output nel progetto; il motore MATLAB resta
-nell'installazione. MATLAB e ESA SNAP devono essere già installati e licenziati
-se necessario. Per il calcolo PSI servono StaMPS e TRAIN: il DMG macOS può
-includere runtime arm64 già preparati; l'AppImage Linux scarica le revisioni
-testate dei fork e compila i binari nativi sulla macchina dell'utente.
+One installation serves multiple projects. The hub creates and opens project folders that hold their own data and outputs. The MATLAB engine remains in the installation. Install MATLAB and ESA SNAP and set up any required licenses first. PSI requires StaMPS and TRAIN. The macOS DMG can include prebuilt arm64 runtimes. The Linux AppImage downloads tested fork revisions and builds the native binaries locally.
 
-### macOS Apple Silicon e Linux
+### macOS Apple Silicon and Linux
 
-Richiede Python 3.10+ e `git` per il download da GitHub. Da un checkout di
-sviluppo si può installare esattamente il codice locale (incluse modifiche non
-ancora pubblicate) usando `--source`:
+Python 3.10+ and `git` are required for downloading from GitHub. From a development checkout, use `--source` to install the local code, including unpublished changes.
 
 ```bash
 # macOS Apple Silicon
@@ -25,48 +16,22 @@ ancora pubblicate) usando `--source`:
   --matlab /Applications/MATLAB_R2026a.app/bin/matlab \
   --gpt /Applications/esa-snap/bin/gpt
 
-# Linux: adattare i due percorsi alla propria installazione
+# Linux: substitute the two paths for your installation.
 ./installer/install-phase-linux.sh --source "$PWD" \
   --matlab /path/to/matlab/bin/matlab --gpt /path/to/esa-snap/bin/gpt
 ```
 
-Senza `--source`, lo script clona il branch `main` da GitHub, che deve già
-contenere l'hub. Per vedere destinazioni e dipendenze senza scrivere file,
-aggiungere `--dry-run`. `--stamps /path/to/StaMPS` e `--train /path/to/TRAIN`
-incorporano runtime preparati; `--python` sceglie l'interprete con cui creare
-l'ambiente isolato. `--skip-python-deps` è solo per sviluppo/test e non prepara
-le librerie Python necessarie al processing.
+With no `--source`, the script clones the `main` branch from GitHub, which must already contain the hub. Use `--dry-run` to inspect destinations and dependencies before writing files. Use `--stamps /path/to/StaMPS` and `--train /path/to/TRAIN` to include prepared runtimes, and `--python` to select the interpreter for the isolated environment. The `--skip-python-deps` flag is for development and testing and skips the Python libraries needed for processing.
 
-La destinazione predefinita è `~/Library/Application Support/PHASE` su macOS e
-`~/.local/share/PHASE` su Linux; `--prefix` permette un'altra cartella utente.
-Lo script copia un runtime ripulito dai file di sviluppo, crea un ambiente
-Python e installa `openpyxl`, `requests`, `asf_search`, `shapely`. Su macOS crea
-`~/Applications/PHASE.app`; su Linux un launcher nel menu applicazioni e, se
-libero, `~/.local/bin/phase`. In entrambi i casi l'avvio reale è
-`<prefix>/launch-phase.sh`. In caso di aggiornamento, i componenti precedenti
-sono conservati in `<prefix>/backups/`; le cartelle dei progetti non vengono
-toccate. Se esiste già un collegamento `PHASE.app` o `phase.desktop` non gestito,
-l'installer lo lascia intatto e indica il launcher diretto.
+The default location is `~/Library/Application Support/PHASE` on macOS and `~/.local/share/PHASE` on Linux. Use `--prefix` to select another user directory. The script copies the runtime, creates a Python environment, and installs dependencies including `openpyxl`, `requests`, `asf_search`, and `shapely`. On macOS it creates `~/Applications/PHASE.app`. On Linux it creates an application menu launcher and uses `~/.local/bin/phase` when that path is available. Both start `<prefix>/launch-phase.sh`. Upgrades keep previous components in `<prefix>/backups/` and leave project folders intact. If a `PHASE.app` or `phase.desktop` shortcut already belongs to an unmanaged installation, the installer preserves it and shows the direct launcher.
 
-L'installer macOS rifiuta Apple Intel. Linux richiede `git`, `cmake` 3.20+,
-`ctest`, un compilatore C++, `snaphu`, `gawk`, `csh`, `zenity` o `kdialog`,
-oltre a MATLAB, SNAP e Python. L'AppImage prepara StaMPS e TRAIN
-automaticamente. Le revisioni fissate sono StaMPS
-`7cabf05eddf8ebe8694e5346fe0f9d48aaef4962` e TRAIN
-`6d0273ae67d2a9f07a696b6a14298ef2c31607d8`. Un build riuscito non
-equivale ancora a una prova end-to-end della pipeline su Linux.
+The macOS installer supports Apple Silicon. Linux requires `git`, `cmake` 3.20+, `ctest`, a C++ compiler, `snaphu`, `gawk`, `csh`, and either `zenity` or `kdialog`, in addition to MATLAB, SNAP and Python. The AppImage prepares StaMPS and TRAIN automatically. The pinned revisions are StaMPS `7cabf05eddf8ebe8694e5346fe0f9d48aaef4962` and TRAIN `6d0273ae67d2a9f07a696b6a14298ef2c31607d8`. A full PSI pipeline test on Linux remains pending.
 
-#### Stato del porting PSI su macOS Apple Silicon
+#### PSI runtime on macOS Apple Silicon
 
-Il fork `pyccino/StaMPS` usato da PHASE è stato compilato su Apple Silicon:
-sette binari arm64 e sette test CTest passano. SNAPHU, Triangle e GNU awk
-sono stati compilati per arm64 e inclusi nel runtime di prova. Il launcher Unix imposta ora
-`STAMPS`, `APS_toolbox`, MATLAB e i percorsi dei binari; l'installer sostituisce
-le configurazioni upstream con percorsi locali reali. I comandi di preparazione
-StaMPS falliscono esplicitamente se un prerequisito o il processing fallisce,
-anche quando i progetti contengono spazi nel percorso.
+The PHASE build of `pyccino/StaMPS` has seven arm64 binaries and passes its seven CTest tests. The trial runtime also includes arm64 builds of SNAPHU, Triangle and GNU awk. The Unix launcher sets `STAMPS`, `APS_toolbox`, and the paths for MATLAB and the native tools. The installer configures upstream files with the actual local paths. StaMPS preparation reports errors when a prerequisite or processing step fails, including for projects in paths containing spaces.
 
-Per preparare un runtime di prova prima di integrare tutto nel DMG:
+Prepare a trial runtime before bundling it into the DMG.
 
 ```bash
 brew install cmake
@@ -86,15 +51,9 @@ python3 installer/prepare-macos-runtime.py \
   --train /path/to/phase-macos-runtime/TRAIN
 ```
 
-SNAPHU, GNU awk e il programma Triangle di Shewchuk vanno ottenuti separatamente dalle
-[pagine Stanford](https://web.stanford.edu/group/radar/softwareandlinks/sw/snaphu/)
-e [CMU](https://www.cs.cmu.edu/~quake/triangle.html), e dal
-[progetto GNU awk](https://www.gnu.org/software/gawk/), e compilati per arm64.
-Non usare il pacchetto Homebrew `triangle`: è un programma omonimo diverso.
-I componenti nel DMG pubblico devono essere accompagnati dai relativi sorgenti
-e avvisi di licenza, come descritto in
-[THIRD_PARTY.md](../THIRD_PARTY.md). Per una
-**preview locale** che includa il runtime già preparato:
+Obtain SNAPHU, Shewchuk's Triangle and GNU awk from their respective projects and compile for arm64. The Homebrew package named `triangle` supplies a different program. The public DMG requires the corresponding sources and license notices. [Stanford SNAPHU](https://web.stanford.edu/group/radar/softwareandlinks/sw/snaphu/) · [CMU Triangle](https://www.cs.cmu.edu/~quake/triangle.html) · [GNU awk](https://www.gnu.org/software/gawk/) · [Third-party notices](../THIRD_PARTY.md)
+
+Build a local preview with the prepared runtime.
 
 ```bash
 python3 installer/build-macos-dmg.py \
@@ -102,287 +61,159 @@ python3 installer/build-macos-dmg.py \
   --output /path/to/folder/
 ```
 
-Senza `--runtime`, il DMG installa il solo motore PHASE e lo dichiara nel
-wizard. Con `--runtime`, la GUI installa StaMPS/TRAIN insieme all'app, senza
-chiedere all'utente di scegliere manualmente le loro cartelle. La pipeline PSI
-macOS è stata provata. La build da un tag ufficiale richiede gli archivi
-sorgente esatti di GNU awk 5.4.0 e SNAPHU 2.0.7 con le opzioni
-`--gawk-source` e `--snaphu-source`.
+The wizard states whether the DMG contains the PHASE engine alone or also installs StaMPS and TRAIN. With `--runtime`, the wizard installs both runtimes without asking for their locations. The macOS PSI pipeline has been tested. A build from an official tag requires the exact GNU awk 5.4.0 and SNAPHU 2.0.7 source archives via `--gawk-source` and `--snaphu-source`.
 
-### Pacchetti grafici da distribuire
+### Graphical installers
 
-- **Nomi dei file:** gli installer pubblicati seguono tutti lo schema
-  `PHASE-Installer-<tag>-<sistema>-<architettura>.<estensione>`, per esempio
-  `PHASE-Installer-v7.6.2-windows-x64.exe`,
-  `PHASE-Installer-v7.6.2-macos-arm64.dmg` e
-  `PHASE-Installer-v7.6.2-linux-x86_64.AppImage`. La CI rinomina l'EXE e
-  l'AppImage; `build-macos-dmg.py` usa questo nome se `--output` è una cartella
-  o manca, e rifiuta un nome diverso per una build da tag.
-- **Windows:** compilare `install-phase.exe` su Windows con
-  `compile-to-exe.ps1` (la CI lo pubblica con il nome comune). Il wizard scarica le dipendenze Windows che gestisce
-  già e crea `PHASE.lnk` sia sul desktop sia nella cartella installata,
-  usando `Logo_square.png` convertito in `PHASE.ico`. Il `.exe` non incorpora
-  MATLAB o la licenza. Il wizard PHASE 7 è stato provato su Windows; la build
-  associata al tag della release va comunque verificata prima della pubblicazione.
-  Per una prova del branch prima della release, il workflow
-  `Build PHASE 7 Windows test installer` produce un artefatto EXE con
-  `codex/phase-stamps-beta` incorporato. Lo ZIP degli artefatti GitHub contiene
-  un solo EXE; non serve passare argomenti a riga di comando all'utente.
-- **Logo degli installer:** `installer/installer-logo.png` (720 px, ritagliato,
-  senza EXIF né profilo colore) è incorporato nell'EXE e copiato nel DMG;
-  `installer/installer-icon.png` (256 px) è l'icona delle finestre Linux.
-  Se cambia il logo in `ui/images/PHASE_logo.png`, rigenerarli: il PNG grande
-  originale con EXIF non viene mostrato in modo affidabile da WPF.
-- **macOS Apple Silicon:** costruire `PHASE-Installer-<tag>-macos-arm64.dmg` con
-  `python3 installer/build-macos-dmg.py --output /path/cartella/`.
-  Il DMG contiene un wizard nativo SwiftUI a sette passi, con palette e struttura
-  visiva dell'installer Windows, e una copia del motore;
-  crea poi `~/Applications/PHASE.app` con icona PHASE. MATLAB, SNAP e Python 3.10+
-  con `venv` sono prerequisiti esterni. Per una distribuzione senza avvisi di
-  Gatekeeper, usare `--sign-identity` e `--notary-profile` con credenziali
-  Apple Developer ID configurate. Per compilare il wizard serve la toolchain
-  Swift di Xcode; l'utente finale non deve installare Xcode. Il DMG costruito
-  senza firma/notarizzazione richiede un'apertura esplicita tramite
-  **Impostazioni di Sistema → Privacy e sicurezza → Apri comunque** dopo il
-  primo tentativo bloccato. Non disabilitare Gatekeeper globalmente.
-  Il runtime StaMPS include dieci eseguibili separati (`snaphu`, `triangle`,
-  `gawk` e sette helper). L'installer offre una scelta facoltativa, disattivata
-  per impostazione predefinita, per autorizzare solo questi strumenti dopo
-  averne verificato gli SHA-256 nel runtime preparato. Se non la si seleziona,
-  macOS puo chiedere un'approvazione distinta durante la prima elaborazione PSI.
-- **Linux:** su Linux x86_64 o aarch64, con `appimagetool`, costruire
-  `PHASE-Installer-<tag>-linux-x86_64.AppImage` tramite
-  `python3 installer/build-linux-appimage.py --output /path/PHASE-Installer-<tag>-linux-x86_64.AppImage`.
-  All'avvio mostra un'interfaccia con `zenity` o `kdialog` e installa il motore
-  nel profilo utente. Richiede Python 3 con `venv`, MATLAB, SNAP e le dipendenze
-  native elencate sopra. StaMPS/TRAIN vengono preparati durante l'installazione.
-  Builder, AppImage e pipeline PSI richiedono ancora una prova su Linux.
+- **Asset names.** Released installers use `PHASE-Installer-<tag>-<system>-<architecture>.<extension>`, for example `PHASE-Installer-v7.6.3-windows-x64.exe`, `PHASE-Installer-v7.6.3-macos-arm64.dmg`, and `PHASE-Installer-v7.6.3-linux-x86_64.AppImage`. CI names the EXE and AppImage. The macOS builder uses this name when `--output` specifies a directory or is omitted. For a tagged build it requires the matching filename.
+- **Windows.** Compile `install-phase.exe` on Windows with `compile-to-exe.ps1`. The wizard downloads supported Windows dependencies and creates `PHASE.lnk` on the desktop and in the installed folder using the converted `PHASE.ico` logo. MATLAB and its license are external prerequisites. The PHASE 7 wizard has been tested on Windows. Verify the installer for the release tag before publishing. The **Build PHASE 7 Windows test installer** workflow embeds the selected development branch in a test EXE. The GitHub artifact ZIP contains the EXE, which users can run directly.
+- **Installer logos.** The EXE and DMG use `installer/installer-logo.png`, a cropped 720 px image without EXIF or a color profile. Linux window icons use `installer/installer-icon.png` (256 px). Regenerate both if `ui/images/PHASE_logo.png` changes. WPF may fail to display the original PNG with EXIF metadata.
+- **macOS Apple Silicon.** Build with `python3 installer/build-macos-dmg.py --output /path/to/folder/`. The DMG contains a seven-step SwiftUI wizard and the PHASE engine. It creates `~/Applications/PHASE.app` with the PHASE icon. MATLAB, SNAP and Python 3.10+ with `venv` are external prerequisites. The build host needs Xcode's Swift toolchain. Use `--sign-identity` and `--notary-profile` with configured Apple Developer ID credentials for a signed and notarized distribution. When Gatekeeper blocks the public DMG, use **System Settings → Privacy & Security → Open Anyway** after the first blocked launch. Keep Gatekeeper enabled. The bundled StaMPS runtime contains ten separate executables, including `snaphu`, `triangle`, `gawk`, and seven helpers. The installer offers an opt-in to authorize those tools after verifying their SHA-256 hashes. The opt-in is off by default. macOS may ask for individual approval on the first PSI run.
+- **Linux.** Build on Linux x86_64 or aarch64 with `appimagetool` using `python3 installer/build-linux-appimage.py --output /path/PHASE-Installer-<tag>-linux-x86_64.AppImage`. It presents a `zenity` or `kdialog` interface and installs the engine in the user profile. It requires Python 3 with `venv`, MATLAB, SNAP and the native dependencies above. The installer prepares StaMPS and TRAIN. A guided Linux installer and PSI pipeline test remains pending.
 
-I pacchetti macOS/Linux includono il codice PHASE al momento della build, per
-evitare che un aggiornamento successivo di `main` cambi ciò che installano.
-Gli asset finali sono allegati alla release GitHub con il tag corrispondente.
+The macOS and Linux packages carry the PHASE code from build time. GitHub release assets use the corresponding tag.
 
-Su macOS, Windows e Linux PHASE limita a ogni avvio di SNAP GPT la cache e il parallelismo in
-base alla RAM e all'heap Java configurato, senza cambiare i parametri
-scientifici: su un Mac da 8 GB con heap GPT da 5 GB, una configurazione
-`-c 26G -q 8` viene eseguita come `-c 512M -q 2 -x` e il valore effettivo
-compare nel Run monitor. Dopo un errore di memoria nello Step 3, mantenere i
-prodotti degli Step 1–2 e ripartire da **First preprocessing step = 3**.
-Il limite riduce la pressione sulla memoria, ma il completamento di una
-pipeline su 8 GB dipende anche dalle dimensioni delle acquisizioni e dell'AOI.
+On macOS, Windows and Linux, PHASE limits the cache and parallelism when starting SNAP GPT based on available RAM and the configured Java heap. For example, on an 8 GB Mac with a 5 GB GPT heap, `-c 26G -q 8` becomes `-c 512M -q 2 -x`. The effective settings appear in the Run monitor. After a memory error at Step 3, keep the outputs of Steps 1–2 and resume with **First preprocessing step = 3**. On a machine with 8 GB of RAM, pipeline completion also depends on the acquisition and AOI sizes.
 
-### Aggiornamenti dall'hub
+### Update from the hub
 
-Il pulsante **Check for updates** interroga l'ultima release stabile GitHub di
-`robimonti/PHASE`. Richiede un asset `phase7-engine.zip` della serie v7 e una
-impronta SHA-256 negli asset della release. L'hub scarica, verifica e prepara
-l'archivio; il launcher applica l'aggiornamento al successivo avvio, prima di
-caricare MATLAB. La versione precedente viene conservata in `backups`. StaMPS,
-TRAIN e i file di configurazione creati dall'installer restano nell'installazione.
-I progetti esterni non vengono modificati. Per applicare l'update occorre
-chiudere MATLAB e avviare PHASE dal collegamento installato, non digitare
-`PHASE_Hub` in una sessione MATLAB già aperta.
+**Check for updates** queries the latest stable GitHub release of `robimonti/PHASE`. It requires a v7 `phase7-engine.zip` asset and its SHA-256 checksum. The hub downloads, verifies and stages the archive. The launcher applies it before loading MATLAB at the next startup. This keeps the previous engine in `backups` and preserves StaMPS, TRAIN, the installed configuration and external projects. To apply a staged update manually, close MATLAB and launch PHASE from the installed shortcut.
 
-Finché la prima release v7 con l'asset dedicato non è pubblicata, il pulsante
-non proporrà aggiornamenti. Per preparare quell'asset da un checkout di release:
+To build the engine asset from a release checkout, run the following command.
 
 ```bash
-python3 installer/build-update-package.py --tag v7.0.0 \
+python3 installer/build-update-package.py --tag v7.6.3 \
   --output /path/outside/repository/phase7-engine.zip
 ```
 
-Il builder richiede un checkout pulito esattamente sul tag indicato; `--dev-build`
-serve solo per prove locali. L'archivio va allegato alla release GitHub con il medesimo tag. Il pacchetto
-contiene solo il motore PHASE, non StaMPS, TRAIN, MATLAB, SNAP o dati di progetto.
-L'aggiornamento non installa nuove dipendenze esterne: se una release ne richiede,
-le istruzioni di release devono indicarle e l'installer va aggiornato.
+The builder requires a clean checkout at the exact tag. Use `--dev-build` for local tests. Attach the archive to the GitHub release with the matching tag. It contains the PHASE engine. StaMPS, TRAIN, MATLAB, SNAP and project data are external to this package. If a release adds external dependencies, update the installer and document them in the release notes.
 
 ### Windows
 
-Il wizard PowerShell continua a rilevare/installare le dipendenze Windows già
-supportate, ma ora propone `%LOCALAPPDATA%\Programs\PHASE` e crea un solo
-collegamento `PHASE.lnk` per l'hub. Chi aggiorna un'installazione precedente
-può ancora vedere i vecchi collegamenti: non vengono cancellati automaticamente.
-Per provarlo dal sorgente, vedere la sezione seguente. La compilazione dell'EXE
-e il test effettivo del wizard richiedono Windows; non sono stati eseguiti su
-questo host macOS.
+The PowerShell wizard detects and sets up supported dependencies, offers `%LOCALAPPDATA%\Programs\PHASE` as the destination, and creates a single `PHASE.lnk` shortcut for the hub. Existing shortcuts from earlier installations may still be present. The EXE build and guided wizard tests require Windows.
 
-## Installer Windows storico e packaging
+## Windows installer and packaging
 
-Wizard end-to-end (GUI WPF) del branch di sviluppo che installa PHASE 7 e le sue dipendenze su
-Windows: MATLAB detection, SNAP install, Python 3.11+ silent install, clone di
-PHASE/StaMPS/TRAIN, download verificato dei binari Triangle/snaphu, configurazione `MATLAB_EXE` +
-`python.txt` + `savepath`. Per default clona il branch `main`; il branch può essere sovrascritto con
-`-PhaseBranch`.
+The WPF wizard detects MATLAB, installs SNAP and Python 3.11+ as needed, clones PHASE, StaMPS and TRAIN, verifies the Triangle and SNAPHU binaries, and configures `MATLAB_EXE`, `python.txt`, and the MATLAB path. It clones `main` by default. Use `-PhaseBranch` to select another branch.
 
-## File
-
-| File | Cosa è |
+| File | Purpose |
 |---|---|
-| `install-phase.ps1` | Sorgente PowerShell con WPF inline. Lanciabile direttamente. |
-| `compile-to-exe.ps1` | Helper per compilare il `.ps1` in `.exe` via PS2EXE. |
-| `README.md` | Questo file. |
+| `install-phase.ps1` | Runnable PowerShell source with inline WPF XAML. |
+| `compile-to-exe.ps1` | Builds the installer EXE with PS2EXE. |
+| `README.md` | Installer and packaging instructions. |
 
-## Uso (sorgente, sviluppo)
+### Run from source
 
 ```powershell
-# Una tantum, abilita gli script:
+# Enable local scripts once:
 Set-ExecutionPolicy -Scope CurrentUser RemoteSigned -Force
 
-# Lancia il wizard:
+# Start the wizard:
 powershell -ExecutionPolicy Bypass -File install-phase.ps1
 ```
 
-Per debugging senza GUI:
+For diagnostic probes without opening the GUI, run the following command. It prints the results for MATLAB, SNAP, Python and Git and exits with code 0.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install-phase.ps1 -DryRun
 ```
 
-Stampa il risultato dei detector (MATLAB / SNAP / Python / git) ed esce con
-codice 0.
+### Distribute the Windows installer
 
-## Uso (distribuzione)
+1. Install PS2EXE and build the EXE.
 
-### 1. Compila il `.ps1` in `.exe`
+   ```powershell
+   Install-Module -Name ps2exe -Scope CurrentUser -Force
+   powershell -ExecutionPolicy Bypass -File compile-to-exe.ps1
+   ```
 
-```powershell
-# Una tantum:
-Install-Module -Name ps2exe -Scope CurrentUser -Force
+   The build writes `install-phase.exe` next to the script.
 
-# Compila:
-powershell -ExecutionPolicy Bypass -File compile-to-exe.ps1
-```
+2. To include SNAP, put its installer in `.\installers\esa-snap_sentinel_windows-13.0.0.exe` next to the PHASE executable. Package both in one ZIP.
 
-Produce `install-phase.exe` accanto allo script.
+   ```text
+   phase-installer-v7.6.3\
+   ├── install-phase.exe
+   └── installers\
+       └── esa-snap_sentinel_windows-13.0.0.exe               # ~500 MB
+   ```
 
-### 2. Bundle l'installer SNAP
+   ```powershell
+   Compress-Archive -Path phase-installer-v7.6.3 -DestinationPath phase-installer-v7.6.3.zip
+   ```
 
-Lo script cerca l'installer SNAP in `.\installers\esa-snap_sentinel_windows-13.0.0.exe`
-accanto a sé. Per distribuirlo come pacchetto self-contained:
+   The user extracts the ZIP and opens `install-phase.exe`.
 
-```powershell
-# Layout finale del pacchetto:
-phase-installer-v6.1.4\
-├── install-phase.exe
-└── installers\
-    └── esa-snap_sentinel_windows-13.0.0.exe               # ~500 MB
+3. SmartScreen may show **Windows protected your PC** on the first launch of an unsigned EXE. **More info → Run anyway** applies to that file and user. A code-signing certificate can avoid this prompt. Commercial certificates are available, and eligible open-source projects can use SignPath.
 
-# Comprimi:
-Compress-Archive -Path phase-installer-v6.1.4 -DestinationPath phase-installer-v6.1.4.zip
-```
+### Windows installer architecture
 
-L'utente finale estrae lo zip e fa doppio click su
-`install-phase.exe`.
-
-### 3. SmartScreen / firma digitale
-
-L'`.exe` non firmato triggera **"Windows ha protetto il tuo PC"** al primo
-lancio. L'utente clicca **Altre info → Esegui comunque** (una volta sola
-per file, per utente).
-
-Per evitarlo serve un certificato code-signing:
-- A pagamento: ~€200/anno (Sectigo, DigiCert, Comodo).
-- Gratuito per OSS: programma SignPath, lo stesso che StaMPS sta già usando
-  (vedi `StaMPS/docs/SIGNPATH_STATUS.md`). Iter ~2-4 settimane.
-
-## Architettura
-
-```
+```text
 install-phase.ps1
-├─ Constants                 URL repo, branch, Python version, ecc.
+├─ Constants                 Repository URLs, branch and Python version
 ├─ Detection helpers
-│   ├─ Find-Matlab          Program Files glob + registry HKLM Mathworks + PATH
-│   ├─ Find-Snap            Glob in C:\Program Files\esa-snap*\bin\gpt.exe + PATH
-│   ├─ Find-Python          py launcher per minor 11..20, esclude \WindowsApps\
-│   └─ Find-Git             Get-Command + path standard
+│   ├─ Find-Matlab           Program Files, HKLM MathWorks registry and PATH
+│   ├─ Find-Snap             C:\Program Files\esa-snap*\bin\gpt.exe and PATH
+│   ├─ Find-Python           py launcher for minor versions 11–20, excludes \WindowsApps\
+│   └─ Find-Git              Get-Command and standard paths
 ├─ Action helpers
-│   ├─ Get-RemoteFile       HTTP download con progress callback
-│   ├─ Install-PythonSilent Lancia python-3.11.9-amd64.exe /quiet
-│   ├─ Invoke-SnapInstaller Lancia esa-snap_sentinel_windows-13.0.0.exe (semi-interattivo)
-│   ├─ Invoke-GitClone      git clone con branch e callback
-│   ├─ Invoke-MatlabSavePath matlab.exe -batch addpath+savepath
-│   ├─ Invoke-StampsBinariesDownload scarica i 9 eseguibili Windows obbligatori
-│   ├─ Set-MatlabEnvVar     setx MATLAB_EXE user scope
-│   └─ Set-PhasePythonConfig %APPDATA%\PHASE\python.txt
-├─ WPF XAML                 7 pagine: Welcome, MATLAB, SNAP, Python, Dest, Setup, Finish
-├─ Event handlers           Wire up dei click + validazione campi
-└─ Invoke-FullSetup         Orchestratore (chiamato da Page 6 "Avvia installazione")
+│   ├─ Get-RemoteFile        HTTP download with progress callback
+│   ├─ Install-PythonSilent  Runs python-3.11.9-amd64.exe /quiet
+│   ├─ Invoke-SnapInstaller  Runs esa-snap_sentinel_windows-13.0.0.exe
+│   ├─ Invoke-GitClone       Clones the specified branch with progress reporting
+│   ├─ Invoke-MatlabSavePath  Runs addpath and savepath in matlab.exe -batch
+│   ├─ Invoke-StampsBinariesDownload  Downloads nine required Windows executables
+│   ├─ Set-MatlabEnvVar      Sets MATLAB_EXE at user scope
+│   └─ Set-PhasePythonConfig  Writes %APPDATA%\PHASE\python.txt
+├─ WPF XAML                  Welcome, MATLAB, SNAP, Python, Destination, Installation, Finish
+├─ Event handlers            Button actions and field validation
+└─ Invoke-FullSetup          Runs when the user starts installation on page 6
 ```
 
-## Wizard step-by-step
+### Wizard steps
 
-1. **Welcome** — logo + intro.
-2. **MATLAB** — auto-detect via Program Files glob, registry HKLM Mathworks,
-   PATH. TextBox + "Sfoglia…". Avanti disabilitato finché path non valido.
-   Se assente: link a mathworks.com (l'installer non può installare MATLAB
-   perché proprietario).
-3. **SNAP** — auto-detect via glob `C:\Program Files\esa-snap*\bin\gpt.exe`.
-   Se assente e l'installer ESA è bundled: bottone "Installa SNAP ora" che
-   lancia l'installer (semi-interattivo, l'utente clicca Avanti×3).
-4. **Python** — auto-detect via `py -3.X` (X=11..20) escludendo `\WindowsApps\`.
-   Se assente: download da python.org + silent install per-user (`/quiet
-   InstallAllUsers=0 PrependPath=1`) con progress bar. Poi
-   `pip install openpyxl requests asf_search shapely`.
-5. **Cartella destinazione** — default `%LOCALAPPDATA%\Programs\PHASE`.
-   Validazione: scrivibile, no OneDrive (warning, non blocco), no caratteri
-   non-ASCII.
-6. **Installazione** — clona il branch `main` di PHASE + StaMPS + TRAIN, scarica e verifica i nove
-   eseguibili StaMPS Windows (incluso `snaphu.exe`; un fallimento interrompe
-   l'installazione), scrive `MATLAB_EXE` env var, scrive
-   `%APPDATA%\PHASE\python.txt`, lancia
-   `matlab.exe -batch` per addpath+savepath, rimuove dal runtime `legacy` e i
-   file di sviluppo. Log live in console scrollabile.
-7. **Fine** — riepilogo + bottoni "Apri cartella PHASE" e "Apri log".
+1. **Welcome.** Shows the PHASE logo and an introduction.
+2. **MATLAB.** Searches Program Files, the HKLM MathWorks registry and PATH. Use **Browse…** to select a valid executable. Follow the MathWorks link if MATLAB is missing.
+3. **SNAP.** Looks for `C:\Program Files\esa-snap*\bin\gpt.exe`. The installer can start SNAP setup if SNAP is missing.
+4. **Python.** Searches `py -3.X` for X=11 through 20, skipping `\WindowsApps\`. If needed, downloads Python and installs it at user scope with `/quiet InstallAllUsers=0 PrependPath=1`. The wizard then installs the Python dependencies.
+5. **Destination.** Defaults to `%LOCALAPPDATA%\Programs\PHASE`. The wizard checks write access and ASCII paths and displays a warning for OneDrive.
+6. **Installation.** Clones PHASE, StaMPS and TRAIN, verifies the nine native StaMPS executables, sets `MATLAB_EXE`, writes `%APPDATA%\PHASE\python.txt`, runs `matlab.exe -batch` to save paths, and removes development files from the runtime. Missing required binaries stop installation.
+7. **Finish.** Shows the result and offers to open the PHASE folder or the installation log.
 
-La cartella `PHASE` contiene `PHASE.lnk` e il motore nella sottocartella
-`engine`. I tre moduli sono sezioni dell'hub; i launcher standalone restano nel
-motore per compatibilità durante la migrazione.
+The application folder contains `PHASE.lnk` and the `engine` folder. All three modules open in the hub. Standalone launchers are available in the engine for compatibility.
 
-## Path configurati automaticamente
+### Automatically configured paths
 
-Dopo che l'installer ha finito, l'utente trova:
-
-| Cosa | Dove | Valore |
+| Setting | Location | Value |
 |---|---|---|
-| `MATLAB_EXE` env var (user scope) | `setx` registry | Path a `matlab.exe` |
-| Python override per StaMPS | `%APPDATA%\PHASE\python.txt` | Path a `python.exe` (letto da `mt_prep_snap.bat:27`) |
-| MATLAB path permanente (`pathdef.m`) | `matlab.exe -batch savepath` | `StaMPS\matlab` + `matlab_compat` + `TRAIN\matlab` |
+| `MATLAB_EXE` (user environment variable) | Registry through `setx` | Path to `matlab.exe` |
+| StaMPS Python override | `%APPDATA%\PHASE\python.txt` | Path to `python.exe`, read by `mt_prep_snap.bat` |
+| Persistent MATLAB path (`pathdef.m`) | `matlab.exe -batch savepath` | `StaMPS\matlab`, `StaMPS\matlab_compat`, and `TRAIN\matlab` |
 
-L'utente avvia PHASE dal collegamento dell'hub. Il collegamento apre MATLAB,
-aggiunge il motore al path ed esegue immediatamente la funzione standalone;
-non apre il file nell'Editor.
+The hub shortcut launches MATLAB, adds the engine to the search path and runs the hub entry point immediately.
 
-## Caveat noti
+### Known requirements
 
-1. **MATLAB non installabile automaticamente**: proprietario + licensing.
-   L'installer fa solo detection + config.
-2. **SNAP semi-interattivo**: l'installer ESA non ha modalità completamente
-   silent senza response file pre-generato. Lo lanciamo standard, l'utente
-   clicca Avanti×3 (~5 minuti).
-3. **git**: se assente, il wizard installa Portable Git nel profilo utente.
-4. **SmartScreen**: vedi sezione "Firma digitale" sopra.
-5. **`matlab.exe -batch savepath`**: richiede licenza MATLAB già attivata.
-   Se la licenza non è ancora stata accettata, il savepath fallisce con
-   warning ma l'install procede; l'utente fa addpath/savepath manualmente
-   alla prima apertura di MATLAB.
-6. **Build dell'EXE**: PS2EXE richiede Windows PowerShell. Il sorgente
-   `install-phase.ps1` può essere verificato nel repository, ma l'EXE finale
-   va compilato su Windows con `compile-to-exe.ps1`.
+1. Install and license MATLAB separately. The wizard detects and configures it.
+2. If silent SNAP installation fails, follow the prompts in the ESA installer.
+3. If Git is missing, the wizard installs Portable Git in the user profile.
+4. See the SmartScreen instructions above for unsigned Windows executables.
+5. `matlab.exe -batch savepath` requires an active MATLAB license. If it fails, installation logs a warning and continues. Configure the MATLAB paths on the first run if necessary.
+6. Build the final EXE on Windows with Windows PowerShell and `compile-to-exe.ps1`.
 
-## Disinstallazione
+### Uninstall
 
-L'installer non scrive un uninstaller. Per pulire:
+Remove the application folder, user environment variable and PHASE configuration. The installer does not create an uninstaller.
 
 ```powershell
-# 1. Cancella cartella PHASE
+# 1. Remove the PHASE installation directory.
 Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Programs\PHASE"
 
-# 2. Rimuovi env var
+# 2. Remove the MATLAB_EXE user variable.
 [Environment]::SetEnvironmentVariable('MATLAB_EXE', $null, 'User')
 
-# 3. Rimuovi config PHASE
+# 3. Remove the PHASE configuration directory.
 Remove-Item -Recurse -Force "$env:APPDATA\PHASE"
 
-# 4. (Opzionale) disinstalla Python 3.11.9 e SNAP da Pannello di Controllo
+# 4. Optional: uninstall Python 3.11.9 and SNAP through Control Panel.
 ```

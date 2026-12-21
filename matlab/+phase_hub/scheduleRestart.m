@@ -12,7 +12,13 @@ if ~isfile(script)
     error('PHASE:RestartUnavailable','The restart worker is missing from this installation.');
 end
 parts = {python,'-I',script,'prepare','--prefix',prefix,'--pid', ...
-    sprintf('%d',feature('getpid')),'--project',projectRoot};
+    sprintf('%d',feature('getpid'))};
+% Without an open project the option is left out: on Windows Java drops
+% empty arguments, which would leave --project without its value.
+projectRoot = char(string(projectRoot));
+if ~isempty(projectRoot)
+    parts = [parts,{'--project',projectRoot}];
+end
 args = javaArray('java.lang.String',numel(parts));
 for k=1:numel(parts),args(k)=java.lang.String(parts{k});end
 builder=java.lang.ProcessBuilder(args);builder.redirectErrorStream(true);

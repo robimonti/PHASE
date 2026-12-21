@@ -2,7 +2,7 @@
 
 **Persistent Scatterer Highly Automated Suite for Environmental Monitoring**
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.19605360.svg)](https://doi.org/10.5281/zenodo.19605360)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18925340.svg)](https://doi.org/10.5281/zenodo.18925340)
 [![Latest release](https://img.shields.io/github/v/release/robimonti/PHASE)](https://github.com/robimonti/PHASE/releases/latest)
 
 PHASE is a MATLAB-based application for InSAR persistent-scatterer processing
