@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 # Entries allowed at the top of the public repository.
 PUBLIC_ROOT = {
     ".git", ".github", ".gitignore", ".gitattributes", "README.md", "LICENSE", "CHANGELOG.md",
-    "RELEASE_NOTES.md", "THIRD_PARTY.md", "PHASE_Manual.pdf", "PHASE_Hub.m",
+    "RELEASE_NOTES.md", "CITATION.cff", "THIRD_PARTY.md", "PHASE_Manual.pdf", "PHASE_Hub.m",
     "phase_update.py", "matlab", "ui", "python", "bin", "data", "installer", "paper",
     "tools",  # developer tools (interface preview), removed by the installers
 }
