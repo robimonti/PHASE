@@ -6,8 +6,17 @@ function [covariance,whitenedDesign]=backgroundCovariance(influence,design,L)
 %   assuming a new GLS fit under the final covariance. Settings and retained
 %   terms are conditional. Reuse avoids refactorizing the preceding covariance.
 influence=double(influence);design=double(design);
-parameterErrors=influence*L;
+if isnumeric(L)
+    parameterErrors = influence * L;
+else
+    parameterErrors = zeros(size(influence));
+    for first = 1:L.width:L.size
+        last = min(first+L.width-1,L.size);
+        panel = phase_uncertainty.readFactorPanel(L,first);
+        parameterErrors(:,first:last) = influence(:,first:end) * panel;
+    end
+end
 covariance=parameterErrors*parameterErrors';
 covariance=(covariance+covariance')/2;
-whitenedDesign=L\design;
+whitenedDesign=phase_uncertainty.solveFactor(L,design);
 end

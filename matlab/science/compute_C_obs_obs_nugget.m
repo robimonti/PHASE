@@ -23,10 +23,10 @@ t_vec = xy_obs(:, 1);
 s_vec = xy_obs(:, 2);
 
 % --- OPTIMIZATION 1: FORCE SINGLE PRECISION FOR RAM ---
-C_obs_obs = zeros(n_obs, n_obs, 'single');
+C_obs_obs_fin = zeros(n_obs, n_obs, 'single');
 
 % --- OPTIMIZATION 2: CHUNKING ---
-blockSize = 2000; 
+blockSize = max(1,min(2000,floor(192 * 1024^2 / (8 * 8 * n_obs))));
 
 for i = 1:blockSize:n_obs
     idx_end = min(i + blockSize - 1, n_obs);
@@ -46,9 +46,9 @@ for i = 1:blockSize:n_obs
     
     % Insert data in the pre-allocated single matrix
     if c1_t(1) ~= 0
-        C_obs_obs(row_idx, :) = single((Ct_mat_block .* Cs_mat_block) ./ c1_t(1));
+        C_obs_obs_fin(row_idx, :) = single((Ct_mat_block .* Cs_mat_block) ./ c1_t(1));
     else
-        C_obs_obs(row_idx, :) = 0;
+        C_obs_obs_fin(row_idx, :) = 0;
     end
 end
 
@@ -67,10 +67,14 @@ end
 
 % --- OPTIMIZATION 3: CRITICAL FIX — SPARSE MATRIX ---
 % CRUCIAL: Changed from dense diag() to sparse spdiags(). 
-Cvv_obs = spdiags(single(diag_noise), 0, n_obs, n_obs);
+if nargout >= 3
+    Cvv_obs = spdiags(single(diag_noise), 0, n_obs, n_obs);
+end
 
 % 5. Final Sum (Performed in-place to save memory)
-C_obs_obs_fin = C_obs_obs;
+if nargout >= 2
+    C_obs_obs = C_obs_obs_fin;
+end
 idx_diag = 1:(n_obs+1):(n_obs^2);
 C_obs_obs_fin(idx_diag) = C_obs_obs_fin(idx_diag) + single(diag_noise)';
 

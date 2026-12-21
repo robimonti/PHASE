@@ -121,7 +121,8 @@ function [whiten, isDiag, unwhitenRows] = local_whitener(Q)
 %LOCAL_WHITENER Returns f(M) = R' \ M with Q = R' R (W = Q^-1), handling diagonal Q cheaply.
 isDiag = issparse(Q) && nnz(Q) == size(Q, 1) && nnz(diag(Q)) == size(Q, 1);
 if ~isDiag && ~issparse(Q)
-    isDiag = isequal(Q, diag(diag(Q)));
+    diagonal = diag(Q);
+    isDiag = ~any(isnan(diagonal)) && nnz(Q) == nnz(diagonal);
 end
 if isDiag
     s = sqrt(full(diag(Q)));

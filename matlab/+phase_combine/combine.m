@@ -59,25 +59,53 @@ sigma = displacement;
 velocity = NaN(nNodes, nComponents);
 velocityStd = velocity;
 leakage = NaN(nNodes, nEpochs, 2);
+% Reconstruct each compact STC factor once. A shared dense-memory budget
+% keeps multiple source factors from competing for RAM.
+cleanups = cell(size(models));
+maxObs = 0;
+for k = 1:numel(models)
+    state = models{k}.covariance;
+    if isfield(state,'covarianceDiagonal')
+        [state.factor,~,cleanups{k}] = phase_uncertainty.factorNative( ...
+            state,false,512 * 1024^2 / numel(models), ...
+            @(rows,total) factorProgress(options,k,numel(models),rows,total));
+    end
+    models{k}.covariance = phase_uncertainty.cacheNativeCross(state);
+    if isfield(state,'observations') && ~isfield(state,'whitenedTargets')
+        maxObs = max(maxObs,size(state.observations,1));
+    end
+end
+
+% Solve several nodes at once to reuse the triangular factor with more
+% right-hand sides. Bound temporary storage and preserve per-node Grams.
+if maxObs == 0
+    batchNodes = 1;
+else
+    batchNodes = max(1,min(32,floor(96 * 1024^2 / (8 * maxObs * nEpochs))));
+end
 lastUpdate = tic;
-for node = 1:nNodes
-    if isfield(options, 'stopCheck')
-        options.stopCheck();
+for firstNode = 1:batchNodes:nNodes
+    nodes = firstNode:min(firstNode+batchNodes-1,nNodes);
+    if isfield(options,'stopCheck'), options.stopCheck(); end
+    covariances = batchCovariances(models,prepared,nodes);
+    for j = 1:numel(nodes)
+        node = nodes(j);
+        [d,s,v,sv,north] = combineNode(prepared,node,columns,slope,covariances(:,j));
+        displacement(node,:,:) = reshape(d,1,nEpochs,nComponents);
+        sigma(node,:,:) = reshape(s,1,nEpochs,nComponents);
+        velocity(node,:) = v;
+        velocityStd(node,:) = sv;
+        if nComponents == 2
+            leakage(node,:,:) = reshape(north,1,nEpochs,2);
+        end
     end
-    [d, s, v, sv, north] = combineNode(models, prepared, node, columns, slope);
-    displacement(node, :, :) = reshape(d, 1, nEpochs, nComponents);
-    sigma(node, :, :) = reshape(s, 1, nEpochs, nComponents);
-    velocity(node, :) = v;
-    velocityStd(node, :) = sv;
-    if nComponents == 2
-        leakage(node, :, :) = reshape(north, 1, nEpochs, 2);
-    end
-    if isfield(options, 'progressCallback') && (node == 1 || toc(lastUpdate) >= 1 || node == nNodes)
-        options.progressCallback(100 * node / nNodes, sprintf( ...
-            'Combining geometries and covariance: %d / %d nodes', node, nNodes));
+    if isfield(options,'progressCallback') && (firstNode==1 || toc(lastUpdate)>=1 || nodes(end)==nNodes)
+        options.progressCallback(100*nodes(end)/nNodes,sprintf( ...
+            'Combining geometries and covariance: %d / %d nodes',nodes(end),nNodes));
         lastUpdate = tic;
     end
 end
+clear cleanups
 
 northLeakage = [];
 northLeakageByEpoch = [];
@@ -104,6 +132,15 @@ result = struct('mode', report.mode, 'components', {components}, ...
     'grid', struct('projDim', first.projDim, 'epsgCode', first.epsgCode, ...
         'gridResolution', first.gridResolution, 'gridSize', first.gridSize, ...
         'gridOrigin', first.gridOrigin));
+end
+
+function factorProgress(options,k,count,rows,total)
+% Give the user a chance to stop while assembling a large factor.
+if isfield(options,'progressCallback')
+    options.progressCallback(0,sprintf('Preparing STC factor %d / %d (%d%%)', ...
+        k,count,round(100*(rows-1)/total)));
+end
+if isfield(options,'stopCheck'), options.stopCheck(); end
 end
 
 function prepared = prepareModels(models, first, dates, nodesMatch)
@@ -137,7 +174,21 @@ for k = 1:numel(models)
 end
 end
 
-function [d, s, velocity, velocityStd, leakage] = combineNode(models, prepared, node, columns, slope)
+function covariances = batchCovariances(models,prepared,nodes)
+%BATCHCOVARIANCES Propagate independently at each requested node.
+covariances = cell(numel(models),numel(nodes));
+for k = 1:numel(models)
+    p = prepared{k};
+    selected = find(p.inside(nodes) & all(isfinite(p.los(nodes,:)),2) & ...
+        all(isfinite(p.displacement(nodes,:)),2));
+    if isempty(selected), continue; end
+    operators = arrayfun(@(node) kron(p.temporal,p.spatial(node,:)), ...
+        nodes(selected),'UniformOutput',false);
+    covariances(k,selected) = phase_uncertainty.propagate(models{k}.covariance,operators);
+end
+end
+
+function [d, s, velocity, velocityStd, leakage] = combineNode(prepared, node, columns, slope, covariances)
 %COMBINENODE Resolve one node, retaining its full temporal covariance.
 nEpochs = numel(slope);
 nComponents = numel(columns);
@@ -146,22 +197,13 @@ s = d;
 velocity = NaN(1, nComponents);
 velocityStd = velocity;
 leakage = NaN(nEpochs, 2);
-covariances = cell(numel(models), 1);
-values = zeros(numel(models), nEpochs);
-los = zeros(numel(models), 3);
-available = false(numel(models), 1);
-for k = 1:numel(models)
-    p = prepared{k};
-    if ~p.inside(node) || any(~isfinite(p.los(node, :)))
-        continue
-    end
-    W = kron(p.temporal, p.spatial(node, :));
-    covariances{k} = phase_uncertainty.propagate(models{k}.covariance, W);
-    values(k, :) = p.displacement(node, :);
-    los(k, :) = p.los(node, :);
-    available(k) = all(isfinite(values(k, :)));
+values = zeros(numel(prepared),nEpochs);
+los = zeros(numel(prepared),3);
+indices = find(~cellfun(@isempty,covariances));
+for k = reshape(indices,1,[])
+    values(k,:) = prepared{k}.displacement(node,:);
+    los(k,:) = prepared{k}.los(node,:);
 end
-indices = find(available);
 A = los(indices, columns);
 if numel(indices) < nComponents || rank(A) < nComponents
     return

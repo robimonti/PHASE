@@ -783,7 +783,8 @@ while iter < 2
 
     % Compute the covariance matrix of observations
     xy_obs_all = [grid_t_flt_col, grid_s_flt_col];
-    [C_obs_obs_m, ~, C_vv_m] = compute_C_obs_obs_nugget(xy_obs_all, ...
+    clear Q_ll C_obs_obs_m
+    C_obs_obs_m = compute_C_obs_obs_nugget(xy_obs_all, ...
         mCovF1, c1_t, mCovF2, c1_s, A_noise, master_t_rel);
         % → This updates the covariance for the next iteration
 
@@ -901,6 +902,9 @@ s_obs = xy_obs(:, 2)';
 
 % Calculate weights for stochastic component once
 weights = C_obs_obs \ data_final_clean_col;
+covarianceDiagonal = double(diag(C_obs_obs));
+clear C_obs_obs
+
 
 % 4.4) Divide in batches to avoid RAM limitations
 n_est = size(xy_est, 1);
@@ -936,24 +940,8 @@ for idx = 1:batch_size:n_est
     idx_end = min(idx + batch_size - 1, n_est);
     
     % Extract batch coordinates
-    t_est_batch = xy_est(idx:idx_end, 1);
-    s_est_batch = xy_est(idx:idx_end, 2);
-
-    % 4.4.1) Temporal distance (Tau_t)
-    tau_t_batch = abs(t_est_batch - t_obs); 
-
-    % 4.4.2) Spatial distance (Tau_s)
-    tau_s_batch = abs(s_est_batch - s_obs); 
-
-    % 4.4.3) Evaluate covariance functions
-    Ct_batch = mCovF1(c1_t, tau_t_batch);         
-    Cs_signal_batch = mCovF2(c1_s, tau_s_batch);  
-
-    % 4.4.4) Combine (separable model)
-    C_est_obs_batch = (Ct_batch .* Cs_signal_batch) ./ c1_t(1);
-    
-    % 4.4.5) Add to final array
-    coll_est(idx:idx_end) = C_est_obs_batch * weights;
+    coll_est(idx:idx_end) = phase_model_science.nativePrediction( ...
+        xy_est(idx:idx_end,:),xy_obs,weights,mCovF1,c1_t,mCovF2,c1_s);
 
     % -- progress tracker --
     current_batch = ceil(idx / batch_size);
@@ -965,6 +953,7 @@ for idx = 1:batch_size:n_est
             current_batch, num_batches, fraction * 100, eta_sec);
     end
 end
+
 
 % Reshape stochastic result to [n_s x n_t]
 n_s = length(s_full);
@@ -1032,20 +1021,9 @@ target_s = s_full_0;
 % Source coordinates (valid data used for model)
 % t_obs, s_obs are already defined in Step 4.1
 
-% 4.8.1) Compute stochastic component on full grid
-% Temporal distance
-tau_t_full = abs(target_t - t_obs); % [np*nt x n_valid_obs]
-
-% Spatial distance
-tau_s_full = abs(target_s - s_obs);
-
-% Evaluate signal covariance (no noise)
-% C_target_source(i,j) = Ct(tau) * Cs(tau)
-C_target_source = (mCovF1(c1_t, tau_t_full) .* mCovF2(c1_s, tau_s_full)) ./ c1_t(1);
-
-% Stochastic prediction: s = C_target_source * weights
-% weights = inv(C_obs_obs) * residuals (calculated in 4.4)
-signal_stoch_full = C_target_source * weights;
+% 4.8.1) Predict on the full observation grid, with bounded kernel buffers.
+signal_stoch_full = phase_model_science.nativePrediction( ...
+    [target_t,target_s],xy_obs,weights,mCovF1,c1_t,mCovF2,c1_s);
 
 % 4.8.2) Compute deterministic component at observation points
 signal_det_full = zeros(size(signal_stoch_full));
@@ -1220,39 +1198,17 @@ if use_nui_var
 end
 
 
-% 5.3) Cholesky decomposition method - batched
-fprintf('\nSolving system for variances in %d batches...\n', num_batches);
+% 5.3) Variance uses double solves and a bounded working set.
+batch_size = max(1,min(50000,floor(192 * 1024^2 / (8 * 8 * numel(t_obs)))));
+num_batches = ceil(n_2D_total / batch_size);
+fprintf('\nSolving system for variances in %d batches...\n',num_batches);
 
-% Attempt standard Cholesky decomposition
-C_obs_obs = double(C_obs_obs);
-[L, p] = chol(C_obs_obs, 'lower');
-
-% If p > 0, the matrix is not Positive Definite (likely due to perfectly overlapping dataset points)
-if p > 0
-    warning('Covariance matrix is not positive definite due to clustered dataset points. Applying numerical stabilization...');
-    
-    % Dynamically add "jitter" to the diagonal until it successfully decomposes
-    jitter = 1e-6 * max(diag(C_obs_obs));
-    max_attempts = 10;
-    success = false;
-    
-    for attempt = 1:max_attempts
-        % Add the jitter factor to the diagonal
-        C_obs_obs(1:size(C_obs_obs,1)+1:end) = C_obs_obs(1:size(C_obs_obs,1)+1:end) + jitter;
-        
-        [L, p] = chol(C_obs_obs, 'lower');
-        if p == 0
-            success = true;
-            fprintf('Stabilization successful after %d attempts (jitter added: %.2e).\n', attempt, jitter);
-            break;
-        end
-        jitter = jitter * 10; % Increase jitter magnitude for next attempt
-    end
-    
-    if ~success
-        error('Failed to stabilize covariance matrix. Check dataset for excessive duplicates or zero-variance signals.');
-    end
-end
+% Reconstruct the same final observation matrix from its fitted kernels and
+% saved diagonal. Large factors spill into temporary full-precision panels.
+recipe = struct('observations',[t_obs(:), s_obs(:)], ...
+    'timeFunction',mCovF1,'timeParameters',c1_t,'spaceFunction',mCovF2, ...
+    'spaceParameters',c1_s,'covarianceDiagonal',covarianceDiagonal);
+[L, covarianceDiagonal, factorCleanup] = phase_uncertainty.factorNative(recipe,true);
 
 % Propagate beta=M*y from the covariance Q_ll actually used for its fit.
 % P_background=M*C_final*M' includes signal/nuisance correlations. The final
@@ -1273,7 +1229,7 @@ C_sig_diag = repmat(c1_s(1), n_2D_total, 1);
 % xy_est is ordered space-fastest, so the t1 slice is rows 1:n_s.
 % If the t1 slice does not fit the RAM budget, its rows are recomputed per batch.
 idx_t1 = (1:n_s)';
-precompute_t1 = (numel(t_obs) * n_s * 8) <= 1024^3;
+precompute_t1 = (numel(t_obs) * n_s * 8) <= 96 * 1024^2;
 if precompute_t1
     [Y_t1, F_t1, G_t1, var_t1] = local_t1_slice_1D(xy_est(idx_t1,:), A_est_2D(idx_t1,:), ...
         t_obs, s_obs, L, Z, P_background, mCovF1, c1_t, mCovF2, c1_s);
@@ -1314,7 +1270,7 @@ for idx = 1:batch_size:n_2D_total
     C_est_obs_2D_batch = (mCovF1(c1_t, tau_t_2D_batch) .* mCovF2(c1_s, tau_s_2D_batch)) ./ c1_t(1);
 
     % 5.3.2) Collocation Weight Term: Y = L \ C_est_obs_2D'
-    Y_batch = L \ C_est_obs_2D_batch'; 
+    Y_batch = phase_uncertainty.solveFactor(L,C_est_obs_2D_batch');
     if cacheTargets
         rows = idx:idx_end;
         keep = covarianceMask(rows);
@@ -1360,7 +1316,7 @@ var_2D_master = C_sig_diag - term_coll_reduction + term_trend_variance;
 % final_signal_shift); zero at t1 by construction
 var_2D = var_2D_master + var_t1(mod((0:n_2D_total-1)', n_s) + 1) - 2 * term_cov_t1;
 var_2D(1:n_s) = 0;
-clear Y_t1 F_t1 G_t1 Yb_t1 Gb_t1
+clear Y_t1 F_t1 G_t1 Yb_t1 Gb_t1 Y_batch C_est_obs_2D_batch L factorCleanup
 
 % Sanity check (round-off)
 var_2D(var_2D < 0) = 0;
@@ -1405,14 +1361,17 @@ final_std_out = final_std;
 % Preserve the full joint error model only when requested by the hub.
 predictionCovariance = struct();
 if nargout >= 8
-    covarianceObservations = [t_obs(:), s_obs(:)];
     predictionCovariance = phase_uncertainty.nativeCollocation( ...
         xy_est(covarianceMask, :), A_est_2D(covarianceMask, :), ...
-        covarianceObservations, L, Z, P_background, mCovF1, c1_t, ...
+        recipe.observations, [], Z, P_background, mCovF1, c1_t, ...
         mCovF2, c1_s, size(final_std_out, 1));
     if cacheTargets
         predictionCovariance = rmfield(predictionCovariance,{'factor','observations'});
         predictionCovariance.whitenedTargets = whitenedTargets;
+    else
+        predictionCovariance = rmfield(predictionCovariance,'factor');
+        predictionCovariance.schema = 2;
+        predictionCovariance.covarianceDiagonal = covarianceDiagonal;
     end
 end
 
@@ -1567,7 +1526,7 @@ function [Y1, F1, G1, var1] = local_t1_slice_1D(xy1, A1, t_obs, s_obs, L, Z, P_b
 %LOCAL_T1_SLICE_1D Collocation and trend terms of the prediction error at the first-epoch
 % nodes xy1 = [t, s], used to re-reference the variance to t1.
 C1 = (mCovF1(c1_t, abs(xy1(:,1) - t_obs)) .* mCovF2(c1_s, abs(xy1(:,2) - s_obs))) ./ c1_t(1);
-Y1 = L \ C1';
+Y1 = phase_uncertainty.solveFactor(L,C1');
 F1 = A1 - (Y1' * Z);
 G1 = F1 * P_background;
 var1 = c1_s(1) - sum(Y1.^2, 1)' + sum(G1 .* F1, 2);

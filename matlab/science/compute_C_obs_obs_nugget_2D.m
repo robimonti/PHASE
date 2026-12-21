@@ -28,10 +28,10 @@ x_vec = xy_obs(:, 2);
 y_vec = xy_obs(:, 3);
 
 % Pre-allocation
-C_obs_obs = zeros(n_obs, n_obs, 'single');
+C_obs_obs_fin = zeros(n_obs, n_obs, 'single');
 
 % 2. Calculate Distance Matrices (Chunking)
-blockSize = 2000; 
+blockSize = max(1,min(2000,floor(192 * 1024^2 / (8 * 8 * n_obs))));
 
 for i = 1:blockSize:n_obs
     idx_end = min(i + blockSize - 1, n_obs);
@@ -54,9 +54,9 @@ for i = 1:blockSize:n_obs
     
     % Insert data in pre-allocated matrix
     if c1_t(1) ~= 0
-        C_obs_obs(row_idx, :) = single((Ct_mat_block .* Cs_mat_block) ./ c1_t(1));
+        C_obs_obs_fin(row_idx, :) = single((Ct_mat_block .* Cs_mat_block) ./ c1_t(1));
     else
-        C_obs_obs(row_idx, :) = 0;
+        C_obs_obs_fin(row_idx, :) = 0;
     end
 end
 
@@ -75,10 +75,14 @@ if any(idx_master)
 end
 
 % Create diagonal matrix
-Cvv_obs = spdiags(diag_noise, 0, n_obs, n_obs);
+if nargout >= 3
+    Cvv_obs = spdiags(diag_noise, 0, n_obs, n_obs);
+end
 
 % 6. Final Sum
-C_obs_obs_fin = C_obs_obs;
+if nargout >= 2
+    C_obs_obs = C_obs_obs_fin;
+end
 idx_diag = 1:(n_obs+1):(n_obs^2);
 C_obs_obs_fin(idx_diag) = C_obs_obs_fin(idx_diag) + diag_noise';
 
