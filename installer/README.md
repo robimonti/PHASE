@@ -73,6 +73,11 @@ The wizard states whether the DMG contains the PHASE engine alone or also instal
 
 The macOS and Linux packages carry the PHASE code from build time. GitHub release assets use the corresponding tag.
 
+Before creating a release tag, set the `version` in the root `CITATION.cff`
+to the release number and validate it with `cffconvert --validate`.
+Keep the concept DOI in the citation file. Once Zenodo archives the release,
+use the version DOI when citing that specific release. [Zenodo citation file documentation](https://help.zenodo.org/docs/vcs/describe-software/citation-file/)
+
 On macOS, Windows and Linux, PHASE limits the cache and parallelism when starting SNAP GPT based on available RAM and the configured Java heap. For example, on an 8 GB Mac with a 5 GB GPT heap, `-c 26G -q 8` becomes `-c 512M -q 2 -x`. The effective settings appear in the Run monitor. After a memory error at Step 3, keep the outputs of Steps 1–2 and resume with **First preprocessing step = 3**. On a machine with 8 GB of RAM, pipeline completion also depends on the acquisition and AOI sizes.
 
 ### Update from the hub
