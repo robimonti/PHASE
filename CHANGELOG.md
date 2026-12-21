@@ -1,6 +1,11 @@
 # Changelog
 
-## Unreleased — v7.6.2
+## Unreleased — v7.6.3
+
+- **Update restart on Windows.** Updating with no project open no longer fails with "argument --project: expected one argument". The option is now sent only when a project is open.
+- **README.** The DOI badge points to the Zenodo record of all versions instead of v4.0.1.
+
+## v7.6.2 — 2026-12-18
 
 - **Multi-track projects.** The hub follows the active track from the SNAP stack to its PSI dataset and latest displacement export. The run monitor offers a button to move to the next module. Model inputs with calendar dates set the reference date automatically.
 - **AOI and grid.** Preprocessing can copy the bounds of another project or track. Modeling preserves drawn polygons, records the effective AOI with each output, checks imported coverage and reports differences when combining models.
