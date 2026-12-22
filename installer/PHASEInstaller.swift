@@ -371,7 +371,7 @@ private struct InstallerView: View {
             }
             Spacer()
             VStack(alignment: .leading, spacing: 2) {
-                Text("PHASE v7.6.3 preview").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.muted)
+                Text("PHASE v7.6.4 preview").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.muted)
                 Text("By Roberto Monti and pyccino").font(.system(size: 11)).foregroundStyle(Theme.faint)
             }.padding(.horizontal, 10)
         }

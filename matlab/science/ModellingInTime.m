@@ -33,7 +33,7 @@ function [obs_p1, obs_p2, obs_p3, obs_p4, obs_p5] = ModellingInTime(...
 %   max_period_days  - Longest Fourier period retained, in days (default: 548).
 %                      Longer periods complete too few cycles to be separated
 %                      from the trend and are left to the spline stage.
-%   min_coll_snr     - Minimum residual signal-to-noise ratio for collocation (default: 100.10).
+%   min_coll_snr     - Minimum residual signal-to-noise ratio for collocation (default: 0.10).
 %   min_coll_corr_samples - Minimum correlation length, in median sampling intervals (default: 1.5).
 %   spline_min_knot_intervals - Minimum knot spacing in median sampling intervals (default: 2).
 %   spline_max_fraction - Maximum spline count as a fraction of observations (default: 0.49).
@@ -112,7 +112,7 @@ addParameter(p, 'lambda_manual', 1, @(x) isscalar(x) && x > 0);
 addParameter(p, 'coll_step_est', 6, @(x) isscalar(x) && x > 0);
 addParameter(p, 'min_period_days', 365.25, @(x) isscalar(x) && x > 0);
 addParameter(p, 'max_period_days', 548, @(x) isscalar(x) && x > 0);
-addParameter(p, 'min_coll_snr', 100.10, @(x) isscalar(x) && x > 0);
+addParameter(p, 'min_coll_snr', 0.10, @(x) isscalar(x) && x > 0);
 addParameter(p, 'min_coll_corr_samples', 1.5, @(x) isscalar(x) && x >= 1);
 addParameter(p, 'spline_min_knot_intervals', 2, @(x) isscalar(x) && x >= 2);
 addParameter(p, 'spline_max_fraction', 0.49, @(x) isscalar(x) && x > 0 && x < 0.5);

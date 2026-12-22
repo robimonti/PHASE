@@ -1,5 +1,10 @@
 # Changelog
 
+## v7.6.4 — 2026-12-22
+
+- **Temporal collocation threshold.** The default minimum signal-to-noise ratio for collocation in the temporal model is 0.10 again. Since 2026-07-31 it was 100.10, so the collocation stage almost never ran with the automatic setting. Temporal results can change for PS whose spline residuals still contain a correlated signal; projects with a manual threshold keep their value. Spatio-temporal models are not affected.
+- **Citation metadata.** `CITATION.cff` lists the authors, ORCIDs and title used by Zenodo and GitHub.
+
 ## v7.6.3 — 2026-12-21
 
 - **Update restart on Windows.** Updating with no project open no longer fails with "argument --project: expected one argument". The option is now sent only when a project is open.

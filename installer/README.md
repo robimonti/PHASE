@@ -65,13 +65,18 @@ The wizard states whether the DMG contains the PHASE engine alone or also instal
 
 ### Graphical installers
 
-- **Asset names.** Released installers use `PHASE-Installer-<tag>-<system>-<architecture>.<extension>`, for example `PHASE-Installer-v7.6.3-windows-x64.exe`, `PHASE-Installer-v7.6.3-macos-arm64.dmg`, and `PHASE-Installer-v7.6.3-linux-x86_64.AppImage`. CI names the EXE and AppImage. The macOS builder uses this name when `--output` specifies a directory or is omitted. For a tagged build it requires the matching filename.
+- **Asset names.** Released installers use `PHASE-Installer-<tag>-<system>-<architecture>.<extension>`, for example `PHASE-Installer-v7.6.4-windows-x64.exe`, `PHASE-Installer-v7.6.4-macos-arm64.dmg`, and `PHASE-Installer-v7.6.4-linux-x86_64.AppImage`. CI names the EXE and AppImage. The macOS builder uses this name when `--output` specifies a directory or is omitted. For a tagged build it requires the matching filename.
 - **Windows.** Compile `install-phase.exe` on Windows with `compile-to-exe.ps1`. The wizard downloads supported Windows dependencies and creates `PHASE.lnk` on the desktop and in the installed folder using the converted `PHASE.ico` logo. MATLAB and its license are external prerequisites. The PHASE 7 wizard has been tested on Windows. Verify the installer for the release tag before publishing. The **Build PHASE 7 Windows test installer** workflow embeds the selected development branch in a test EXE. The GitHub artifact ZIP contains the EXE, which users can run directly.
 - **Installer logos.** The EXE and DMG use `installer/installer-logo.png`, a cropped 720 px image without EXIF or a color profile. Linux window icons use `installer/installer-icon.png` (256 px). Regenerate both if `ui/images/PHASE_logo.png` changes. WPF may fail to display the original PNG with EXIF metadata.
 - **macOS Apple Silicon.** Build with `python3 installer/build-macos-dmg.py --output /path/to/folder/`. The DMG contains a seven-step SwiftUI wizard and the PHASE engine. It creates `~/Applications/PHASE.app` with the PHASE icon. MATLAB, SNAP and Python 3.10+ with `venv` are external prerequisites. The build host needs Xcode's Swift toolchain. Use `--sign-identity` and `--notary-profile` with configured Apple Developer ID credentials for a signed and notarized distribution. When Gatekeeper blocks the public DMG, use **System Settings → Privacy & Security → Open Anyway** after the first blocked launch. Keep Gatekeeper enabled. The bundled StaMPS runtime contains ten separate executables, including `snaphu`, `triangle`, `gawk`, and seven helpers. The installer offers an opt-in to authorize those tools after verifying their SHA-256 hashes. The opt-in is off by default. macOS may ask for individual approval on the first PSI run.
 - **Linux.** Build on Linux x86_64 or aarch64 with `appimagetool` using `python3 installer/build-linux-appimage.py --output /path/PHASE-Installer-<tag>-linux-x86_64.AppImage`. It presents a `zenity` or `kdialog` interface and installs the engine in the user profile. It requires Python 3 with `venv`, MATLAB, SNAP and the native dependencies above. The installer prepares StaMPS and TRAIN. A guided Linux installer and PSI pipeline test remains pending.
 
 The macOS and Linux packages carry the PHASE code from build time. GitHub release assets use the corresponding tag.
+
+Before creating a release tag, set the `version` in the root `CITATION.cff`
+to the release number and validate it with `cffconvert --validate`.
+Keep the concept DOI in the citation file. Once Zenodo archives the release,
+use the version DOI when citing that specific release. [Zenodo citation file documentation](https://help.zenodo.org/docs/vcs/describe-software/citation-file/)
 
 On macOS, Windows and Linux, PHASE limits the cache and parallelism when starting SNAP GPT based on available RAM and the configured Java heap. For example, on an 8 GB Mac with a 5 GB GPT heap, `-c 26G -q 8` becomes `-c 512M -q 2 -x`. The effective settings appear in the Run monitor. After a memory error at Step 3, keep the outputs of Steps 1–2 and resume with **First preprocessing step = 3**. On a machine with 8 GB of RAM, pipeline completion also depends on the acquisition and AOI sizes.
 
@@ -82,7 +87,7 @@ On macOS, Windows and Linux, PHASE limits the cache and parallelism when startin
 To build the engine asset from a release checkout, run the following command.
 
 ```bash
-python3 installer/build-update-package.py --tag v7.6.3 \
+python3 installer/build-update-package.py --tag v7.6.4 \
   --output /path/outside/repository/phase7-engine.zip
 ```
 
@@ -132,14 +137,14 @@ powershell -ExecutionPolicy Bypass -File install-phase.ps1 -DryRun
 2. To include SNAP, put its installer in `.\installers\esa-snap_sentinel_windows-13.0.0.exe` next to the PHASE executable. Package both in one ZIP.
 
    ```text
-   phase-installer-v7.6.3\
+   phase-installer-v7.6.4\
    ├── install-phase.exe
    └── installers\
        └── esa-snap_sentinel_windows-13.0.0.exe               # ~500 MB
    ```
 
    ```powershell
-   Compress-Archive -Path phase-installer-v7.6.3 -DestinationPath phase-installer-v7.6.3.zip
+   Compress-Archive -Path phase-installer-v7.6.4 -DestinationPath phase-installer-v7.6.4.zip
    ```
 
    The user extracts the ZIP and opens `install-phase.exe`.
