@@ -26,7 +26,7 @@ end
 if length(tauGrid) < 4
     % Fallback: Simple fit if not enough points for the robust procedure
     model_func = @(c, tau) c(1) .* exp(-c(2) .* tau.^2);
-    coeffs = [max(eCovF); 1e-5]; 
+    coeffs = covarianceFallback(tauGrid,eCovF,Cecf,@(c,h) c(1).*exp(-c(2).*h.^2),2);
     return;
 end
 
@@ -91,7 +91,7 @@ idx_use_end = min(idx_end, curr_len);
 
 if idx_in > idx_use_end
      % Not enough data after trimming
-     coeffs = [max(eCovF); 1e-5]; return;
+     coeffs = covarianceFallback(tauGrid,eCovF,Cecf,@(c,h) c(1).*exp(-c(2).*h.^2),2); return;
 end
 
 tau = tauGrid_w(idx_in:idx_use_end);
@@ -151,7 +151,7 @@ end
 
 % If polyfit failed or no data left, return default
 if isempty(p_eCov)
-     coeffs = [max(eCovF); 1e-5]; return;
+     coeffs = covarianceFallback(tauGrid,eCovF,Cecf,@(c,h) c(1).*exp(-c(2).*h.^2),2); return;
 end
 
 % evaluate the smoothed covariance in all sampling distances

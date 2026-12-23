@@ -10,6 +10,7 @@ import subprocess
 import shlex
 import time
 from phase_subprocess import live_popen
+from phase_sentinel_swaths import explain_failure
 from phase_dem import prepare_external_dem
 from xml.sax.saxutils import escape
 
@@ -181,7 +182,10 @@ if COH_FLAG == 0:
             out_file.write('[' + str(k) + '] Finished process in ' + str(timeDelta) + ' seconds.\n')
 
             if process.returncode != 0:
-                message = 'Error terrain correction ' + str(tail)
+                # Coherence and LIA maps are optional: StaMPS does not use them.
+                cause, action = explain_failure(stdout.decode('utf-8', errors='replace'), process.returncode)
+                message = f'WARNING: no coherence or LIA map for {tail}: {cause}. {action}\n'
+                print(message)
                 err_file.write(message)
             else:
                 message = 'Terrain correction for coherence and lia, ' + str(tail) + ' successfully completed.\n'

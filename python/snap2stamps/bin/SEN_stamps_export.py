@@ -11,6 +11,7 @@ Roberto Monti.
 
 import os
 from phase_subprocess import live_popen
+from phase_sentinel_swaths import Failures
 from pathlib import Path
 import sys
 import glob
@@ -144,6 +145,7 @@ print(message)
 out_file.write(message)
 print(bar_message)
 out_file.write(bar_message)
+failures = Failures('StaMPS export', out_file)
 k=0
 for dimfile in glob.iglob(coregfolder + '/*.dim'):
     head, tail = os.path.split(os.path.join(coregfolder, dimfile))
@@ -173,13 +175,13 @@ for dimfile in glob.iglob(coregfolder + '/*.dim'):
         print(('['+str(k)+'] Finished process in '+str(timeDelta)+' seconds.'))
         out_file.write('['+str(k)+'] Finished process in '+str(timeDelta)+' seconds.\n')
         if process.returncode != 0 :
-           message='Error exporting '+str(tail)+'\n'
-           err_file.write(message)
+           failures.add(tail, stdout.decode('utf-8', errors='replace'), process.returncode)
         else:
            message='Stamps export of '+str(tail)+' successfully completed.\n'
            print(message)
            out_file.write(message)
            print(bar_message)
            out_file.write(bar_message)
+failures.finish()
 out_file.close()
 err_file.close()

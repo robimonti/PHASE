@@ -57,7 +57,7 @@ function covariance = collocationCovariance(state, support, W)
 %   The background covariance belongs to the actual preceding estimator.
 q = state.coordinates(support, :);
 if strcmp(state.kind, 'nativeSTC')
-    if ~isfield(state,'whitenedTargets')
+    if ~isfield(state,'whitenedTargets') && ~isfield(state,'separable')
         cross = signalCovariance(state, q, state.observations);
     end
     prior = signalCovariance(state, q, q);
@@ -73,6 +73,8 @@ else
 end
 if isfield(state,'whitenedTargets')
     Y = state.whitenedTargets(:,support) * W';
+elseif isfield(state,'separable')
+    Y = phase_model_science.separableTargets(state.separable, q, W);
 else
     Y = state.factor \ (W * cross)';
 end

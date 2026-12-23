@@ -1,8 +1,12 @@
-# PHASE v7.6.4
+# PHASE v7.6.5
 
-- **Temporal collocation threshold.** The default minimum signal-to-noise ratio for collocation in the temporal model is 0.10 again. It had been 100.10 since 2026-07-31, so with the automatic setting the collocation stage almost never ran.
-- **Citation metadata.** The repository includes a `CITATION.cff` file with the authors and title of the software.
+- **Spatial covariance step.** The automatic distance step of the 2D spatio-temporal collocation (STC) model is now computed from the distances between points. It was computed from the map coordinates, so the spatial correlation length was not estimated.
+- **Exact and faster collocation.** The automatic STC models solve the same equations with much less memory.
+- **Update stack.** A guided page adds new Sentinel-1 images to a processed stack and shows what is fixed, what can change and what to run next.
+- **Stack updates with LIA** no longer stop with a missing raster band.
+- **Remaining time and SNAP errors.** Preprocessing shows a realistic time range, and explains failed products and what to do.
+- **DEM-error-only export (v-d)** of the StaMPS time series.
 
-Temporal results can change for PS whose spline residuals still contain a correlated signal. For these PS the reported uncertainty is that of the collocation stage only and can be smaller than before. The synthetic benchmark of the PHASE paper gives the same values as v7.6.3. Spatio-temporal models are unchanged, and projects with a manual threshold keep their value.
+**Repeat 2D STC models run with the automatic distance step.** Displacements change little, but the standard deviations of earlier versions were too small in our tests. Models with a manual step, 1D models and custom models do not need to be repeated.
 
 Existing projects are supported. Select **Check for updates** in the hub or download the installer for your platform. The macOS installer targets Apple Silicon and is ad-hoc signed. MATLAB and ESA SNAP are external prerequisites.

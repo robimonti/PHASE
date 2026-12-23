@@ -4,7 +4,8 @@ function reprojectGeoTiff(filePath, epsgCode, bandIndex)
 %   the geographic or projected GeoTIFF FILEPATH with its reprojection to
 %   EPSGCODE. phase_preprocessing.reprojectGeoTiff(FILEPATH,
 %   EPSGCODE, BANDINDEX) keeps only band BANDINDEX. The file is replaced
-%   only once the new one is complete.
+%   only once the new one is complete. Calling it again on its own result
+%   leaves the file unchanged.
 %
 %   Target pixel centres are inverse-projected and sampled from the source
 %   raster. Processing is blocked by rows to keep large products memory-safe.
@@ -16,7 +17,14 @@ if isempty(sourceRef)
         'GeoTIFF has no usable spatial reference: %s',filePath);
 end
 if ~isempty(bandIndex)
-    if ndims(source) < 3 || size(source,3) < bandIndex
+    % A single band already in the target CRS is the result of an earlier
+    % call (stack update or resumed run): there is nothing left to do.
+    if size(source,3) == 1 && isprop(sourceRef,'ProjectedCRS') && ...
+            ~isempty(sourceRef.ProjectedCRS) && ...
+            isequal(sourceRef.ProjectedCRS,projcrs(double(epsgCode)))
+        return
+    end
+    if size(source,3) < bandIndex
         error('PHASE:MissingRasterBand', ...
             'Band %d is missing from %s.',bandIndex,filePath);
     end

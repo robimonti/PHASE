@@ -12,7 +12,10 @@ import sys
 import glob
 import subprocess
 import time
+import zipfile
 from phase_subprocess import live_popen
+from phase_sentinel_swaths import (
+    NO_OVERLAP, Failures, remove_product, swaths_over_aoi)
 
 inputfile = sys.argv[1]
 
@@ -21,6 +24,7 @@ bar_message='\n#################################################################
 print("############################# STEP 2 ################################\n")
 print("## INPUT PARAMETERS ##")
 try:
+    MASTER = ''
     in_file = open(inputfile, 'r')
     for line in in_file.readlines():
         if "PROJECTFOLDER" in line:
@@ -31,6 +35,8 @@ try:
             SWATHS_STR = line.split('=')[1].strip()
             swaths = [s.strip() for s in SWATHS_STR.split(',')]
             print("\n- SWATHS TO CHECK: \n" + str(swaths))
+        if line.startswith("MASTER="):
+            MASTER = line.split('=')[1].strip()
         if "POLARISATION" in line:
             POLARISATION = line.split('=')[1].strip()
             print("\n- POLARIZATION: \n" + POLARISATION)
@@ -56,6 +62,7 @@ finally:
 # 1. Define the universal AOI Polygon
 polygon = f"POLYGON (({LONMIN} {LATMIN},{LONMAX} {LATMIN},{LONMAX} {LATMAX},{LONMIN} {LATMAX},{LONMIN} {LATMIN}))"
 print(f"\n- USING AOI POLYGON: \n{polygon}")
+box = tuple(float(v) for v in (LONMIN, LATMIN, LONMAX, LATMAX))
 
 #############################################################################
 ########### TOPSAR Splitting (Assembling) and Apply Orbit section ###########
@@ -82,6 +89,14 @@ out_file.write(message)
 print(bar_message)
 out_file.write(bar_message)
 
+failures = Failures('Slave split', out_file)
+
+# Only the subswaths kept for the master can be coregistered.
+master_swaths = [s for s in swaths if glob.glob(
+    os.path.join(os.path.dirname(MASTER), f'*_split_{s}_Orb.dim'))]
+if master_swaths:
+    swaths = master_swaths
+
 k = 0
 for acdatefolder in sorted(os.listdir(slavefolder)):
     k += 1
@@ -99,12 +114,24 @@ for acdatefolder in sorted(os.listdir(slavefolder)):
     if not os.path.exists(splitslavefolder):
         os.makedirs(splitslavefolder)
 
-    # 2. Iterate through each requested swath
+    # 2. Subswaths that can touch the AOI. The others are not an error.
+    try:
+        needed = swaths_over_aoi(files, box, swaths)
+    except (zipfile.BadZipFile, OSError) as error:
+        failures.add(acdatefolder, f'{type(error).__name__}: {error}', 1)
+        continue
     for swath in swaths:
+        if swath not in needed:
+            msg = f"  -> {swath} not needed: it does not cover the AOI.\n"
+            print(msg)
+            out_file.write(msg)
+    completed = []
+
+    for swath in needed:
         outputname = f"{tail[17:25]}_{swath}.dim"
         output_path = os.path.join(splitslavefolder, outputname)
 
-        print(f"  -> Testing intersection for {swath}...")
+        print(f"  -> Splitting {swath}...")
 
         if len(files) == 1:
             graphxml=GRAPH+'/SEN_slave_split_applyorbit.xml'
@@ -130,21 +157,35 @@ for acdatefolder in sorted(os.listdir(slavefolder)):
 
         args = [GPT, graph2run, '-c', CACHE, '-q', CPU]
 
-        process = live_popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        process = live_popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             expected=(NO_OVERLAP, f"  -> {swath} has no burst over the AOI."))
         timeStarted = time.time()
-        stdout = process.communicate()[0].decode('utf-8')
+        stdout = process.communicate()[0].decode('utf-8', errors='replace')
         timeDelta = time.time() - timeStarted
 
-        # 3. Graceful error handling for empty intersections
-        if process.returncode != 0:
-            msg = f"  -> Note: {swath} skipped or failed (Likely no spatial intersection with AOI). Exec time: {timeDelta:.2f}s\n"
-            print(msg)
-            out_file.write(msg)
-        else:
+        # 3. No burst over the AOI is a normal outcome; anything else is an error
+        if process.returncode == 0:
+            completed.append(swath)
             msg = f"  -> Success: Split slave {swath} completed in {timeDelta:.2f}s.\n"
-            print(msg)
-            out_file.write(msg)
+        elif NO_OVERLAP.search(stdout):
+            remove_product(output_path)
+            msg = f"  -> {swath} not needed: it does not cover the AOI.\n"
+        else:
+            remove_product(output_path)
+            failures.add(f'{acdatefolder} {swath}', stdout, process.returncode)
+            continue
+        print(msg)
+        out_file.write(msg)
+
+    missing = [s for s in swaths if s not in completed]
+    if master_swaths and missing and not any(i[0].startswith(acdatefolder) for i in failures.items):
+        msg = (f"  -> WARNING: {acdatefolder} does not cover the AOI in {', '.join(missing)}, "
+               "used by the master. " + ("That part of the AOI will be empty for this date.\n"
+               if completed else "This date will be left out of the stack.\n"))
+        print(msg)
+        out_file.write(msg)
 
 print(bar_message)
 out_file.write(bar_message)
+failures.finish()
 out_file.close()

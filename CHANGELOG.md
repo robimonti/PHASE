@@ -1,7 +1,13 @@
 # Changelog
 
-## Unreleased
+## v7.6.5 — unreleased
 
+- **Spatial covariance step.** With the automatic setting, the distance step of the empirical spatial covariance in the 2D spatio-temporal model was computed from the map coordinates instead of the distances between points: over a small area it was thousands of kilometres, so all the pairs fell in one bin and the spatial correlation length was not estimated. The step now follows the spacing and the extent of the points. When a covariance curve has too few bins for the full fit, PHASE fits the kernel to the available bins instead of using a fixed decay. Displacements change little; **standard deviations of 2D collocation (STC) models with the automatic step change**. Models with a manual step, 1D models and custom models are not affected by the step error.
+- **Exact and faster collocation.** The automatic STC models (1D and 2D) solve the covariance system through its separate time and space factors. The result is the same as with the full matrix (differences below 0.001 mm), but memory no longer grows with the square of the observations. Custom models still use the full matrix. Set `PHASE_STC_SOLVER=dense` to use the full matrix in the automatic models too.
+- **Update stack.** A new page in Preprocessing guides the update of a processed Sentinel-1 stack: current stack, new images with the reason why an image cannot be used, settings fixed by the stack, settings that can change, products that are recomputed, and the next steps in StaMPS and Modeling. The update always uses the DEMs, polarisation, AOI and optional products of the stack. It replaces the "Update an existing processed stack" switch. PHASE can restore a stack after an interrupted update and finish a run that failed in its last steps. Start preprocessing asks for confirmation before it replaces a processed stack.
+- **LIA in stack updates.** Updating a stack with local incidence angle rasters no longer stops with `PHASE:MissingRasterBand`.
+- **Remaining time.** Preprocessing estimates the remaining time from the measured duration of each step, and from earlier runs on the same computer, and shows it as a range.
+- **SNAP errors.** Subswaths outside the AOI are skipped and reported as not needed. Failed products are listed at the end of the step with the cause and what to do, and the run stops there instead of continuing with an incomplete stack.
 - **DEM-error-only export (v-d).** PHASE StaMPS can export displacement time series with only the DEM error removed, keeping orbit ramps and atmosphere. StaMPS subtracts the master phase twice in these series, which adds a jump at the master date; PHASE removes the second subtraction. Velocities are unchanged.
 - **Single-image downloads.** Downloading or retrying exactly one image no longer stops with "The download manifest contains no files." A satellite map request for a single tile had the same problem and is fixed too.
 

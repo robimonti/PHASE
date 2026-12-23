@@ -55,6 +55,9 @@ end
 processCleanup = onCleanup(@() clearActiveProcess(engine)); %#ok<NASGU>
 readerCleanup = onCleanup(@() closeReader(reader)); %#ok<NASGU>
 
+clock = [];
+if isprop(engine,'Clock') && lastStep > 1, clock = engine.Clock; end
+if ~isempty(clock), clock.beginCommand(firstStep,lastStep); end
 currentProgress = rangeStart;
 currentPhase = phase;
 currentStep = [];
@@ -71,6 +74,7 @@ while process.isAlive() || reader.ready()
         if ~isempty(step)
             currentStep = step;
             totalItems = stageItemTotal(engine,step);
+            if ~isempty(clock), clock.beginStep(step,stepLoad(engine,step,totalItems)); end
             stepCount = max(1,lastStep-firstStep+1);
             fraction = max(0,min(1,(step-firstStep)/stepCount));
             currentProgress = max(currentProgress, ...
@@ -84,6 +88,7 @@ while process.isAlive() || reader.ready()
         elseif ~isempty(currentStep) && lastStep > 1
             [itemIndex,itemName] = parseItem(line);
             if ~isempty(itemIndex)
+                if ~isempty(clock), clock.beginItem(itemIndex); end
                 totalItems = max(totalItems,itemIndex);
                 stepCount = max(1,lastStep-firstStep+1);
                 fraction = (currentStep-firstStep + ...
@@ -130,6 +135,7 @@ if status ~= 0
         phase,status,durationText(elapsed),newline,lastUsefulOutput(outputLines));
 end
 
+if ~isempty(clock), clock.finish(); end
 notifyProgress(engine,rangeEnd,[phase ' completed'],false);
 engine.updateOutput(sprintf('%s completed in %s.',phase,durationText(elapsed)));
 end
@@ -177,7 +183,7 @@ function [index,name] = parseItem(line)
 %PARSEITEM Item number and date of a '[k] Processing ...' line, or [].
 index = []; name = '';
 token = regexp(strtrim(line), ...
-    '^\[(\d+)\]\s+(?:Folder:|Processing Master|Processing slave file:|Processing interferogram file:|Exporting pair:)', ...
+    '^\[(\d+)\]\s+(?:Folder|Processing Master|Processing slave file|Processing interferogram file|Exporting pair)\s*:?', ...
     'tokens','once','ignorecase');
 if isempty(token), return; end
 index = str2double(token{1});
@@ -227,6 +233,14 @@ switch step
         total = numel(dir(fullfile(root,'coreg','*.dim')));
     case 6
         total = numel(dir(fullfile(root,'ifg','*.dim')));
+end
+end
+
+function load = stepLoad(engine,step,total)
+%STEPLOAD Images that set the duration of a step (steps 1 and 5 print no count).
+load = total;
+if step == 5
+    load = numel(dir(fullfile(phase_preprocessing.dataFolder(engine.ProjectRoot),'coreg','*.dim')));
 end
 end
 

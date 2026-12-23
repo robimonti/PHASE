@@ -15,7 +15,8 @@ slavesFolder = fullfile(phase_preprocessing.dataFolder(rootDir), 'slaves');
 senFiles = dir(fullfile(slavesFolder, '**', '*.zip'));
 for k = 1:numel(senFiles)
     try
-        coords = sentinelFootprint(fullfile(senFiles(k).folder, senFiles(k).name));
+        info = phase_preprocessing.sentinelImageInfo(fullfile(senFiles(k).folder, senFiles(k).name));
+        coords = info.footprint;
         if size(coords, 1) < 3, continue; end
         item = template; item.id = ['sen-' num2str(k)];
         item.name = senFiles(k).name; item.source = 'Local Sentinel-1';
@@ -43,31 +44,4 @@ for k = 1:numel(cskFiles)
     catch
     end
 end
-end
-
-function coords = sentinelFootprint(pathValue)
-%SENTINELFOOTPRINT Footprint polygon read from the manifest.safe in a ZIP.
-coords = zeros(0, 2);
-zipObj = java.util.zip.ZipFile(pathValue);
-cleanup = onCleanup(@() zipObj.close()); %#ok<NASGU>
-entries = zipObj.entries(); manifest = '';
-while entries.hasMoreElements()
-    entry = entries.nextElement();
-    if endsWith(char(entry.getName()), 'manifest.safe')
-        stream = zipObj.getInputStream(entry);
-        scanner = java.util.Scanner(stream).useDelimiter('\A');
-        scannerCleanup = onCleanup(@() scanner.close()); %#ok<NASGU>
-        if scanner.hasNext(), manifest = char(scanner.next()); end
-        break
-    end
-end
-token = regexp(manifest, '<gml:coordinates>([^<]+)</gml:coordinates>', 'tokens', 'once');
-if isempty(token), return; end
-pairs = strsplit(strtrim(token{1}));
-coords = zeros(numel(pairs), 2);
-for k = 1:numel(pairs)
-    latLon = strsplit(pairs{k}, ',');
-    coords(k,:) = [str2double(latLon{2}), str2double(latLon{1})];
-end
-if ~isequal(coords(1,:), coords(end,:)), coords(end+1,:) = coords(1,:); end
 end

@@ -20,6 +20,8 @@ classdef ProcessingEngine < handle
         StopFlag = false           % Set by the interface to stop the run
         RunLogPath = ''            % Log file of the current run
         ActiveProcess = []         % java.lang.Process of the running step
+        Clock = []                 % phase_preprocessing.RunClock of the run, or []
+        UpdateSkip = {}            % Images left out of a stack update (full paths)
         GenerateCoherence = true   % Keep terrain-corrected coherence
         GenerateLia = true         % Keep the local incidence angle
         constellation = "SEN"      % "SEN" (Sentinel-1) or "CSK" (COSMO-SkyMed)
@@ -107,6 +109,7 @@ classdef ProcessingEngine < handle
 
         function dateList = getSENRootZipDates(app, projectFolder)
             %GETSENROOTZIPDATES Dates of the new Sentinel-1 images of an update.
+            %   The images in UpdateSkip are ignored.
             %   Returns the dates of the ZIP files directly in 'slaves' and of the date
             %   folders of 'slaves' whose coreg/ifg products do not exist yet.
             dateList = {};
@@ -114,6 +117,7 @@ classdef ProcessingEngine < handle
             rootZips = dir(fullfile(slavesFolder, '*.zip'));
 
             for k = 1:numel(rootZips)
+                if app.isUpdateSkipped(rootZips(k)), continue; end
                 dateText = app.parseSENDateFromFilename(rootZips(k).name);
                 if ~isempty(dateText)
                     dateList{end + 1} = dateText; %#ok<AGROW>
@@ -128,6 +132,7 @@ classdef ProcessingEngine < handle
                 end
 
                 folderZips = dir(fullfile(dateDirs(k).folder, dateText, '*.zip'));
+                folderZips = folderZips(~arrayfun(@(item) app.isUpdateSkipped(item), folderZips));
                 if ~isempty(folderZips) && ~app.hasSENProcessedSlaveDate(projectFolder, dateText)
                     dateList{end + 1} = dateText; %#ok<AGROW>
                 end
@@ -137,12 +142,13 @@ classdef ProcessingEngine < handle
         end
 
         function isProcessed = hasSENProcessedSlaveDate(app, projectFolder, dateText)
-            %HASSENPROCESSEDSLAVEDATE True if coreg and ifg products exist for DATETEXT.
-            % Coregistration and interferogram products are the non-optional
-            % slave outputs used to mark a date as already processed.
-            coregFiles = dir(fullfile(projectFolder, 'coreg', ['*_' dateText '.dim']));
-            ifgFiles = dir(fullfile(projectFolder, 'ifg', ['*_' dateText '.dim']));
-            isProcessed = ~isempty(coregFiles) && ~isempty(ifgFiles);
+            %HASSENPROCESSEDSLAVEDATE True if DATETEXT is already in the stack.
+            isProcessed = ismember(dateText, phase_preprocessing.processedDates(projectFolder));
+        end
+
+        function skipped = isUpdateSkipped(app, item)
+            %ISUPDATESKIPPED True if the file ITEM (from dir) is in UpdateSkip.
+            skipped = ismember(fullfile(item.folder, item.name), app.UpdateSkip);
         end
 
         %% Stack update workspace (Sentinel-1)
@@ -153,7 +159,8 @@ classdef ProcessingEngine < handle
         function hiddenPaths = isolateSENUpdateWorkspace(app, projectFolder, updateDates)
             %ISOLATESENUPDATEWORKSPACE Hide the products of dates not being updated.
             %   Moves the slaves and split date folders and the coreg/ifg products
-            %   that do not belong to UPDATEDATES. Returns the moved paths; on error
+            %   that do not belong to UPDATEDATES, and the images in UpdateSkip.
+            %   Returns the moved paths; on error
             %   everything is restored.
             hiddenPaths = struct('original', {}, 'hidden', {});
             timestamp = char(datetime('now', 'Format', 'yyyyMMdd_HHmmss_SSS'));
@@ -162,6 +169,13 @@ classdef ProcessingEngine < handle
             try
                 slavesFolder = fullfile(projectFolder, 'slaves');
                 hiddenPaths = app.hideDateDirectoriesExcept(hiddenPaths, slavesFolder, hiddenRoot, 'slaves', updateDates);
+
+                for k = 1:numel(app.UpdateSkip)
+                    relativePath = extractAfter(app.UpdateSkip{k}, [projectFolder filesep]);
+                    if ~isempty(relativePath)
+                        hiddenPaths = app.hideSENUpdatePath(hiddenPaths, app.UpdateSkip{k}, hiddenRoot, relativePath);
+                    end
+                end
 
                 splitFolder = fullfile(projectFolder, 'split');
                 hiddenPaths = app.hideDateDirectoriesExcept(hiddenPaths, splitFolder, hiddenRoot, 'split', updateDates);
@@ -264,46 +278,22 @@ classdef ProcessingEngine < handle
                             movefile(childHidden, childOriginal);
                         end
                     end
-                    if isempty(dir(fullfile(hiddenPath, '*')))
-                        rmdir(hiddenPath);
-                    end
                 end
             end
             app.cleanupSENUpdateHiddenRoots(hiddenPaths);
         end
 
         function cleanupSENUpdateHiddenRoots(app, hiddenPaths)
-            %CLEANUPSENUPDATEHIDDENROOTS Delete the _update_hidden folders once empty.
-            if isempty(hiddenPaths)
-                return;
-            end
-
-            for k = 1:numel(hiddenPaths)
-                hiddenPath = hiddenPaths(k).hidden;
-                if exist(hiddenPath, 'file') == 2 || exist(hiddenPath, 'dir') == 7
-                    return;
-                end
-            end
-
-            hiddenRoots = {};
-            for k = 1:numel(hiddenPaths)
-                hiddenPath = hiddenPaths(k).hidden;
-                parts = strsplit(hiddenPath, filesep);
-                idx = find(strcmp(parts, '_update_hidden'), 1, 'first');
-                if ~isempty(idx)
-                    hiddenRoots{end + 1} = fullfile(parts{1:idx}); %#ok<AGROW>
-                end
-            end
-            hiddenRoots = unique(hiddenRoots);
-
-            for k = 1:numel(hiddenRoots)
-                hiddenRoot = hiddenRoots{k};
-                if exist(hiddenRoot, 'dir') == 7
-                    try
-                        rmdir(hiddenRoot, 's');
-                    catch ME
-                        updateOutput(app, sprintf('Warning: could not remove temporary update folder %s: %s', hiddenRoot, ME.message));
-                    end
+            %CLEANUPSENUPDATEHIDDENROOTS Delete _update_hidden when it holds no files.
+            roots = unique(regexprep({hiddenPaths.hidden}, '([\\/]_update_hidden)[\\/].*$', '$1'));
+            for k = 1:numel(roots)
+                if exist(roots{k}, 'dir') ~= 7, continue; end
+                left = dir(fullfile(roots{k}, '**', '*'));
+                if ~all([left.isdir]), continue; end
+                try
+                    rmdir(roots{k}, 's');
+                catch ME
+                    updateOutput(app, sprintf('Warning: could not remove temporary update folder %s: %s', roots{k}, ME.message));
                 end
             end
         end

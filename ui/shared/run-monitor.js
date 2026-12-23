@@ -46,6 +46,21 @@ const PhaseRunMonitor = (() => {
     return `${seconds}s`;
   }
 
+  /** Remaining time as an honest range: "12–20 min", "2 h 10 min – 3 h". */
+  function remaining(low, high) {
+    const step = high < 600 ? 1 : high < 3600 ? 5 : high < 21600 ? 10 : 30;
+    const from = Math.floor(low / 60 / step) * step;
+    const to = Math.max(1, Math.ceil(high / 60 / step) * step);
+    const text = minutes => {
+      const hours = Math.floor(minutes / 60);
+      const rest = minutes % 60;
+      return hours ? `${hours} h${rest ? ` ${rest} min` : ""}` : `${minutes} min`;
+    };
+    if (from <= 0) return to <= 1 ? "Less than 1 min" : `Up to ${text(to)}`;
+    if (from === to) return `About ${text(to)}`;
+    return to < 60 ? `${from}–${to} min` : `${text(from)} – ${text(to)}`;
+  }
+
   const STATE_TEXT = {
     running: { badge: "Running", title: "Processing" },
     success: { badge: "Completed", title: "Processing completed" },
@@ -128,7 +143,11 @@ const PhaseRunMonitor = (() => {
       const eta = Number(info.etaSeconds);
       const showEta = status === "running" && info.etaSeconds !== undefined;
       nodes.etaBlock?.classList.toggle("hidden", !showEta);
-      if (nodes.eta) nodes.eta.textContent = Number.isFinite(eta) && eta >= 0 ? duration(eta) : "Estimating…";
+      const etaHigh = Number(info.etaHighSeconds);
+      if (nodes.eta) {
+        nodes.eta.textContent = !(Number.isFinite(eta) && eta >= 0) ? "Estimating…"
+          : Number.isFinite(etaHigh) && etaHigh >= eta ? remaining(eta, etaHigh) : duration(eta);
+      }
       nodes.startedBlock?.classList.toggle("hidden", !info.startedAt);
       if (nodes.started && info.startedAt) nodes.started.textContent = clockTime(info.startedAt);
       renderCallout(info);
@@ -365,5 +384,5 @@ const PhaseRunMonitor = (() => {
 
   function plural(value, word) { return `${value} ${word}${value === 1 ? "" : "s"}`; }
 
-  return { attach, classify, duration };
+  return { attach, classify, duration, remaining };
 })();

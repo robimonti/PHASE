@@ -39,11 +39,158 @@ phase_preprocessing.cskBaselinesSelfTest();
 [pythonExecutable, pythonInfo] = phase_preprocessing.resolvePython(cfg.python);
 assert(startsWith(pythonInfo.version, '3.'));
 selfTestDownloadManifest(rootDir,pythonExecutable);
+selfTestRunClock(rootDir);
+selfTestStackUpdate(rootDir);
+selfTestSentinelSplit(rootDir,pythonExecutable);
 result = struct('ok', true, ...
     'message', 'PHASE preprocessing configuration and reprojection self-test passed.', ...
     'python', pythonExecutable, 'pythonVersion', pythonInfo.version);
 disp(result.message);
 fprintf('Python %s: %s\n', pythonInfo.version, pythonExecutable);
+end
+
+function selfTestStackUpdate(rootDir)
+%SELFTESTSTACKUPDATE Which images extend a stack, with which settings.
+root = fullfile(rootDir,'stack'); data = fullfile(root,'PHASE_Preprocessing');
+cfg = phase_preprocessing.defaultConfig(); cfg.polarisation = 'VH'; cfg.auto_epsg = true;
+status = phase_preprocessing.stackStatus(root,cfg);
+assert(~status.exists && ~status.canUpdate && ~isempty(status.blocker));
+
+scene = @(date) sprintf('S1A_IW_SLC__1SDV_%sT171405_%sT171433_009388_012AC0_8037',date,date);
+attributes = ['<MDATTR name="PASS" type="ascii">ASCENDING</MDATTR>' newline ...
+    '<MDATTR name="REL_ORBIT" type="int32">15</MDATTR>'];
+write(fullfile(data,'master',[scene('20210106') '_split_IW2_Orb.dim']),attributes);
+write(fullfile(data,'snap2stamps','bin','project.conf'),sprintf('%s\n','POLARISATION=VV', ...
+    'DEMNAME=SRTM 3Sec','LONMIN=9.4','LATMIN=45.2','LONMAX=9.5','LATMAX=45.3'));
+for date = {'20201225','20210118'}
+    pair = ['20210106_' date{1}];
+    write(fullfile(data,'coreg',[pair '.dim']),attributes); write(fullfile(data,'ifg',[pair '.dim']),'');
+    write(fullfile(data,'INSAR_20210106','diff0',[pair '.diff']),'');
+    write(fullfile(data,'lia',[pair '_lia_TC.tif']),'');
+end
+write(fullfile(data,'intensity','AverageIntensity_TC.tif'),'');
+mkdir(fullfile(root,'ASC_Dec20_Jan21'));
+mkdir(fullfile(data,'slaves'));
+image(scene('20210130'),15,[9 45 10 46]);
+image(scene('20210211'),15,[20 45 21 46]);
+image(scene('20210217'),168,[9 45 10 46]);
+image(scene('20210118'),15,[9 45 10 46]);
+write(fullfile(data,'slaves',[scene('20210223') '.zip']),'damaged');
+write(fullfile(data,'slaves','20201225',[scene('20201225') '.zip']),'processed source');
+
+status = phase_preprocessing.stackStatus(root,cfg);
+assert(status.canUpdate && status.track == 15 && strcmp(status.master,'20210106'));
+assert(isequal(status.dates,{'20201225','20210106','20210118'}));
+assert(isequal(status.newDates,{'20210130'}) && status.finishStep == 0,status.finishReason);
+reasons = {status.images.status};
+assert(isequal({status.images.date},{'20210118','20210130','20210211','20210217','20210223'}));
+assert(strcmp(reasons{1},'Already in the stack') && contains(reasons{3},'AOI'));
+assert(contains(reasons{4},'168') && contains(reasons{5},'Damaged'));
+assert(strcmp(status.dataset,'ASC_Dec20_Jan21') && status.nextDatasetExists);
+
+% The stack decides the settings, whatever the form shows.
+used = phase_preprocessing.updateConfig(cfg,status);
+assert(strcmp(used.polarisation,'VV') && strcmp(used.dem_name,'SRTM 3Sec'));
+assert(used.lon_min == 9.4 && used.generate_lia && ~used.generate_coherence);
+assert(used.update_processed_data && ~used.process_master && used.first_step == 1);
+
+% During the run the engine sees only the new image; afterwards all is back.
+engine = phase_preprocessing.ProcessingEngine(root,phase_model.projectRoot());
+engine.UpdateSkip = {status.images(~strcmp(reasons,'new')).path};
+dates = engine.getSENRootZipDates(data); assert(isequal(dates,{'20210130'}));
+before = listing(data);
+engine.isolateSENUpdateWorkspace(data,dates);
+visible = dir(fullfile(data,'slaves','**','*.zip'));
+assert(isscalar(visible) && contains(visible.name,'20210130'));
+assert(isempty(dir(fullfile(data,'coreg','*.dim'))));
+status = phase_preprocessing.stackStatus(root,cfg);
+assert(status.interrupted && ~status.canUpdate);
+assert(phase_preprocessing.restoreHiddenStack(data) > 0);
+assert(isequal(listing(data),before) && ~isfolder(fullfile(data,'_update_hidden')));
+% The end of a normal update also leaves no temporary folder behind.
+hidden = engine.isolateSENUpdateWorkspace(data,dates); engine.restoreSENUpdateWorkspace(hidden);
+assert(isequal(listing(data),before) && ~isfolder(fullfile(data,'_update_hidden')));
+
+% A run that failed on the LIA rasters is finished, not started again.
+delete(fullfile(data,'lia','20210106_20210118_lia_TC.tif'));
+status = phase_preprocessing.stackStatus(root,cfg); assert(status.finishStep == 6);
+used = phase_preprocessing.updateConfig(cfg,status,true);
+assert(used.first_step == 6 && ~used.update_processed_data);
+% Without the coregistered products an update would process everything again.
+rmdir(fullfile(data,'coreg'),'s');
+status = phase_preprocessing.stackStatus(root,cfg);
+assert(status.exists && ~status.canUpdate && contains(status.blocker,'removed'));
+
+    function image(name,track,box)
+        %IMAGE Synthetic Sentinel-1 ZIP: only the manifest is needed.
+        folder = fullfile(root,'safe',[name '.SAFE']);
+        corners = sprintf('%g,%g ',box([2 1 2 3 4 3 4 1]));
+        write(fullfile(folder,'manifest.safe'),sprintf(['<safe:relativeOrbitNumber type="start">%d</x>' ...
+            '<s1:pass>ASCENDING</s1:pass><s1sarl1:transmitterReceiverPolarisation>VV</x>' ...
+            '<gml:coordinates>%s</gml:coordinates>'],track,corners));
+        zip(fullfile(data,'slaves',[name '.zip']),[name '.SAFE'],fullfile(root,'safe'));
+    end
+
+    function names = listing(folder)
+        %LISTING Files below FOLDER.
+        files = dir(fullfile(folder,'**','*')); files = files(~[files.isdir]);
+        names = sort(fullfile({files.folder},{files.name}));
+    end
+
+    function write(file,text)
+        %WRITE Text file, creating its folder.
+        if ~isfolder(fileparts(file)), mkdir(fileparts(file)); end
+        fid = fopen(file,'w'); fwrite(fid,text); fclose(fid);
+    end
+end
+
+function selfTestSentinelSplit(rootDir,pythonExecutable)
+%SELFTESTSENTINELSPLIT A subswath outside the AOI is not an error; the rest is.
+folder = fullfile(rootDir,'sentinel_split'); mkdir(folder);
+script = fullfile(phase_model.projectRoot(),'python','scripts','selftest_sentinel_split.py');
+[status,output] = system(sprintf('"%s" "%s" "%s"',pythonExecutable,script,folder));
+assert(status == 0,'%s',output);
+end
+
+function selfTestRunClock(rootDir)
+%SELFTESTRUNCLOCK The true remaining time lies in the range shown.
+%   Simulated run of 10 images with realistic, very different steps.
+files = {fullfile(rootDir,'clock','step_times.json'),fullfile(rootDir,'clock','computer.json')};
+seconds = [0 40 240 14 1 15]; total = 10*sum(seconds);
+elapsed = 0; clock = phase_preprocessing.RunClock('SEN',1,6,10,files{:},@currentTime);
+assert(isempty(clock.remaining()),'Without any measure the time is unknown.');
+simulate(true);
+assert(isfile(files{1}) && isfile(files{2}));
+% A second run knows the durations before its first image. It is 30 % slower.
+seconds = 1.3*seconds; total = 10*sum(seconds);
+elapsed = 0; clock = phase_preprocessing.RunClock('SEN',1,6,10,files{:},@currentTime);
+limits = clock.remaining(); assert(limits(1) <= total && total <= limits(2));
+simulate(false);
+% Resuming from the export must not count the earlier steps.
+elapsed = 0; clock = phase_preprocessing.RunClock('SEN',4,5,10,files{:},@currentTime);
+limits = clock.remaining(); assert(limits(2) < 60*10);
+
+    function value = currentTime(), value = elapsed; end
+
+    function simulate(firstRun)
+        for step = 2:6
+            clock.beginStep(step,10);
+            if step == 5, check(step,firstRun); elapsed = elapsed+10*seconds(5); continue; end
+            for image = 1:10
+                clock.beginItem(image); check(step,firstRun);
+                elapsed = elapsed+0.5*seconds(step); check(step,firstRun); elapsed = elapsed+0.5*seconds(step);
+            end
+        end
+        clock.finish(); assert(abs(elapsed-total) < 1e-6);
+    end
+
+    function check(step,firstRun)
+        limits = clock.remaining();
+        if isempty(limits), assert(firstRun && step == 2 && elapsed <= seconds(2)); return; end
+        left = total-elapsed;
+        assert(limits(1) <= left+1 && left <= limits(2)+1, ...
+            'Step %d: %.0f s left, range %.0f-%.0f s.',step,left,limits(1),limits(2));
+    end
 end
 
 function selfTestGptResolver(rootDir)
@@ -72,6 +219,24 @@ assert(isprop(projectedRef,'XWorldLimits'));
 assert(~isempty(projectedRef.ProjectedCRS));
 assert(isequal(projectedRef.ProjectedCRS,projcrs(32632)));
 assert(any(isfinite(warped(:))));
+
+% LIA products: SNAP writes two bands and only the second one is kept. A
+% stack update meets the files of earlier runs again and must accept them.
+liaPath = fullfile(rootDir,'lia_test.tif');
+geotiffwrite(liaPath,cat(3,source,35+0*source),sourceRef,'CoordRefSysCode',4326);
+phase_preprocessing.reprojectGeoTiff(liaPath,32632,2);
+first = readgeoraster(liaPath);
+assert(size(first,3) == 1 && abs(median(first(:),'omitnan')-35) < 1e-3);
+phase_preprocessing.reprojectGeoTiff(liaPath,32632,2);
+assert(isequaln(first,readgeoraster(liaPath)));
+% A band that SNAP really failed to write is still an error.
+geotiffwrite(liaPath,source,sourceRef,'CoordRefSysCode',4326);
+try
+    phase_preprocessing.reprojectGeoTiff(liaPath,32632,2);
+    error('PHASE:SelfTest','A missing LIA band was accepted.');
+catch ME
+    assert(strcmp(ME.identifier,'PHASE:MissingRasterBand'),ME.message);
+end
 end
 
 function selfTestDownloadManifest(rootDir,pythonExecutable)

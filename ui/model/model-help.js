@@ -63,7 +63,7 @@ function modelHelpButton(meta) {
     polyDegreeST: "Set the maximum polynomial degree for the background. Increase only if the spatial and temporal coverage support it.",
     useInclinedMeansST: "Allow an epoch-wise spatial slope when a constant residual offset does not describe the atmospheric field.",
     dtCov_method: "Use Manual to set the width of temporal lag bins used to estimate empirical covariance.",
-    dsCov_method: "Use Manual to set the width of distance bins used to estimate empirical spatial covariance.",
+    dsCov_method: "Width of the distance bins used to estimate empirical spatial covariance. Automatic follows the spacing and the extent of the points; use Manual to set it.",
     dtCov: "Increase the time-bin width when too few observation pairs fall in each temporal lag bin.",
     dsCov: "Increase the distance-bin width when too few PS pairs fall in each spatial lag bin.",
     tCovModel: "Select the temporal kernel using the shape of the empirical covariance over time.",
