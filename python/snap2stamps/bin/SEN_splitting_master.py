@@ -97,7 +97,7 @@ for acdatefolder in sorted(os.listdir(masterfolder)):
     print(f'[{k}] Folder: {acdatefolder}')
     out_file.write(f'[{k}] Folder: {acdatefolder}\n')
 
-    files = glob.glob(os.path.join(folder_path, '*.zip'))
+    files = sorted(glob.glob(os.path.join(folder_path, '*.zip')))
     splitmasterfolder = os.path.join(splitfolder, acdatefolder)
     if not os.path.exists(splitmasterfolder):
         os.makedirs(splitmasterfolder)

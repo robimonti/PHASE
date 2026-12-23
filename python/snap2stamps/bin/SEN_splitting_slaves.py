@@ -103,9 +103,12 @@ for acdatefolder in sorted(os.listdir(slavefolder)):
     print(f'[{k}] Folder: {acdatefolder}')
     out_file.write(f'[{k}] Folder: {acdatefolder}\n')
 
-    files = glob.glob(os.path.join(slavefolder, acdatefolder) + '/*.zip')
+    files = sorted(glob.glob(os.path.join(slavefolder, acdatefolder) + '/*.zip'))
 
     if len(files) == 0:
+        continue
+    if len(files) > 2:
+        failures.add(acdatefolder, f'Error: {len(files)} ZIP files for this date; one or two are expected.', 1)
         continue
 
     head, tail = os.path.split(str(files[0]))
@@ -139,7 +142,7 @@ for acdatefolder in sorted(os.listdir(slavefolder)):
                 filedata = file.read()
             filedata = filedata.replace('INPUTFILE', files[0])
 
-        elif len(files) > 1:
+        else:
             graphxml=GRAPH+'/SEN_slaves_assemble_split_applyorbit.xml'
             with open(graphxml, 'r') as file:
                 filedata = file.read()

@@ -2,14 +2,17 @@
 
 Usage: python selftest_sentinel_split.py EMPTY_FOLDER
 
-Four synthetic dates: normal, AOI just outside one subswath, SNAP out of
-memory, damaged ZIP. Only the last two may be reported as failures.
+Six synthetic dates: normal, AOI just outside one subswath, SNAP out of
+memory, damaged ZIP, two adjacent frames, three ZIPs. Only out of memory,
+damaged and three ZIPs may be reported as failures. The two frames must reach
+SNAP in one graph that assembles them, for the slaves and for the master.
 """
 
 import os
 from pathlib import Path
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(sys.argv[1]).resolve()
@@ -22,7 +25,7 @@ case "$(cat "$1")" in
   *IW1*) echo "Error: [NodeId: TOPSAR-Split] wktAOI does not overlap any burst"; exit 1;;
   *20210118*) echo "java.lang.OutOfMemoryError: Java heap space"; exit 1;;
 esac
-out=$(sed -n 's/.*<file>\\(.*\\.dim\\)<.*/\\1/p' "$1"); mkdir -p "${out%.dim}.data"; echo ok > "$out"
+out=$(sed -n 's/.*<file>\\(.*\\.dim\\)<.*/\\1/p' "$1"); mkdir -p "${out%.dim}.data"; echo ok > "$out"; cp "$1" "${out%.dim}.graph.xml"
 """
 
 
@@ -38,11 +41,11 @@ def annotation(west, east):
     return "<product>" + "".join(points) + "</product>"
 
 
-def product(date):
+def product(date, start="171404", root="slaves"):
     """A ZIP with the annotations of three neighbouring subswaths."""
-    name = f"S1A_IW_SLC__1SDV_{date}T171404_{date}T171432_009213_0124E4_AB7F"
-    folder = ROOT / "slaves" / date
-    folder.mkdir(parents=True)
+    name = f"S1A_IW_SLC__1SDV_{date}T{start}_{date}T171432_009213_0124E4_AB7F"
+    folder = ROOT / root / date
+    folder.mkdir(parents=True, exist_ok=True)
     path = folder / (name + ".zip")
     with zipfile.ZipFile(path, "w") as archive:
         for swath, limits in {"iw1": (8.0, 9.0), "iw2": (9.0, 10.0), "iw3": (10.0, 11.0)}.items():
@@ -51,10 +54,26 @@ def product(date):
     return path
 
 
+def assembled(graph_file, folder):
+    """True if the graph joins the two ZIPs of FOLDER, in time order, before the split."""
+    nodes = {n.get("id"): n for n in ET.parse(graph_file).getroot().findall("node")}
+    files = [nodes[k].findtext("parameters/file") for k in ("Read", "Read(2)")]
+    joined = [s.get("refid") for s in nodes["SliceAssembly"].find("sources")]
+    split = [s.get("refid") for s in nodes["TOPSAR-Split"].find("sources")]
+    return (files == [str(p) for p in sorted(folder.glob("*.zip"))] and joined == ["Read", "Read(2)"]
+            and split == ["SliceAssembly"]
+            and nodes["SliceAssembly"].findtext("parameters/selectedPolarisations") == "VV")
+
+
 ALL = ["IW1", "IW2", "IW3"]
 first = product("20210106")
 for date in ("20210112", "20210118"):
     product(date)
+for start in ("171404", "171429"):
+    product("20210130", start)
+    product("20210130", start, "master")
+for start in ("171404", "171429", "171454"):
+    product("20210205", start)
 broken = ROOT / "slaves" / "20210124"
 broken.mkdir()
 (broken / "S1A_IW_SLC__1SDV_20210124T171404_20210124T171432_009213_0124E4_AB7F.zip").write_text("damaged")
@@ -80,9 +99,16 @@ if os.name != "nt":
                          cwd=BIN, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     text = run.stdout
     assert run.returncode == 1, text
-    assert "Slave split: 2 product(s) failed." in text, text
+    assert "Slave split: 3 product(s) failed." in text, text
+    assert "3 ZIP files for this date" in text, text
     assert "SNAP ran out of memory" in text and "damaged or incomplete" in text, text
-    assert "does not overlap" not in text and text.count("IW1 not needed") == 3, text
+    assert "does not overlap" not in text and text.count("IW1 not needed") == 4, text
     assert (ROOT / "split/20210106/20210106_IW2.dim").is_file(), text
     assert not (ROOT / "split/20210118/20210118_IW2.dim").exists(), text
+    assert assembled(ROOT / "split/20210130/20210130_IW2.graph.xml", ROOT / "slaves/20210130"), text
+    assert "SliceAssembly" not in (ROOT / "split/20210106/20210106_IW2.graph.xml").read_text()
+    run = subprocess.run([sys.executable, str(BIN / "SEN_splitting_master.py"), str(ROOT / "project.conf")],
+                         cwd=BIN, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    assert run.returncode == 0, run.stdout
+    assert assembled(ROOT / "master/20210130/20210130_split_IW2_Orb.graph.xml", ROOT / "master/20210130"), run.stdout
 print("Sentinel-1 split self-test passed.")
