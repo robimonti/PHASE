@@ -1,6 +1,6 @@
 # Changelog
 
-## v7.6.5 — unreleased
+## v7.6.5 — 2026-12-23
 
 - **Spatial covariance step.** With the automatic setting, the distance step of the empirical spatial covariance in the 2D spatio-temporal model was computed from the map coordinates instead of the distances between points: over a small area it was thousands of kilometres, so all the pairs fell in one bin and the spatial correlation length was not estimated. The step now follows the spacing and the extent of the points. When a covariance curve has too few bins for the full fit, PHASE fits the kernel to the available bins instead of using a fixed decay. Displacements change little; **standard deviations of 2D collocation (STC) models with the automatic step change**. Models with a manual step, 1D models and custom models are not affected by the step error.
 - **Exact and faster collocation.** The automatic STC models (1D and 2D) solve the covariance system through its separate time and space factors. The result is the same as with the full matrix (differences below 0.001 mm), but memory no longer grows with the square of the observations. Custom models still use the full matrix. Set `PHASE_STC_SOLVER=dense` to use the full matrix in the automatic models too.
