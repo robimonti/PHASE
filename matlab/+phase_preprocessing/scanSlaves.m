@@ -12,6 +12,7 @@ projectFolder = phase_preprocessing.dataFolder(rootDir);
 slavesFolder = fullfile(projectFolder, 'slaves');
 if ~isfolder(slavesFolder), return; end
 
+processed = phase_preprocessing.processedDates(projectFolder);
 zipFiles = dir(fullfile(slavesFolder, '**', '*.zip'));
 for k = 1:numel(zipFiles)
     item = template;
@@ -20,7 +21,7 @@ for k = 1:numel(zipFiles)
     rawDate = sentinelDate(zipFiles(k).name);
     item.date = displayDate(rawDate);
     item.type = 'Sentinel-1';
-    item.status = ternary(~isempty(rawDate) && isProcessed(projectFolder, rawDate), ...
+    item.status = ternary(~isempty(rawDate) && ismember(rawDate, processed), ...
         'Already processed', 'Ready');
     item.sizeBytes = double(zipFiles(k).bytes);
     files(end+1) = item; %#ok<AGROW>
@@ -56,12 +57,6 @@ function value = displayDate(raw)
 %DISPLAYDATE yyyyMMdd as yyyy-MM-dd, or '-'.
 if numel(raw) == 8, value = sprintf('%s-%s-%s', raw(1:4),raw(5:6),raw(7:8));
 else, value = '-'; end
-end
-
-function value = isProcessed(projectFolder, dateText)
-%ISPROCESSED True if coreg and ifg products exist for DATETEXT.
-value = ~isempty(dir(fullfile(projectFolder,'coreg',['*_' dateText '.dim']))) && ...
-    ~isempty(dir(fullfile(projectFolder,'ifg',['*_' dateText '.dim'])));
 end
 
 function value = relativePath(pathValue, root)

@@ -75,5 +75,46 @@ symmetric=[times-mean(times);-(times-mean(times))];
 assert(max(abs(mean(symmetric,1)))==0);
 [products,~,~]=f1DEmpCovEst_accum(symmetric(1,:),times,30,false);
 assert(products(end,1)/products(end,2)<0);
+verifySeparable();
+verifySpatialBin();
 disp('Residual controls passed: remove/restore, shared-data uncertainty, blocked diagnostics, native/manual ranges.');
+end
+
+function verifySpatialBin()
+%VERIFYSPATIALBIN Automatic distance bins and kernel fit with few bins.
+% The width depends on the distances between points, not on where they are.
+[x,y]=ndgrid(0:10:160,0:10:40);xy=[x(:),y(:)];
+width=automaticSpatialBin(xy);
+assert(width>=10&&width<=hypot(160,40)/16+1e-9);
+assert(abs(automaticSpatialBin(xy+[5.0e5 5.0e6])-width)<1e-6);
+% A known kernel is recovered; the covariance at lag 0 also holds the noise.
+lags=(0:20:200)';for power=1:2
+    kernel=@(c,h)c(1)*exp(-c(2)*h.^power);truth=[3;80^-power];
+    c=covarianceFallback(lags,kernel(truth,lags)+(lags==0),ones(size(lags)),kernel,power);
+    assert(abs(c(1)/3-1)<0.05&&abs(c(2)^(-1/power)/80-1)<0.05);
+end
+end
+
+function verifySeparable()
+% The separable solver matches dense double-precision algebra, with missing
+% observations and an epoch-dependent noise.
+rng(3); nt=14; np=12; t=(0:nt-1)'*12; X=800*rand(np,2); observed=rand(nt,np)>0.12;
+kt=@(p,l) p(1)*exp(-p(2)*l.^2); a=[2 1/60^2]; b=[2 1/400^2]; noise=0.4*ones(nt,1); noise(3)=0.04;
+[T,I]=ndgrid(t,1:np); D=@(A,B) sqrt((A(:,1)-B(:,1)').^2+(A(:,2)-B(:,2)').^2);
+to=T(observed); Xo=X(I(observed),:); nv=repmat(noise,1,np);
+C=kt(a,abs(to-to')).*kt(b,D(Xo,Xo))/a(1)+diag(nv(observed)); n=numel(to);
+op=phase_model_science.separableFactor(t,X,observed,kt,a,kt,b,noise);
+M=[ones(n,1) to/100 randn(n,1)];
+assert(max(abs(phase_model_science.separableApply(op,'solve',M)-C\M),[],'all')<1e-9);
+assert(max(abs(phase_model_science.separableApply(op,'multiply',M)-C*M),[],'all')<1e-9);
+W=phase_model_science.separableApply(op,'whiten',M);
+assert(max(abs(W'*W-M'*(C\M)),[],'all')<1e-9);
+R=phase_model_science.separableApply(op,'rows',W');
+assert(max(abs(R-M'/C),[],'all')<1e-9);
+tq=(0:9:150)'; Xq=800*rand(5,2); [Iq,Tq]=ndgrid(1:5,tq); Aq=[ones(numel(Tq),1) Tq(:)/100]; Ao=M(:,1:2);
+influence=(Ao'*Ao)\Ao'; v=phase_model_science.separableVariance(op,tq,Xq,Aq,Ao,influence);
+Xt=Xq(Iq(:),:); K=kt(a,abs(Tq(:)-to')).*kt(b,D(Xt,Xo))/a(1); F=Aq-K*(C\Ao);
+E=kt(a,abs(Tq(:)-Tq(:)')).*kt(b,D(Xt,Xt))/a(1)-K*(C\K')+F*(influence*C*influence')*F';
+B=eye(numel(Tq)); B=B-B(repmat((1:5)',numel(tq),1),:);
+assert(max(abs(v-diag(B*E*B')))<1e-9);
 end

@@ -278,7 +278,7 @@ function createField(item) {
       const element = document.createElement("option");
       element.value = String(option);
       element.textContent = item.id === "export_atmosphere"
-        ? (option === "corrected" ? "Corrected (TRAIN or Step 8)" : "Standard (v-do)")
+        ? (option === "corrected" ? "Corrected (TRAIN or Step 8)" : option === "dem" ? "DEM error only (v-d)" : "Standard (v-do)")
         : (item.id === "tropo_method" ? (TROPO_METHOD_LABELS[option] || String(option)) : String(option));
       control.appendChild(element);
     });
@@ -406,7 +406,8 @@ function renderSummary() {
   let output = PhaseUI.config.ph_output || "—";
   if (output === "unwrapped") {
     const corrected = PhaseUI.config.export_atmosphere === "corrected";
-    output += corrected && PhaseUI.config.train_enabled && PhaseUI.config.subtr_tropo === "y" ? " · v-dao (TRAIN)"
+    output += PhaseUI.config.export_atmosphere === "dem" ? " · v-d (DEM error only)"
+      : corrected && PhaseUI.config.train_enabled && PhaseUI.config.subtr_tropo === "y" ? " · v-dao (TRAIN)"
       : corrected && PhaseUI.config.stamps_last_step === "8" ? " · v-dso (Step 8)" : " · v-do (standard)";
   }
   byId("summary-output").textContent = output;

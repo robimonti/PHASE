@@ -12,7 +12,10 @@ import sys
 import glob
 import subprocess
 import time
+import zipfile
 from phase_subprocess import live_popen
+from phase_sentinel_swaths import (
+    NO_OVERLAP, Failures, remove_product, swaths_over_aoi)
 
 inputfile = sys.argv[1]
 
@@ -55,6 +58,7 @@ finally:
 # 1. Define the universal AOI Polygon
 polygon = f"POLYGON (({LONMIN} {LATMIN},{LONMAX} {LATMIN},{LONMAX} {LATMAX},{LONMIN} {LATMAX},{LONMIN} {LATMIN}))"
 print(f"\n- USING AOI POLYGON: \n{polygon}")
+box = tuple(float(v) for v in (LONMIN, LATMIN, LONMAX, LATMAX))
 
 #############################################################################
 ### TOPSAR Splitting (Assembling) and Apply Orbit section ####
@@ -81,6 +85,7 @@ out_file.write(message)
 print(bar_message)
 out_file.write(bar_message)
 
+failures = Failures('Master split', out_file)
 k = 0
 for acdatefolder in sorted(os.listdir(masterfolder)):
     # SAFEGUARD: Skip any hidden files or loose zips, only process directories
@@ -92,17 +97,29 @@ for acdatefolder in sorted(os.listdir(masterfolder)):
     print(f'[{k}] Folder: {acdatefolder}')
     out_file.write(f'[{k}] Folder: {acdatefolder}\n')
 
-    files = glob.glob(os.path.join(folder_path, '*.zip'))
+    files = sorted(glob.glob(os.path.join(folder_path, '*.zip')))
     splitmasterfolder = os.path.join(splitfolder, acdatefolder)
     if not os.path.exists(splitmasterfolder):
         os.makedirs(splitmasterfolder)
 
-    # 2. Iterate through each requested swath
+    # 2. Subswaths that can touch the AOI. The others are not an error.
+    try:
+        needed = swaths_over_aoi(files, box, swaths)
+    except (zipfile.BadZipFile, OSError) as error:
+        failures.add(acdatefolder, f'{type(error).__name__}: {error}', 1)
+        continue
     for swath in swaths:
+        if swath not in needed:
+            msg = f"  -> {swath} not needed: it does not cover the AOI.\n"
+            print(msg)
+            out_file.write(msg)
+    completed = []
+
+    for swath in needed:
         outputname = f"{acdatefolder}_split_{swath}_Orb.dim"
         output_path = os.path.join(splitmasterfolder, outputname)
 
-        print(f"  -> Testing intersection for {swath}...")
+        print(f"  -> Splitting {swath}...")
 
         if len(files) == 1:
             graphxml=GRAPH+'/SEN_master_split_applyorbit.xml'
@@ -118,8 +135,8 @@ for acdatefolder in sorted(os.listdir(masterfolder)):
             filedata = filedata.replace('INPUTFILE2', files[1])
 
         else:
-            print("  -> Invalid number of zip files. Skipping.")
-            continue
+            failures.add(acdatefolder, f'Error: {len(files)} ZIP files for the master date; one or two are expected.', 1)
+            break
 
         # Dynamic variable replacement
         filedata = filedata.replace('IWs', swath)
@@ -132,21 +149,31 @@ for acdatefolder in sorted(os.listdir(masterfolder)):
 
         args = [GPT, graph2run, '-c', CACHE, '-q', CPU]
 
-        process = live_popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        process = live_popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                             expected=(NO_OVERLAP, f"  -> {swath} has no burst over the AOI."))
         timeStarted = time.time()
-        stdout = process.communicate()[0].decode('utf-8')
+        stdout = process.communicate()[0].decode('utf-8', errors='replace')
         timeDelta = time.time() - timeStarted
 
-        # 3. Graceful error handling for empty intersections
-        if process.returncode != 0:
-            msg = f"  -> Note: {swath} skipped or failed (Likely no spatial intersection with AOI). Exec time: {timeDelta:.2f}s\n"
-            print(msg)
-            out_file.write(msg)
-        else:
+        # 3. No burst over the AOI is a normal outcome; anything else is an error
+        if process.returncode == 0:
+            completed.append(swath)
             msg = f"  -> Success: Split master {swath} completed in {timeDelta:.2f}s.\n"
-            print(msg)
-            out_file.write(msg)
+        elif NO_OVERLAP.search(stdout):
+            remove_product(output_path)
+            msg = f"  -> {swath} not needed: it does not cover the AOI.\n"
+        else:
+            remove_product(output_path)
+            failures.add(f'{acdatefolder} {swath}', stdout, process.returncode)
+            continue
+        print(msg)
+        out_file.write(msg)
+
+    if not completed and not failures.items:
+        failures.add(acdatefolder, 'Error: the master image does not cover the AOI. '
+                     'Check the AOI or choose another track or master.', 1)
 
 print(bar_message)
 out_file.write(bar_message)
+failures.finish()
 out_file.close()

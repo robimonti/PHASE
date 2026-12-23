@@ -127,13 +127,14 @@
 
   function applyScenario(state, phase = ENDS_RUN ? "running" : scenario) {
     const s = { ...state };
+    if (module === "preprocessing") s.update = stackUpdate(phase);
     if (phase === "dirty") s.dirty = true;
     if (phase === "stress") return stressState(s);
     if (phase === "running") {
       Object.assign(s, { running: true, status: "running", statusDetail: "Processing" });
       if (module === "stamps") Object.assign(s, { liveLogUrl: "runtime_logs/stamps_run.txt", patchCount: 4 });
       if (module === "preprocessing") s.runProgress = { percentage: 46, phase: "Coregistration and interferograms · slave 11 of 24 · S1A_IW_SLC__1SDV_20210317",
-        elapsedSeconds: 2710, etaSeconds: 3180, startedAt: "2026-12-15T09:12:40", indeterminate: false };
+        elapsedSeconds: 2710, etaSeconds: 2700, etaHighSeconds: 3900, startedAt: "2026-12-15T09:12:40", indeterminate: false };
       if (module === "model") s.progress = { percentage: 38, phase: "Spatial covariance estimation" };
       s.logs = LOG;
     }
@@ -153,6 +154,34 @@
       s.logs = [...LOG, { time: "11:58:03", message: "Processing finished · exports published" }];
     }
     return s;
+  }
+
+  // Processed Sentinel-1 stack as phase_preprocessing.stackStatus sends it:
+  // idle has new images, dirty an unfinished run, error an interrupted update.
+  function stackUpdate(phase) {
+    if (phase === "stress") return { context: {}, results: [], status: "", busy: false,
+      stack: { exists: false, canUpdate: false, blocker: "This track has no processed stack yet. Process its first images with Start preprocessing." } };
+    const dates = Array.from({ length: 47 }, (_, i) => new Date(Date.UTC(2025, 2, 17 + 12 * i)).toISOString().slice(0, 10).replace(/-/g, ""));
+    const scene = (sat, date) => `${sat}_IW_SLC__1SDV_${date}T171405_${date}T171433_009913_013C22_7B1D.zip`;
+    const stack = { exists: true, canUpdate: phase !== "error", blocker: "", interrupted: phase === "error",
+      finishStep: phase === "dirty" ? 6 : 0, finishReason: phase === "dirty" ? "3 date(s) have no LIA raster." : "",
+      master: "20260910", dates, first: dates[0], last: dates[46], track: 15, pass: "ASCENDING", swaths: ["IW2"],
+      aoi: [9.481, 45.292, 9.55, 45.329], dataset: "ASC_S1_Mar25_Sep26", nextDataset: "ASC_S1_Mar25_Oct26", nextDatasetExists: false,
+      newDates: ["20261004", "20261016"], estimate: [620, 1010],
+      settings: { polarisation: "VV", dem_name: "Copernicus 30m Global DEM", dem_file: "", dem_name_coreg: "Copernicus 30m Global DEM",
+        dem_file_coreg: "", dem_resampling: "NEAREST_NEIGHBOUR", lon_min: 9.481, lat_min: 45.292, lon_max: 9.55, lat_max: 45.329,
+        generate_lia: true, generate_coherence: false },
+      images: [
+        { name: scene("S1C", "20260910"), date: "20260910", sizeBytes: 4.4e9, status: "Already in the stack" },
+        { name: scene("S1A", "20260927"), date: "20260927", sizeBytes: 4.1e9, status: "Different track (168 instead of 15)" },
+        { name: scene("S1C", "20261004"), date: "20261004", sizeBytes: 4.5e9, status: "new" },
+        { name: scene("S1C", "20261016"), date: "20261016", sizeBytes: 4.5e9, status: "new" },
+      ] };
+    if (phase === "error") stack.blocker = "The last update was interrupted while part of the stack was set aside. Restore the stack to continue.";
+    return { busy: false, status: "Found 2 newer compatible image(s).", stack,
+      context: { available: true, latestDate: dates[46], message: "" },
+      results: ["20261028", "20261109"].map(date => ({ sceneName: scene("S1C", date).slice(0, -4), date, pathNumber: 15, frameNumber: 146,
+        platform: "Sentinel-1C", polarization: "VV+VH" })) };
   }
 
   // Stand-ins for the PNG figures of a Model run: a coloured field with axes.
@@ -197,7 +226,7 @@
       ...s, running: true, status: "running", statusDetail: "Processing", logs, liveLogUrl: "",
       workDir: LONG_PATH, rootDir: LONG_PATH, patchCount: 120,
       runProgress: { percentage: 63.4, phase: "Coregistration and interferograms · slave 187 of 312 · S1B_IW_SLC__1SDV_20210317T053012_20210317T053039_026045_031BE2_4F1A",
-        elapsedSeconds: 98765, etaSeconds: 60123, startedAt: "2026-12-14T06:41:00", indeterminate: false },
+        elapsedSeconds: 98765, etaSeconds: 52000, etaHighSeconds: 71000, startedAt: "2026-12-14T06:41:00", indeterminate: false },
       progress: { percentage: 63.4, phase: "Spatio-temporal stochastic covariance estimation for 1,248,902 persistent scatterers in 120 tiles", elapsedSeconds: 98765 },
     };
   }

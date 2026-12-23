@@ -477,7 +477,7 @@ while iter < 2
         Q_ll = spdiags(variances, 0, length(y0_lsc), length(y0_lsc));
     else
         % Safety check: If covariance fit failed in iter 1, prevent NaN propagation
-        if any(isnan(C_obs_obs_m(:)))
+        if ~isstruct(C_obs_obs_m) && any(isnan(C_obs_obs_m(:)))
             warning('C_obs_obs_m contains NaNs due to poor model fit. Reverting to initial variances.');
             Q_ll = spdiags(variances, 0, length(y0_lsc), length(y0_lsc));
         else
@@ -783,8 +783,16 @@ while iter < 2
 
     % Compute the covariance matrix of observations
     xy_obs_all = [grid_t_flt_col, grid_s_flt_col];
-    [C_obs_obs_m, ~, C_vv_m] = compute_C_obs_obs_nugget(xy_obs_all, ...
-        mCovF1, c1_t, mCovF2, c1_s, A_noise, master_t_rel);
+    % Exact solution through the epoch and PS factors of the covariance. The
+    % full matrix is formed only when that structure is not available.
+    noise_t = repmat(A_noise,numel(t_relIN),1);
+    noise_t(abs(t_relIN(:)-master_t_rel) < 1e-5) = A_noise*0.1;
+    C_obs_obs_m = phase_model_science.separableFactor(t_relIN(:),grid_s0(:,1),~mask_obs', ...
+        mCovF1,c1_t,mCovF2,c1_s,noise_t);
+    if isempty(C_obs_obs_m)
+        [C_obs_obs_m, ~, C_vv_m] = compute_C_obs_obs_nugget(xy_obs_all, ...
+            mCovF1, c1_t, mCovF2, c1_s, A_noise, master_t_rel);
+    end
         % → This updates the covariance for the next iteration
 
     % 3.11) Keep the background of the latest iteration
@@ -900,7 +908,14 @@ t_obs = xy_obs(:, 1)';
 s_obs = xy_obs(:, 2)';
 
 % Calculate weights for stochastic component once
-weights = C_obs_obs \ data_final_clean_col;
+separable = isstruct(C_obs_obs);
+if separable
+    fprintf('\nExact separable covariance solver: %d PS, %d epochs, %d missing.\n', ...
+        C_obs_obs.np,C_obs_obs.nt,numel(C_obs_obs.missing));
+    weights = phase_model_science.separableApply(C_obs_obs,'solve',data_final_clean_col);
+else
+    weights = C_obs_obs \ data_final_clean_col;
+end
 
 % 4.4) Divide in batches to avoid RAM limitations
 n_est = size(xy_est, 1);
@@ -932,6 +947,9 @@ fprintf('\nPredicting %d points in %d batches...\n', n_est, num_batches);
 
 t_start_pred = tic;
 
+if separable
+    coll_est = reshape(phase_model_science.separablePredict(C_obs_obs,weights,t_full,s_full(:))',[],1);
+else
 for idx = 1:batch_size:n_est
     idx_end = min(idx + batch_size - 1, n_est);
     
@@ -964,6 +982,7 @@ for idx = 1:batch_size:n_est
         fprintf('  -> Prediction Batch %d/%d (%.1f%%). ETA: %.1f sec\n', ...
             current_batch, num_batches, fraction * 100, eta_sec);
     end
+end
 end
 
 % Reshape stochastic result to [n_s x n_t]
@@ -1032,6 +1051,9 @@ target_s = s_full_0;
 % Source coordinates (valid data used for model)
 % t_obs, s_obs are already defined in Step 4.1
 
+if separable
+    signal_stoch_full = reshape(phase_model_science.separablePredict(C_obs_obs,weights,C_obs_obs.t,C_obs_obs.X),[],1);
+else
 % 4.8.1) Compute stochastic component on full grid
 % Temporal distance
 tau_t_full = abs(target_t - t_obs); % [np*nt x n_valid_obs]
@@ -1046,6 +1068,7 @@ C_target_source = (mCovF1(c1_t, tau_t_full) .* mCovF2(c1_s, tau_s_full)) ./ c1_t
 % Stochastic prediction: s = C_target_source * weights
 % weights = inv(C_obs_obs) * residuals (calculated in 4.4)
 signal_stoch_full = C_target_source * weights;
+end
 
 % 4.8.2) Compute deterministic component at observation points
 signal_det_full = zeros(size(signal_stoch_full));
@@ -1220,6 +1243,13 @@ if use_nui_var
 end
 
 
+% Targets whose joint error model is kept for the hub.
+covarianceMask = true(n_2D_total,1);
+if separable
+    A_est_2D = [A_est_2D, zeros(n_2D_total, size(A_nui_actual,2))];
+    [var_2D, P_background] = phase_model_science.separableVariance(C_obs_obs,t_full,s_full(:), ...
+        A_est_2D,[A_obs, A_nui_actual],bg.influence);
+else
 % 5.3) Cholesky decomposition method - batched
 fprintf('\nSolving system for variances in %d batches...\n', num_batches);
 
@@ -1289,7 +1319,6 @@ term_cov_t1 = zeros(n_2D_total, 1);
 
 % Keep already whitened target columns when smaller than the packed triangle.
 % The additional working memory is bounded independently of the size of L.
-covarianceMask = true(n_2D_total,1);
 targetCount = nnz(covarianceMask);
 cacheTargets = nargout >= 8 && targetCount < numel(t_obs)/2 && ...
     8 * double(numel(t_obs)) * targetCount <= 256 * 1024^2;
@@ -1361,6 +1390,7 @@ var_2D_master = C_sig_diag - term_coll_reduction + term_trend_variance;
 var_2D = var_2D_master + var_t1(mod((0:n_2D_total-1)', n_s) + 1) - 2 * term_cov_t1;
 var_2D(1:n_s) = 0;
 clear Y_t1 F_t1 G_t1 Yb_t1 Gb_t1
+end
 
 % Sanity check (round-off)
 var_2D(var_2D < 0) = 0;
@@ -1405,14 +1435,20 @@ final_std_out = final_std;
 % Preserve the full joint error model only when requested by the hub.
 predictionCovariance = struct();
 if nargout >= 8
-    covarianceObservations = [t_obs(:), s_obs(:)];
-    predictionCovariance = phase_uncertainty.nativeCollocation( ...
-        xy_est(covarianceMask, :), A_est_2D(covarianceMask, :), ...
-        covarianceObservations, L, Z, P_background, mCovF1, c1_t, ...
-        mCovF2, c1_s, size(final_std_out, 1));
-    if cacheTargets
-        predictionCovariance = rmfield(predictionCovariance,{'factor','observations'});
-        predictionCovariance.whitenedTargets = whitenedTargets;
+    if separable
+        predictionCovariance = phase_uncertainty.separableCollocation( ...
+            xy_est(covarianceMask, :), A_est_2D(covarianceMask, :), C_obs_obs, ...
+            [A_obs, A_nui_actual], P_background, size(final_std_out, 1));
+    else
+        covarianceObservations = [t_obs(:), s_obs(:)];
+        predictionCovariance = phase_uncertainty.nativeCollocation( ...
+            xy_est(covarianceMask, :), A_est_2D(covarianceMask, :), ...
+            covarianceObservations, L, Z, P_background, mCovF1, c1_t, ...
+            mCovF2, c1_s, size(final_std_out, 1));
+        if cacheTargets
+            predictionCovariance = rmfield(predictionCovariance,{'factor','observations'});
+            predictionCovariance.whitenedTargets = whitenedTargets;
+        end
     end
 end
 

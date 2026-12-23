@@ -1,8 +1,8 @@
 function footprints = collectFootprints(rootDir)
 %COLLECTFOOTPRINTS Footprints of the local images, for the map.
 %   FOOTPRINTS = phase_preprocessing.collectFootprints(ROOTDIR)
-%   returns at most one Sentinel-1 footprint (from the manifest.safe of a
-%   ZIP) and one COSMO-SkyMed footprint (from the HDF5 corner attributes)
+%   returns the Sentinel-1 footprint of one date (from the manifest.safe of
+%   its ZIP, or of its two ZIPs with two frames) and one COSMO-SkyMed footprint (from the HDF5 corner attributes)
 %   found in the 'slaves' folder: one product is enough to show the stack.
 %   Each element has fields id, name, source, selected and coordinates
 %   ([lon lat], closed).
@@ -13,15 +13,20 @@ footprints = repmat(template, 0, 1);
 
 slavesFolder = fullfile(phase_preprocessing.dataFolder(rootDir), 'slaves');
 senFiles = dir(fullfile(slavesFolder, '**', '*.zip'));
+shownDate = '';
 for k = 1:numel(senFiles)
+    if ~isempty(shownDate) && ~contains(senFiles(k).name,shownDate), continue; end
     try
-        coords = sentinelFootprint(fullfile(senFiles(k).folder, senFiles(k).name));
+        info = phase_preprocessing.sentinelImageInfo(fullfile(senFiles(k).folder, senFiles(k).name));
+        coords = info.footprint;
         if size(coords, 1) < 3, continue; end
         item = template; item.id = ['sen-' num2str(k)];
         item.name = senFiles(k).name; item.source = 'Local Sentinel-1';
         item.selected = true; item.coordinates = coords;
         footprints(end+1) = item; %#ok<AGROW>
-        break; % Match the stable map: one valid local product defines the stack footprint.
+        % One date defines the stack footprint.
+        shownDate = regexp(item.name,'_\d{8}T','match','once');
+        if isempty(shownDate), break; end
     catch
     end
 end
@@ -43,31 +48,4 @@ for k = 1:numel(cskFiles)
     catch
     end
 end
-end
-
-function coords = sentinelFootprint(pathValue)
-%SENTINELFOOTPRINT Footprint polygon read from the manifest.safe in a ZIP.
-coords = zeros(0, 2);
-zipObj = java.util.zip.ZipFile(pathValue);
-cleanup = onCleanup(@() zipObj.close()); %#ok<NASGU>
-entries = zipObj.entries(); manifest = '';
-while entries.hasMoreElements()
-    entry = entries.nextElement();
-    if endsWith(char(entry.getName()), 'manifest.safe')
-        stream = zipObj.getInputStream(entry);
-        scanner = java.util.Scanner(stream).useDelimiter('\A');
-        scannerCleanup = onCleanup(@() scanner.close()); %#ok<NASGU>
-        if scanner.hasNext(), manifest = char(scanner.next()); end
-        break
-    end
-end
-token = regexp(manifest, '<gml:coordinates>([^<]+)</gml:coordinates>', 'tokens', 'once');
-if isempty(token), return; end
-pairs = strsplit(strtrim(token{1}));
-coords = zeros(numel(pairs), 2);
-for k = 1:numel(pairs)
-    latLon = strsplit(pairs{k}, ',');
-    coords(k,:) = [str2double(latLon{2}), str2double(latLon{1})];
-end
-if ~isequal(coords(1,:), coords(end,:)), coords(end+1,:) = coords(1,:); end
 end

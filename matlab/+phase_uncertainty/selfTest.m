@@ -30,4 +30,28 @@ design = [0 0;1 2;1 3];
 P = [.5 -.1;-.1 .3];
 phase_uncertainty.checkMarginals(phase_uncertainty.linear(design,P), ...
     sqrt(diag(design*P*design.')));
+verifySeparable();
+end
+
+function verifySeparable()
+%VERIFYSEPARABLE The compact STC state gives the dense joint covariance.
+%   Two locations, rejected observations, epoch noise and a fitted background.
+rng(5); t = (0:7)'*12; X = 300*rand(6,2); observed = rand(8,6) > .15;
+kt = @(p,h) p(1)*exp(-p(2)*h.^2); a = [3 1/40^2]; b = [3 1/150^2];
+noise = .5*ones(8,1); noise(1) = .05;
+[I,J] = ndgrid(1:8,1:6); obs = [t(I(observed)) X(J(observed),:)];
+lag = @(u,v) hypot(u(:,2)-v(:,2)',u(:,3)-v(:,3)');
+C = kt(a,abs(obs(:,1)-obs(:,1)')).*kt(b,lag(obs,obs))/a(1) + diag(noise(I(observed)));
+L = chol((C+C')/2,'lower');
+A = [ones(size(obs,1),1) obs(:,1)/50]; influence = (A'*A)\A'; Pb = influence*C*influence';
+tq = (0:12:84)'; Xq = [40 60;220 150;400 90];
+q = [repelem(tq,3) repmat(Xq,numel(tq),1)]; design = [ones(size(q,1),1) q(:,1)/50];
+dense = phase_uncertainty.nativeCollocation(q,design,obs,L,L\A,Pb,kt,a,kt,b,3);
+op = phase_model_science.separableFactor(t,X,observed,kt,a,kt,b,noise);
+[variance,P] = phase_model_science.separableVariance(op,tq,Xq,design,A,influence);
+compact = phase_uncertainty.separableCollocation(q,design,op,A,P,3);
+W = randn(5,size(q,1));
+expected = phase_uncertainty.propagate(dense,W);
+assert(max(abs(phase_uncertainty.propagate(compact,W)-expected),[],'all') < 1e-8*max(abs(expected),[],'all'));
+phase_uncertainty.checkMarginals(compact,sqrt(max(variance,0)));
 end

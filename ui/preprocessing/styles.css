@@ -154,8 +154,34 @@
 .workflow-status { display: flex; min-height: 32px; margin-top: var(--space-3); align-items: center; justify-content: space-between; gap: var(--space-4); color: var(--text-secondary); font: var(--type-caption); }
 .update-toolbar { display: flex; margin-top: var(--space-4); align-items: end; flex-wrap: wrap; gap: var(--space-2); }
 .update-toolbar .filter-field { min-width: 170px; }
-#update-context { margin-top: var(--space-2); }
-.update-results-heading { margin-top: var(--space-6); }
+
+/* Update stack */
+.update-notice { display: flex; margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); align-items: center; justify-content: space-between; gap: var(--space-4); border: 1px solid var(--info-line); border-radius: var(--radius-md); background: var(--info-fill); }
+.update-notice strong, .update-notice span { display: block; }
+.update-notice strong { font: 600 13px/18px var(--font-ui); }
+.update-notice span { margin-top: 1px; color: var(--text-secondary); font: var(--type-body); }
+.update-notice .button { flex: 0 0 auto; }
+#update-steps { display: grid; gap: var(--space-4); }
+.update-step p { margin: var(--space-1) 0 0; }
+.update-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3) var(--space-5); margin: var(--space-4) 0 0; }
+.update-facts.one-column { grid-template-columns: 1fr; gap: 0; margin-top: var(--space-3); }
+.update-facts.one-column > div { padding: var(--space-2) 0; border-top: 1px solid var(--separator); }
+.update-facts dt { color: var(--text-secondary); font: var(--type-caption); }
+.update-facts dd { margin: 1px 0 0; overflow-wrap: anywhere; color: var(--text); font: 500 13px/18px var(--font-ui); font-variant-numeric: tabular-nums; }
+.use-pill { display: inline-block; padding: 1px 8px; border-radius: var(--radius-full); font: 500 11px/16px var(--font-ui); }
+.use-pill.ok { background: var(--success-fill); color: var(--success-text); }
+.use-pill.off { background: var(--warning-fill); color: var(--warning-text); }
+.update-facts .use-pill { margin-left: var(--space-2); }
+#update-local { margin-top: var(--space-3); }
+#update-local .not-used td { color: var(--text-tertiary); }
+.update-search { margin-top: var(--space-4); border-top: 1px solid var(--separator); }
+.update-search summary { padding: var(--space-3) 0 0; color: var(--text); font: 500 13px/18px var(--font-ui); cursor: pointer; }
+.update-settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-6); margin-top: var(--space-3); }
+.update-settings h3 { margin: 0; font: var(--type-heading); }
+#update-editable { display: grid; gap: var(--space-3); margin-top: var(--space-3); }
+.update-plan { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding-left: 20px; color: var(--text-secondary); font: var(--type-body); }
+.update-plan strong { color: var(--text); font-weight: 600; }
+.update-start { display: flex; margin-top: var(--space-4); align-items: center; gap: var(--space-3); color: var(--text-secondary); font: var(--type-body); }
 
 /* Transfer progress (download, import) */
 /* Transfer card: a compact run-monitor status card */
@@ -174,7 +200,8 @@
   .data-grid { grid-template-columns: 1fr; }
   .data-card.wide { grid-column: auto; }
   .inventory-card, .workflow-panel { grid-column: 1 / -1 !important; }
-  .downloader-layout { grid-template-columns: 1fr; }
+  .downloader-layout, .update-settings { grid-template-columns: 1fr; }
+  .update-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .phase-map.download-map { flex-basis: 480px; min-height: 480px; }
 }
 

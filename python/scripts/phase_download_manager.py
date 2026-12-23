@@ -73,6 +73,9 @@ def safe_name(raw):
 
 def normalize_entries(raw):
     """Validated, de-duplicated manifest entries {name, url, sizeBytes}."""
+    # MATLAB's jsonencode writes a one-element list as a plain object.
+    if isinstance(raw, dict) and raw:
+        raw = [raw]
     if not isinstance(raw, list) or not raw:
         raise ValueError("The download manifest contains no files.")
     entries = []

@@ -19,7 +19,11 @@ def live_popen(*args, **kwargs):
     On Windows CREATE_NO_WINDOW prevents SNAP gpt.exe from flashing separate
     console windows.  Existing PHASE scripts can keep using communicate()[0]
     and returncode while their output is streamed to MATLAB at the same time.
+    EXPECTED = (compiled pattern, text) shows TEXT instead of an output line
+    that is a normal outcome, not an error; communicate() still returns it.
     """
+
+    expected = kwargs.pop("expected", None)
 
     if args and isinstance(args[0], (list, tuple)):
         command, notice = safe_gpt_command(args[0])
@@ -31,7 +35,7 @@ def live_popen(*args, **kwargs):
             int(kwargs.get("creationflags", 0))
             | int(getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
         )
-    return _LiveProcess(_ORIGINAL_POPEN(*args, **kwargs))
+    return _LiveProcess(_ORIGINAL_POPEN(*args, **kwargs), expected)
 
 
 def _size_bytes(value):
@@ -170,8 +174,9 @@ def macos_gpt_command(command, physical_bytes=None, heap_bytes=None):
 
 class _LiveProcess(object):
     """Popen wrapper whose communicate() streams output while collecting it."""
-    def __init__(self, process):
+    def __init__(self, process, expected=None):
         self._process = process
+        self._expected = expected
 
     @property
     def returncode(self):
@@ -194,6 +199,8 @@ class _LiveProcess(object):
                     break
                 continue
             chunks.append(chunk)
+            if self._expected and self._expected[0].search(chunk.decode("utf-8", "replace")):
+                chunk = (self._expected[1] + "\n").encode("utf-8")
             _forward(chunk)
         self._process.wait()
         return b"".join(chunks), None

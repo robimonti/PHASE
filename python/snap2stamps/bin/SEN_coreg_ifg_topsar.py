@@ -17,6 +17,7 @@ import time
 import re
 import shutil
 from phase_subprocess import live_popen
+from phase_sentinel_swaths import Failures, remove_product
 from phase_dem import prepare_external_dem
 from xml.sax.saxutils import escape
 
@@ -106,6 +107,8 @@ out_file.write(message)
 print(bar_message)
 out_file.write(bar_message)
 
+failures = Failures('Coregistration', out_file)
+
 k = 0
 for slave_date in sorted(os.listdir(slavesplittedfolder)):
     slave_date_path = os.path.join(slavesplittedfolder, slave_date)
@@ -120,7 +123,10 @@ for slave_date in sorted(os.listdir(slavesplittedfolder)):
             valid_swaths.append(swath)
 
     if not valid_swaths:
-        continue 
+        msg = f"\nWARNING: {slave_date} has no subswath in common with the master over the AOI; left out of the stack.\n"
+        print(msg)
+        out_file.write(msg)
+        continue
 
     k += 1
     print(f"\n[{k}] Processing Master {master_date} -> Slave {slave_date}")
@@ -244,8 +250,8 @@ for slave_date in sorted(os.listdir(slavesplittedfolder)):
         process = live_popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         stdout = process.communicate()[0].decode('utf-8', errors='ignore')
         if process.returncode != 0:
-            print(f"ERROR processing {swath}:\n{stdout}")
-            sys.exit(1)
+            failures.add(f'{slave_date} {swath}', stdout, process.returncode)
+            failures.finish()
 
     # --- PHASE 2: MERGE, TOPOPHASE, SUBSET, FINAL WRITE ---
     xml = ['<graph id="Graph">\n  <version>1.0</version>']
@@ -355,9 +361,10 @@ for slave_date in sorted(os.listdir(slavesplittedfolder)):
     timeDelta = time.time() - timeStarted
 
     if process.returncode != 0:
-        msg = f'    -> ERROR computing final graph for {slave_date}\n{stdout}\n'
-        err_file.write(msg)
-        print(msg)
+        err_file.write(stdout + '\n')
+        remove_product(coreg_out)
+        remove_product(ifg_out)
+        failures.add(slave_date, stdout, process.returncode)
     else:
         msg = f'    -> Coregistration completed in {timeDelta:.2f} seconds.\n'
         print(msg)
@@ -370,4 +377,5 @@ for slave_date in sorted(os.listdir(slavesplittedfolder)):
             os.remove(ti)
             shutil.rmtree(ti.replace('.dim', '.data'))
 
+failures.finish()
 out_file.close()

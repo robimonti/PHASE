@@ -58,7 +58,7 @@ classdef App < handle
         StopRequested = false   % The user force-stopped the run
         RunStartedAt = []       % Start time of the current run
         RunProgress = struct('percentage',0,'phase','Ready', ...
-            'elapsedSeconds',0,'etaSeconds',-1,'startedAt','', ...
+            'elapsedSeconds',0,'etaSeconds',-1,'etaHighSeconds',-1,'startedAt','', ...
             'indeterminate',false)
 
         % --- Map and local images ----------------------------------------
@@ -71,6 +71,7 @@ classdef App < handle
         % --- ASF download and stack update ------------------------------
         Downloader              % ASF search filters, results, login state
         UpdateContext           % Local stack used to search newer images
+        Stack                   % Processed stack (phase_preprocessing.stackStatus)
         UpdateResults = struct([]) % Newer compatible acquisitions found
         UpdateStatus = 'Load the local stack context to search for newer acquisitions.'
         UpdateBusy = false      % An update search/download is running
@@ -138,7 +139,7 @@ classdef App < handle
             else, obj.MapPolygon = zeros(0, 2); end
             obj.SlaveFiles = phase_preprocessing.scanSlaves(obj.ProjectDir);
             obj.Downloader = phase_preprocessing.defaultDownloader(obj.ProjectDir, obj.MapPolygon);
-            obj.UpdateContext = phase_preprocessing.sentinelUpdateContext(obj.ProjectDir);
+            obj.refreshStack();
             obj.UpdateStatus = obj.UpdateContext.message;
             obj.Transfer = defaultTransfer();
 
@@ -300,6 +301,8 @@ classdef App < handle
                     case 'stopdownload', obj.stopDownloadTransfer(false);
                     case 'retrydownload', obj.retryLastDownload();
                     case 'refreshupdate', obj.refreshUpdateContext();
+                    case 'startupdate', obj.startUpdate(payload);
+                    case 'restorestack', obj.restoreStack();
                     case 'searchupdate', obj.searchUpdateImages(payload);
                     case 'downloadupdate', obj.downloadUpdateImages(payload);
                     case {'addtrack','selecttrack','renametrack'}, obj.trackAction(name, payload);
@@ -380,7 +383,7 @@ classdef App < handle
             if info.exists, obj.MapPolygon = bboxPolygon(cfg); else, obj.MapPolygon = zeros(0,2); end
             obj.SlaveFiles = phase_preprocessing.scanSlaves(obj.ProjectDir);
             obj.Downloader = phase_preprocessing.defaultDownloader(obj.ProjectDir, obj.MapPolygon);
-            obj.UpdateContext = phase_preprocessing.sentinelUpdateContext(obj.ProjectDir);
+            obj.refreshStack();
             obj.UpdateStatus = obj.UpdateContext.message;
             obj.UpdateResults = struct([]);
             obj.Transfer = defaultTransfer();
@@ -388,7 +391,7 @@ classdef App < handle
             obj.Logs = {};
             obj.RunStartedAt = [];
             obj.RunProgress = struct('percentage',0,'phase','Ready','elapsedSeconds',0, ...
-                'etaSeconds',-1,'startedAt','','indeterminate',false);
+                'etaSeconds',-1,'etaHighSeconds',-1,'startedAt','','indeterminate',false);
             if ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App')
                 obj.UIFigure.UserData.refreshTrack();
             end
@@ -556,13 +559,45 @@ classdef App < handle
         function startFromPayload(obj, payload)
             %STARTFROMPAYLOAD Save the visible configuration if needed, then run.
             %   The visible configuration must be valid; unsaved changes are saved
-            %   to input_preprocessing.mat before the run starts.
-            %   After a successful run the PSI quality screening is built and the
-            %   selected cleanup actions are applied; then the hub (if any) offers the
-            %   next stage. A stopped or failed run skips the cleanup.
+            %   to input_preprocessing.mat before the run starts. Starting again
+            %   from the master deletes the processed stack: this is confirmed.
             if obj.IsRunning, return; end
             obj.requireEngine();
             candidate = obj.configFromPayload(payload);
+            candidate.update_processed_data = false;
+            if ~obj.confirmReprocessing(candidate), return; end
+            obj.runProcessing(candidate,sprintf('%s preprocessing from step %d', ...
+                constellationLabel(candidate), candidate.first_step),{});
+        end
+
+        function proceed = confirmReprocessing(obj, cfg)
+            %CONFIRMREPROCESSING Ask before replacing a processed Sentinel-1 stack.
+            proceed = true;
+            if ~cfg.process_master || ~strcmp(cfg.constellation,'SEN'), return; end
+            dates = phase_preprocessing.processedDates(phase_preprocessing.dataFolder(obj.ProjectDir));
+            if isempty(dates), return; end
+            answer = uiconfirm(obj.UIFigure,sprintf([ ...
+                'This track already has a processed stack of %d images.\n\n' ...
+                'Processing it again deletes the split, coregistered, interferogram, ' ...
+                'intensity, coherence and LIA products and creates them from the images ' ...
+                'on this computer. To add new images and keep the products, use Update stack.'], ...
+                numel(dates)+1),'Process the whole stack again?', ...
+                'Options',{'Process again','Open Update stack','Cancel'}, ...
+                'DefaultOption','Open Update stack','CancelOption','Cancel','Icon','warning');
+            proceed = strcmp(answer,'Process again');
+            if strcmp(answer,'Open Update stack')
+                sendEventToHTMLSource(obj.HTML,'ShowPage',struct('id','update'));
+            end
+        end
+
+        function runProcessing(obj, candidate, detail, newDates)
+            %RUNPROCESSING Validate and save CANDIDATE, then run the engine.
+            %   DETAIL is shown as status; NEWDATES are the dates that a stack
+            %   update adds ({} for an ordinary run).
+            %   After a successful run the PSI quality screening is built and the
+            %   selected cleanup actions are applied; then the hub (if any) offers the
+            %   next stage. A stopped or failed run skips the cleanup.
+            restored = phase_preprocessing.restoreHiddenStack(phase_preprocessing.dataFolder(obj.ProjectDir));
             candidate.python = phase_preprocessing.resolvePython(candidate.python);
             candidate.gptbin_path = ...
                 phase_preprocessing.resolveGpt(candidate.gptbin_path);
@@ -583,10 +618,12 @@ classdef App < handle
             if ~isempty(savedPath)
                 obj.appendLog(['Saved configuration before Start: ' savedPath]);
             end
-            obj.resetRunProgress();
+            if restored > 0
+                obj.appendLog('Restored the products set aside by an interrupted stack update.');
+            end
+            obj.resetRunProgress(newDates);
             obj.Status = 'running';
-            obj.StatusDetail = sprintf('%s preprocessing from step %d', ...
-                constellationLabel(candidate), candidate.first_step);
+            obj.StatusDetail = detail;
             obj.sendState();
             for k = 1:numel(warnings), obj.appendLog(['Warning: ' warnings{k}]); end
             obj.appendLog(['Starting ' constellationLabel(candidate) ' preprocessing.']);
@@ -625,6 +662,7 @@ classdef App < handle
                     obj.appendLog(['Processing failed [' ME.identifier ']: ' ME.message]);
                 end
             end
+            obj.refreshStack();
             obj.sendState();
             if strcmp(obj.Status,'success') && ~obj.OwnsFigure && isa(obj.UIFigure.UserData,'phase_hub.App')
                 obj.UIFigure.UserData.productsReady('preprocessing');
@@ -683,10 +721,18 @@ classdef App < handle
 
         function removeSourceImages(obj)
             %REMOVESOURCEIMAGES Empty the 'slaves' folder of source images.
+            %   The images that a stack update left out are kept.
             pathValue = fullfile(phase_preprocessing.dataFolder(obj.ProjectDir),'slaves');
             try
-                if isfolder(pathValue), rmdir(pathValue,'s'); end
-                mkdir(pathValue);
+                kept = obj.Engine.UpdateSkip;
+                if isempty(kept)
+                    if isfolder(pathValue), rmdir(pathValue,'s'); end
+                    mkdir(pathValue);
+                else
+                    files = dir(fullfile(pathValue,'**','*')); files = files(~[files.isdir]);
+                    files = setdiff(fullfile({files.folder},{files.name}),kept);
+                    if ~isempty(files), delete(files{:}); end
+                end
                 obj.appendLog(sprintf('Removed downloaded source images from %s.',pathValue));
             catch ME
                 obj.appendLog(sprintf('Warning: could not clean source images in %s: %s', ...
@@ -707,14 +753,16 @@ classdef App < handle
         end
 
         %% Run progress
-        function resetRunProgress(obj)
+        function resetRunProgress(obj, newDates)
             %RESETRUNPROGRESS Start the progress of a new run at 0%.
             obj.RunStartedAt = datetime('now');
+            obj.Engine.Clock = phase_preprocessing.startClock( ...
+                obj.ProjectDir,obj.Engine.constellation,obj.Config,newDates);
             obj.RunProgress = struct( ...
                 'percentage',0, ...
                 'phase','Preparing preprocessing', ...
                 'elapsedSeconds',0, ...
-                'etaSeconds',-1, ...
+                'etaSeconds',-1,'etaHighSeconds',-1, ...
                 'startedAt',char(datetime(obj.RunStartedAt,'Format',"yyyy-MM-dd'T'HH:mm:ss")), ...
                 'indeterminate',false);
             obj.emitRunProgress();
@@ -722,8 +770,9 @@ classdef App < handle
 
         function onEngineProgress(obj, progress)
             %ONENGINEPROGRESS Engine progress callback: update percentage and ETA.
-            %   The percentage never decreases. The ETA is estimated linearly once the
-            %   run is past 8% and has lasted at least 15 seconds.
+            %   The remaining time comes from the measured duration of each step
+            %   (phase_preprocessing.RunClock) and is a [low high] range. The
+            %   percentage follows it and never decreases.
             if ~obj.IsRunning || isempty(obj.RunStartedAt), return; end
             percentage = obj.RunProgress.percentage;
             phase = obj.RunProgress.phase;
@@ -740,16 +789,23 @@ classdef App < handle
                 end
             end
             elapsed = max(0,seconds(datetime('now')-obj.RunStartedAt));
-            eta = -1;
-            if percentage >= 8 && percentage < 99 && elapsed >= 15
-                eta = elapsed*(100-percentage)/percentage;
-            elseif percentage >= 99
-                eta = 0;
+            eta = []; if ~isempty(obj.Engine.Clock), eta = obj.Engine.Clock.remaining(); end
+            if ~isempty(eta)
+                timed = 100*elapsed/max(1,elapsed+mean(eta));
+                percentage = max(obj.RunProgress.percentage,min(99,timed));
+            elseif percentage < 94
+                % Steps have different weights: before any measure show no more
+                % than the start of the bar.
+                percentage = max(obj.RunProgress.percentage,min(5,percentage));
+                eta = [-1 -1];
+            else
+                eta = [0 60];
             end
             obj.RunProgress.percentage = max(0,min(100,percentage));
             obj.RunProgress.phase = phase;
             obj.RunProgress.elapsedSeconds = elapsed;
-            obj.RunProgress.etaSeconds = eta;
+            obj.RunProgress.etaSeconds = eta(1);
+            obj.RunProgress.etaHighSeconds = eta(2);
             obj.RunProgress.indeterminate = indeterminate;
             obj.StatusDetail = phase;
             obj.emitRunProgress();
@@ -767,6 +823,7 @@ classdef App < handle
             else
                 obj.RunProgress.etaSeconds = -1;
             end
+            obj.RunProgress.etaHighSeconds = obj.RunProgress.etaSeconds;
             obj.RunProgress.indeterminate = false;
             obj.emitRunProgress();
         end
@@ -844,7 +901,7 @@ classdef App < handle
             %REFRESHLOCALDATA Rescan local images, footprints and update context.
             obj.SlaveFiles = phase_preprocessing.scanSlaves(obj.ProjectDir);
             obj.MapFootprints = phase_preprocessing.collectFootprints(obj.ProjectDir);
-            obj.UpdateContext = phase_preprocessing.sentinelUpdateContext(obj.ProjectDir);
+            obj.refreshStack();
             if nargin > 1 && ~isempty(message), obj.appendLog(message); end
             obj.sendState();
         end
@@ -958,7 +1015,7 @@ classdef App < handle
 
         function downloadSelectedAsf(obj, payload)
             %DOWNLOADSELECTEDASF Download the selected ASF products after confirmation.
-            %   The products must share path, frame and direction.
+            %   See phase_preprocessing.checkSelection for what can be combined.
             if ~obj.Downloader.loggedIn
                 error('PHASE:EarthdataLoginRequired','Sign in to Earthdata before downloading.');
             end
@@ -968,13 +1025,16 @@ classdef App < handle
                 error('PHASE:NoASFSelection','Select at least one ASF result.');
             end
             selected = products(ismember(string({products.sceneName}),names));
-            validateCompatibleSelection(selected);
+            frames = phase_preprocessing.checkSelection(selected);
             existing = countExisting(obj.slavesFolder(),selected);
             message = sprintf(['Download %d selected Sentinel-1 image(s)?\n\nTotal size: %.2f GB\n' ...
                 'Already in slaves: %d\nNew downloads: %d\n\n' ...
                 'Completed files are kept, interrupted .part files can be resumed, ' ...
                 'and no other ZIP in slaves will be removed.'], ...
                 numel(selected),sum([selected.sizeGB]),existing,numel(selected)-existing);
+            if numel(frames)==2
+                message = sprintf('%s\n\nFrames %d and %d will be joined on each date.',message,frames);
+            end
             answer = uiconfirm(obj.UIFigure,message,'Confirm ASF download', ...
                 'Options',{'Download','Cancel'},'DefaultOption','Download','CancelOption','Cancel');
             if ~strcmp(answer,'Download'), return; end
@@ -985,9 +1045,70 @@ classdef App < handle
         end
 
         %% Stack update
+        function refreshStack(obj)
+            %REFRESHSTACK Reload the processed stack and the search context.
+            obj.UpdateContext = phase_preprocessing.sentinelUpdateContext(obj.ProjectDir);
+            try
+                obj.Stack = phase_preprocessing.stackStatus(obj.ProjectDir,obj.Config);
+                obj.Stack.estimate = [];
+                if obj.Stack.canUpdate && ~isempty(obj.Stack.newDates)
+                    cfg = phase_preprocessing.updateConfig(obj.Config,obj.Stack);
+                    clock = phase_preprocessing.startClock(obj.ProjectDir,'SEN',cfg,obj.Stack.newDates);
+                    obj.Stack.estimate = clock.remaining();
+                end
+            catch ME
+                obj.Stack = struct('exists',false,'canUpdate',false, ...
+                    'blocker',['The stack could not be read: ' ME.message]);
+            end
+        end
+
+        function restoreStack(obj)
+            %RESTORESTACK Put back what an interrupted update set aside.
+            if obj.IsRunning, return; end
+            moved = phase_preprocessing.restoreHiddenStack(phase_preprocessing.dataFolder(obj.ProjectDir));
+            obj.refreshLocalData(sprintf('Stack restored: %d item(s) put back.',moved));
+        end
+
+        function startUpdate(obj, payload)
+            %STARTUPDATE Add the new images to the stack, or finish the last run.
+            %   The settings fixed by the stack replace those of the form. With
+            %   payload.finish the last run is resumed on the whole stack.
+            if obj.IsRunning, return; end
+            obj.requireEngine();
+            candidate = obj.configFromPayload(payload);
+            stack = phase_preprocessing.stackStatus(obj.ProjectDir,candidate);
+            finish = isfield(payload,'finish') && logical(payload.finish);
+            if ~stack.canUpdate, error('PHASE:StackUpdateBlocked','%s',stack.blocker); end
+            if finish && stack.finishStep == 0
+                error('PHASE:NothingToFinish','The last run is already complete.');
+            elseif ~finish && isempty(stack.newDates)
+                error('PHASE:NoNewImages','There are no new images to add. Search or import them first.');
+            end
+            candidate = phase_preprocessing.updateConfig(candidate,stack,finish);
+            skipped = stack.images(~strcmp({stack.images.status},'new'));
+            obj.Engine.UpdateSkip = {skipped.path};
+            reset = onCleanup(@() obj.leaveUpdateMode()); %#ok<NASGU>
+            if finish
+                detail = sprintf('Finishing the stack from step %d',stack.finishStep);
+            else
+                detail = sprintf('Adding %d date(s) to the stack',numel(stack.newDates));
+            end
+            obj.runProcessing(candidate,detail,stack.newDates);
+        end
+
+        function leaveUpdateMode(obj)
+            %LEAVEUPDATEMODE The next Start is an ordinary run again.
+            obj.Config.update_processed_data = false;
+            if ~isempty(obj.SavedConfig), obj.SavedConfig.update_processed_data = false; end
+            if ~isempty(obj.Engine) && isvalid(obj.Engine)
+                obj.Engine.UpdateSkip = {}; obj.Engine.update_processed_data_SEN = 0;
+            end
+            obj.refreshLocalData('');
+        end
+
         function refreshUpdateContext(obj)
             %REFRESHUPDATECONTEXT Reload the local stack used for update searches.
-            obj.UpdateContext = phase_preprocessing.sentinelUpdateContext(obj.ProjectDir);
+            obj.refreshStack();
             obj.UpdateStatus = obj.UpdateContext.message;
             obj.sendState();
         end
@@ -996,7 +1117,7 @@ classdef App < handle
             %SEARCHUPDATEIMAGES Search ASF for compatible acquisitions newer than the stack.
             %   Runs python/scripts/search_update_sentinel1_images.py between the
             %   latest local acquisition and the chosen end date.
-            obj.UpdateContext = phase_preprocessing.sentinelUpdateContext(obj.ProjectDir);
+            obj.refreshStack();
             if ~obj.UpdateContext.available, error('PHASE:UpdateContextMissing','%s',obj.UpdateContext.message); end
             if ~isstruct(payload) || ~isfield(payload,'endDate')
                 error('PHASE:UpdateEndDateMissing','Choose the update search end date.');
@@ -1009,7 +1130,7 @@ classdef App < handle
             obj.UpdateBusy = true; obj.UpdateStatus = 'Searching ASF for newer compatible scenes…'; obj.sendState();
             outputPath = [tempname '.json']; cleanup = onCleanup(@() deleteIfExists(outputPath)); %#ok<NASGU>
             script = fullfile(obj.RootDir,'python','scripts','search_update_sentinel1_images.py');
-            arguments = {'--reference',obj.UpdateContext.referenceZip, ...
+            arguments = {'--reference',strjoin(obj.UpdateContext.referenceZips,'|'), ...
                 '--start-date',obj.UpdateContext.latestDate,'--end-date',endDate, ...
                 '--exclude-dates',strjoin(obj.UpdateContext.localDates,','), ...
                 '--output',outputPath};
@@ -1144,7 +1265,7 @@ classdef App < handle
                 try
                     obj.SlaveFiles = phase_preprocessing.scanSlaves(obj.ProjectDir);
                     obj.MapFootprints = phase_preprocessing.collectFootprints(obj.ProjectDir);
-                    obj.UpdateContext = phase_preprocessing.sentinelUpdateContext(obj.ProjectDir);
+                    obj.refreshStack();
                 catch ME
                     obj.appendLog(['Download inventory refresh warning: ' ME.message]);
                 end
@@ -1545,7 +1666,7 @@ classdef App < handle
             mapState = struct('coastlines',{obj.MapBase}, ...
                 'footprints',{obj.MapFootprints},'polygon',obj.MapPolygon);
             updateState = struct('context',obj.UpdateContext, ...
-                'results',{obj.UpdateResults},'status',obj.UpdateStatus,'busy',obj.UpdateBusy);
+                'results',{obj.UpdateResults},'status',obj.UpdateStatus,'busy',obj.UpdateBusy,'stack',obj.Stack);
             state = struct('kind','state','version',phase_project.displayVersion(obj.RootDir), ...
                 'workDir',phase_preprocessing.dataFolder(obj.ProjectDir), ...
                 'configPath',fullfile(phase_preprocessing.dataFolder(obj.ProjectDir),'input_preprocessing.mat'), ...
@@ -1769,18 +1890,6 @@ if ~isstruct(payload) || ~isfield(payload,'sceneNames'), names = strings(0,1); r
 names = string(payload.sceneNames); names = names(strlength(names)>0);
 end
 
-function validateCompatibleSelection(products)
-%VALIDATECOMPATIBLESELECTION Require one path, frame and direction.
-if isempty(products), error('PHASE:NoASFSelection','Select at least one ASF result.'); end
-paths = unique([products.pathNumber]); frames = unique([products.frameNumber]);
-directions = unique(string({products.direction}));
-if numel(paths)>1 || numel(frames)>1 || numel(directions)>1
-    error('PHASE:IncompatibleASFSelection', ...
-        'Selected products must share one path, frame and direction. Paths: %s; frames: %s; directions: %s.', ...
-        mat2str(paths),mat2str(frames),strjoin(directions,', '));
-end
-end
-
 function count = countExisting(folder, products)
 %COUNTEXISTING Number of PRODUCTS already downloaded in FOLDER.
 count = 0;
@@ -1818,7 +1927,7 @@ requestPath = fullfile(folder,'search_request.json');
 if isfile(requestPath)
     request = jsondecode(fileread(requestPath));
     request.pathStart = products(1).pathNumber; request.pathEnd = products(1).pathNumber;
-    request.frameStart = products(1).frameNumber; request.frameEnd = products(1).frameNumber;
+    request.frameStart = min([products.frameNumber]); request.frameEnd = max([products.frameNumber]);
     request.flightDirection = {products(1).direction};
     writeJson(fullfile(folder,'last_download_request.json'),request);
 end

@@ -51,6 +51,17 @@ master_dir = os.path.join(PROJECT, 'master')
 if not os.path.exists(master_dir):
     os.makedirs(master_dir)
 
+
+def stage_master(files):
+    """Move the ZIPs of the master date to one folder, so two frames are joined."""
+    files = sorted(files, key=os.path.basename)
+    # The folder has the 67-character S1 name of the first frame.
+    folder = os.path.join(master_dir, os.path.basename(files[0])[0:67])
+    os.makedirs(folder, exist_ok=True)
+    for f in files:
+        shutil.move(f, os.path.join(folder, os.path.basename(f)))
+
+
 # 1. Manual Override Check
 if getattr(sys.modules[__name__], 'AUTO_MASTER', 1) == 0:
     print(f"\n- AUTO-SELECT DISABLED. User forced Master Date: {MANUAL_MASTER}")
@@ -62,16 +73,7 @@ if getattr(sys.modules[__name__], 'AUTO_MASTER', 1) == 0:
         print(f"ERROR: No files found for manual master date {target_date} in /slaves!")
         sys.exit(1)
         
-    for f in files_to_move:
-        basename = os.path.basename(f)
-        # Replicate the original 67-character S1 folder naming convention
-        folder_name = basename[0:67]
-        master_date_folder = os.path.join(master_dir, folder_name)
-
-        if not os.path.exists(master_date_folder):
-            os.makedirs(master_date_folder)
-
-        shutil.move(f, os.path.join(master_date_folder, basename))
+    stage_master(files_to_move)
         
     print(f"Moved {len(files_to_move)} file(s) to master folder subdirectory.")
     sys.exit(0)
@@ -173,16 +175,7 @@ if best_date_str and best_date_str != candidates[0]['date_str'] and lowest_rain 
 print(f"\n- Moving Master acquisition {best_date_str} to /master folder...")
 files_to_move = date_to_files[best_date_str]
 
-for f in files_to_move:
-    basename = os.path.basename(f)
-    # Replicate the original 67-character S1 folder naming convention
-    folder_name = basename[0:67]
-    master_date_folder = os.path.join(master_dir, folder_name)
-
-    if not os.path.exists(master_date_folder):
-        os.makedirs(master_date_folder)
-
-    shutil.move(f, os.path.join(master_date_folder, basename))
+stage_master(files_to_move)
 
 print(f"Successfully staged {len(files_to_move)} file(s) for Master processing.")
 print(bar_message)

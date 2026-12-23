@@ -15,7 +15,7 @@ if isfile(metadataPath)
     try
         metadata = jsondecode(fileread(metadataPath));
         candidate = char(string(metadata.valueType));
-        if any(strcmp(candidate,{'v-do','v-dao','v-dso'})) && ...
+        if any(strcmp(candidate,{'v-do','v-dao','v-dso','v-d'})) && ...
                 isfile(fullfile(workDir,['ps_plot_ts_' candidate '.mat']))
             valueType = candidate;
             return
@@ -34,7 +34,7 @@ try
 catch
     expected = 'v-do'; % A temporarily invalid form should not break the UI.
 end
-candidates = [{expected},setdiff({'v-do','v-dao','v-dso'}, ...
+candidates = [{expected},setdiff({'v-do','v-dao','v-dso','v-d'}, ...
     {expected},'stable')];
 for k = 1:numel(candidates)
     if isfile(fullfile(workDir,['ps_plot_ts_' candidates{k} '.mat']))

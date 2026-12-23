@@ -54,7 +54,7 @@ y_w = whiten(y);
 Asig_w = whiten(full(A_sig));
 
 % 1) Signal background: backward elimination on A_sig alone
-[mask_sig, x_act, sigma0_sq, signalMap] = local_backward(Asig_w, y_w, mask_sig, protectFn, alpha_sig, 0, 'signal', captureInfluence);
+[mask_sig, x_act, sigma0_sq, signalMap] = local_backward(Asig_w, y_w, mask_sig, protectFn, alpha_sig, 0, 'signal', captureInfluence, n);
 bg.x_sig = zeros(p_sig, 1);
 bg.x_sig(mask_sig) = x_act;
 bg.mask_sig = mask_sig;
@@ -100,7 +100,7 @@ end
 % Columns are W-orthogonal to the signal ones, so the joint adjustment
 % returns the same signal coefficients and these nuisance coefficients.
 r_w = y_w - Zs * x_act;
-[mask_nui, x_nui_act, sigma0_sq, nuisanceMap] = local_backward(Anui_t_w, r_w, mask_nui, [], alpha_sig, nnz(mask_sig), 'nuisance', captureInfluence);
+[mask_nui, x_nui_act, sigma0_sq, nuisanceMap] = local_backward(Anui_t_w, r_w, mask_nui, [], alpha_sig, nnz(mask_sig), 'nuisance', captureInfluence, n);
 
 bg.x_nui = zeros(p_nui, 1);
 bg.x_nui(mask_nui) = x_nui_act;
@@ -119,6 +119,12 @@ end
 
 function [whiten, isDiag, unwhitenRows] = local_whitener(Q)
 %LOCAL_WHITENER Returns f(M) = R' \ M with Q = R' R (W = Q^-1), handling diagonal Q cheaply.
+if isstruct(Q) % exact separable covariance; whitened vectors have nt*np rows
+    isDiag = false;
+    whiten = @(M) phase_model_science.separableApply(Q,'whiten',M);
+    unwhitenRows = @(M) phase_model_science.separableApply(Q,'rows',M);
+    return
+end
 isDiag = issparse(Q) && nnz(Q) == size(Q, 1) && nnz(diag(Q)) == size(Q, 1);
 if ~isDiag && ~issparse(Q)
     isDiag = isequal(Q, diag(diag(Q)));
@@ -144,11 +150,10 @@ end
 end
 
 
-function [mask, x_act, sigma0_sq, influence] = local_backward(A_w, y_w, mask, protectFn, alpha_sig, n_fixed, label, captureInfluence)
+function [mask, x_act, sigma0_sq, influence] = local_backward(A_w, y_w, mask, protectFn, alpha_sig, n_fixed, label, captureInfluence, n)
 %LOCAL_BACKWARD Backward elimination on whitened design/observations (ordinary LS).
-n = numel(y_w);
 x_act = zeros(0, 1);
-influence = zeros(0, n);
+influence = zeros(0, numel(y_w));
 sigma0_sq = (y_w' * y_w) / max(n - n_fixed, 1);
 elim_iter = 0;
 fprintf('    > Starting Backward Elimination (%s background)...\n', label);

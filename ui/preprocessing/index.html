@@ -194,11 +194,11 @@
           </article>
           <article id="sentinel-tools" class="data-card">
             <span class="data-kicker">Sentinel-1 · ASF</span>
-            <h2>Download and stack update</h2>
-            <p>Search and download Sentinel-1 acquisitions, or append newer scenes to an existing processed stack.</p>
+            <h2>Download images</h2>
+            <p>Search and download Sentinel-1 acquisitions. To add new dates to a processed stack, use Update stack.</p>
             <div class="data-actions">
               <button id="open-downloader" class="button primary" type="button">Download images</button>
-              <button id="open-update" class="button secondary" type="button">Stack update</button>
+              <button id="open-update" class="button secondary" type="button">Update stack</button>
             </div>
           </article>
           <article class="data-card wide inventory-card">
@@ -316,27 +316,66 @@
               </div>
             </div>
           </article>
+        </div>
+        <div class="page-controls">
+          <button id="previous-section" class="button ghost" type="button">← Previous</button>
+          <button id="next-section" class="button secondary" type="button">Next →</button>
+        </div>
+      </section>
 
-          <article id="update-panel" class="data-card wide workflow-panel hidden">
-            <div class="card-heading-row"><div><span class="data-kicker">Sentinel-1 existing stack</span><h2>Stack update</h2></div><button id="close-update" class="button ghost" type="button">Close</button></div>
-            <p id="update-context">Inspecting local Sentinel-1 acquisitions…</p>
-            <div class="update-toolbar">
-              <label class="filter-field"><span>Search through</span><input id="update-end-date" type="date"></label>
-              <button id="refresh-update" class="button ghost" type="button">Refresh context</button>
-              <button id="search-update" class="button secondary" type="button">Search newer images</button>
-              <label class="select-all-label"><input id="update-select-all" type="checkbox" checked> Select all</label>
-              <button id="download-update" class="button primary" type="button" disabled>Download selected</button>
-            </div>
-            <div class="subsection-heading results-heading update-results-heading">
-              <div><strong class="results-title">New acquisitions</strong><span>Compatible Sentinel-1 images available for the existing stack.</span></div>
-              <div class="inline-actions results-actions">
-                <label class="sort-control"><span>Sort by</span><select id="update-sort-key"><option value="date">Date</option><option value="path">Path</option><option value="frame">Frame</option></select></label>
-                <button id="update-sort-direction" class="button ghost" type="button">Oldest first</button>
+      <section id="update-page" class="page">
+        <div class="page-heading">
+          <div>
+            <div class="eyebrow">Sentinel-1</div>
+            <h1>Update stack</h1>
+            <p>Add new acquisitions to the processed stack. Only the new dates are processed; the existing products are kept.</p>
+          </div>
+          <button id="refresh-update" class="button ghost" type="button">Refresh</button>
+        </div>
+        <div id="update-notice" class="update-notice hidden">
+          <div><strong id="update-notice-title"></strong><span id="update-notice-text"></span></div>
+          <button id="update-notice-action" class="button secondary hidden" type="button"></button>
+        </div>
+        <div id="update-steps">
+          <article class="data-card update-step">
+            <div class="card-heading-row"><div><span class="data-kicker">1 · Current stack</span><h2 id="update-stack-title">Stack</h2></div></div>
+            <dl id="update-stack-facts" class="update-facts"></dl>
+          </article>
+
+          <article class="data-card update-step">
+            <div class="card-heading-row">
+              <div><span class="data-kicker">2 · New images</span><h2 id="update-images-title">No new images yet</h2></div>
+              <div class="inline-actions">
+                <button id="update-import" class="button secondary" type="button">Import from this computer</button>
+                <button id="update-open-folder" class="button ghost" type="button">Open images folder</button>
               </div>
             </div>
-            <div class="table-shell results-table"><table><thead><tr><th></th><th>Date</th><th>Path</th><th>Frame</th><th>Platform</th><th>Polarization</th><th>Scene</th></tr></thead>
-              <tbody id="update-results-body"><tr><td colspan="7" class="empty-cell">No update search results</td></tr></tbody></table></div>
-            <div id="update-status" class="workflow-status">Stack update ready</div>
+            <div id="update-local" class="table-shell compact-table hidden"><table><thead><tr><th>Date</th><th>Use</th><th>Size</th><th>File</th></tr></thead><tbody id="update-local-body"></tbody></table></div>
+            <details id="update-search" class="update-search">
+              <summary>Search and download from ASF</summary>
+              <p id="update-context"></p>
+              <div id="update-signed-out" class="login-strip">
+                <div><strong>Earthdata login</strong><span>Needed to download; the search works without it.</span></div>
+                <input id="update-username" type="text" autocomplete="username" placeholder="Username" aria-label="Earthdata username">
+                <input id="update-password" type="password" autocomplete="current-password" placeholder="Password" aria-label="Earthdata password">
+                <button id="update-login" class="button secondary" type="button">Sign in</button>
+              </div>
+              <div class="update-toolbar">
+                <label class="filter-field"><span>Search through</span><input id="update-end-date" type="date"></label>
+                <button id="search-update" class="button secondary" type="button">Search newer images</button>
+                <span id="update-status" class="workflow-status"></span>
+              </div>
+              <div id="update-results" class="hidden">
+                <div class="update-toolbar">
+                  <label class="select-all-label"><input id="update-select-all" type="checkbox" checked> Select all</label>
+                  <label class="sort-control"><span>Sort by</span><select id="update-sort-key"><option value="date">Date</option><option value="path">Path</option><option value="frame">Frame</option></select></label>
+                  <button id="update-sort-direction" class="button ghost" type="button">Oldest first</button>
+                  <button id="download-update" class="button primary" type="button" disabled>Download selected</button>
+                </div>
+                <div class="table-shell results-table"><table><thead><tr><th></th><th>Date</th><th>Path</th><th>Frame</th><th>Platform</th><th>Polarization</th><th>Scene</th></tr></thead>
+                  <tbody id="update-results-body"></tbody></table></div>
+              </div>
+            </details>
             <div id="update-transfer-card" class="transfer-card run-hero hidden" data-state="running">
               <div class="run-ring">
                 <svg viewBox="0 0 64 64" aria-hidden="true"><circle class="ring-track" cx="32" cy="32" r="26"></circle><circle id="update-transfer-progress" class="ring-value" cx="32" cy="32" r="26"></circle></svg>
@@ -357,10 +396,27 @@
               </div>
             </div>
           </article>
-        </div>
-        <div class="page-controls">
-          <button id="previous-section" class="button ghost" type="button">← Previous</button>
-          <button id="next-section" class="button secondary" type="button">Next →</button>
+
+          <article class="data-card update-step">
+            <span class="data-kicker">3 · Settings</span><h2>What this update uses</h2>
+            <div class="update-settings">
+              <section><h3>Fixed by the stack</h3>
+                <p>All the dates must share these values. To change one of them, process the whole stack again.</p>
+                <dl id="update-locked" class="update-facts one-column"></dl></section>
+              <section><h3>You can change</h3>
+                <p>These do not affect the results.</p>
+                <div id="update-editable"></div></section>
+              <section><h3>Recomputed</h3>
+                <p>PHASE updates these for the whole period.</p>
+                <dl id="update-recomputed" class="update-facts one-column"></dl></section>
+            </div>
+          </article>
+
+          <article class="data-card update-step">
+            <span class="data-kicker">4 · Start</span><h2 id="update-plan-title">Update the stack</h2>
+            <ol id="update-plan" class="update-plan"></ol>
+            <div class="update-start"><button id="start-update" class="button primary" type="button">Start update</button><span id="start-update-hint"></span></div>
+          </article>
         </div>
       </section>
 

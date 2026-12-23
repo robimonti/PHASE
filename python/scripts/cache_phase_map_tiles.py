@@ -128,6 +128,9 @@ def main(argv=None):
     with open(args.requests, "r", encoding="utf-8") as stream:
         data = json.load(stream)
     raw_requests = data.get("requests", data) if isinstance(data, dict) else data
+    # MATLAB's jsonencode writes a one-element list as a plain object.
+    if isinstance(raw_requests, dict) and raw_requests:
+        raw_requests = [raw_requests]
     if not isinstance(raw_requests, list):
         raise ValueError("Tile request input must be a JSON list.")
     result = cache_tiles(args.cache_root, raw_requests, args.workers)

@@ -75,6 +75,27 @@ for name = {'synthetic_phW.csv','synthetic_phW.xlsx','renamed.csv'}
     end
     assert(refused,'A wrapped phase export (%s) must be refused.',name{1});
 end
+verifyDemSeries();
+end
+
+function verifyDemSeries()
+% v-d is exported for 'dem', and its master phase is subtracted only once.
+assert(strcmp(phase_stamps.chooseExportValueType('dem',true,8,'unwrapped'),'v-d'));
+folder = tempname; mkdir(folder);
+cleanup = onCleanup(@()rmdir(folder,'s')); %#ok<NASGU>
+lambda = 0.0555; ref_ps = 1:2; k = lambda*1000/(4*pi);
+C_ps_uw = [0.1;0.3;-0.5;0.9]; signal = randn(4,6);
+C = C_ps_uw - mean(C_ps_uw(ref_ps));
+ph_mm = -(signal - 2*C)*k; %#ok<NASGU>
+save(fullfile(folder,'scla2.mat'),'C_ps_uw');
+save(fullfile(folder,'ps_plot_ts_v-d.mat'),'ph_mm','lambda','ref_ps');
+source = ['case {''v-d''}' newline 'ph_uw=ph_uw-scla.C_ps_uw;' newline 'case {''v-o''}' newline ...
+    'if ts_flag==1 % master AOE' newline];
+assert(~phase_stamps.restoreMasterPhase(folder,'case {''v-d''} case {''v-o''}'));
+assert(phase_stamps.restoreMasterPhase(folder,source));
+assert(~phase_stamps.restoreMasterPhase(folder,source),'The correction was applied twice.');
+fixed = load(fullfile(folder,'ps_plot_ts_v-d.mat'),'ph_mm');
+assert(max(abs(fixed.ph_mm + (signal - C)*k),[],'all') < 1e-10);
 end
 
 function writeSemicolonCsv(pathValue,series)

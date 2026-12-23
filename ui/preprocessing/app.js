@@ -14,7 +14,6 @@ const PhaseUI = {
   qualityMap: null,
   qualityControls: null,
   downloaderOpen: false,
-  updateOpen: false,
   selectedAsfNames: new Set(),
   selectedUpdateNames: new Set(),
   runProgress: {
@@ -42,6 +41,7 @@ function setup(htmlComponent) {
   htmlComponent.addEventListener("DataChanged", () => receiveState(htmlComponent.Data));
   htmlComponent.addEventListener("PhaseLog", event => appendLog(event.Data));
   htmlComponent.addEventListener("PhaseRunProgress", event => receiveRunProgress(event.Data));
+  htmlComponent.addEventListener("ShowPage", event => switchPage(event.Data.id));
   htmlComponent.addEventListener("MapTilesReady", event => handleMapTilesReady(event.Data));
   document.addEventListener("DOMContentLoaded", wireStaticControls, { once: true });
   if (document.readyState !== "loading") wireStaticControls();
@@ -71,10 +71,9 @@ function wireStaticControls() {
   listen("clear-log", "click", () => { PhaseUI.logs = []; renderLogs(); });
   listen("previous-section", "click", () => moveSection(-1));
   listen("next-section", "click", () => moveSection(1));
-  listen("open-downloader", "click", () => toggleWorkflow("downloader", true));
-  listen("close-downloader", "click", () => toggleWorkflow("downloader", false));
-  listen("open-update", "click", () => toggleWorkflow("update", true));
-  listen("close-update", "click", () => toggleWorkflow("update", false));
+  listen("open-downloader", "click", () => toggleDownloader(true));
+  listen("close-downloader", "click", () => toggleDownloader(false));
+  listen("open-update", "click", () => switchPage("update"));
   listen("import-images", "click", () => { collectVisibleForm(); send("ImportImages", payload()); });
   listen("open-slaves-folder", "click", () => { collectVisibleForm(); send("OpenSlavesFolder", payload()); });
   listen("refresh-slaves", "click", () => send("RefreshSlaves", {}));
@@ -108,8 +107,8 @@ function wireStaticControls() {
   listen("download-use-processing-aoi", "click", useProcessingAoiForDownload);
   listen("reset-asf-filters", "click", resetAsfFilters);
   listen("search-asf", "click", searchAsf);
-  listen("earthdata-login", "click", loginEarthdata);
-  listen("earthdata-password", "keydown", event => { if (event.key === "Enter") loginEarthdata(); });
+  listen("earthdata-login", "click", () => loginEarthdata("earthdata"));
+  listen("earthdata-password", "keydown", event => { if (event.key === "Enter") loginEarthdata("earthdata"); });
   listen("earthdata-logout", "click", () => send("DownloadLogout", {}));
   listen("asf-select-all", "change", event => selectAllAsf(event.target.checked));
   listen("download-selected", "click", downloadSelectedAsf);
@@ -125,6 +124,12 @@ function wireStaticControls() {
   listen("retry-download-transfer", "click", () => send("RetryDownload", {}));
   listen("refresh-update", "click", () => send("RefreshUpdate", {}));
   listen("search-update", "click", searchUpdate);
+  listen("update-import", "click", () => { collectVisibleForm(); send("ImportImages", payload()); });
+  listen("update-open-folder", "click", () => { collectVisibleForm(); send("OpenSlavesFolder", payload()); });
+  listen("update-login", "click", () => loginEarthdata("update"));
+  listen("update-password", "keydown", event => { if (event.key === "Enter") loginEarthdata("update"); });
+  listen("start-update", "click", () => startUpdate(false));
+  listen("update-notice-action", "click", runUpdateNotice);
   listen("update-select-all", "change", event => selectAllUpdate(event.target.checked));
   listen("download-update", "click", downloadSelectedUpdate);
   listen("update-sort-key", "change", event => {
@@ -175,7 +180,7 @@ function receiveState(state) {
   PhaseUI.localDirty = Boolean(state.dirty);
   PhaseUI.logs = asArray(state.logs);
   PhaseUI.runProgress = { ...PhaseUI.runProgress, ...(state.runProgress || {}) };
-  if (!findGroup(PhaseUI.active) && !["run", "quality"].includes(PhaseUI.active)) PhaseUI.active = "images";
+  if (!findGroup(PhaseUI.active) && !["run", "quality", "update"].includes(PhaseUI.active)) PhaseUI.active = "images";
   renderAll();
 }
 
@@ -206,6 +211,7 @@ function renderNavigation() {
     nav.appendChild(button);
   });
   nav.insertAdjacentHTML("beforeend", `<div class="nav-label">Tools</div>`);
+  if (constellationCode() === "SEN") nav.appendChild(toolNav("update", "+", "Update stack"));
   nav.appendChild(toolNav("run", "⌁", "Run monitor"));
   nav.appendChild(toolNav("quality", "◈", "PSI suitability"));
 }
@@ -230,10 +236,14 @@ function switchPage(id) {
 
 /** Show the active page: settings group form, run monitor or quality map. */
 function renderPage() {
-  ["form-page", "run-page", "quality-page"].forEach(id => byId(id).classList.remove("active"));
+  ["form-page", "run-page", "quality-page", "update-page"].forEach(id => byId(id).classList.remove("active"));
   if (PhaseUI.active === "quality") {
     byId("quality-page").classList.add("active"); renderQuality(); return;
   }
+  byId("start-button").classList.toggle("hidden", PhaseUI.active === "update");
+  // Only the visible page holds form controls: collectVisibleForm reads them all.
+  if (PhaseUI.active !== "update") byId("update-editable").innerHTML = "";
+  if (PhaseUI.active === "update") { byId("form-grid").innerHTML = ""; byId("update-page").classList.add("active"); renderUpdate(); renderTransfer(); return; }
   if (PhaseUI.active === "run") { byId("run-page").classList.add("active"); renderSummary(); return; }
   byId("form-page").classList.add("active");
   const group = findGroup(PhaseUI.active) || PhaseUI.schema.groups[0];
@@ -524,14 +534,10 @@ function receiveRunProgress(progress) {
   }
 }
 
-/** Advance elapsed time and countdown by one second while running. */
+/** Advance the elapsed time by one second while running (MATLAB sends the remaining time). */
 function tickRunClock() {
   if (!PhaseUI.state?.running) return;
   PhaseUI.runProgress.elapsedSeconds = Number(PhaseUI.runProgress.elapsedSeconds || 0) + 1;
-  const eta = Number(PhaseUI.runProgress.etaSeconds);
-  if (Number.isFinite(eta) && eta >= 0) {
-    PhaseUI.runProgress.etaSeconds = Math.max(0,eta - 1);
-  }
   renderRunProgress();
 }
 
@@ -560,6 +566,7 @@ function renderRunProgress() {
     indeterminate: progress.indeterminate,
     elapsedSeconds: progress.elapsedSeconds,
     etaSeconds: Number.isFinite(eta) && eta >= 0 ? eta : (status === "running" ? -1 : undefined),
+    etaHighSeconds: progress.etaHighSeconds,
     startedAt: progress.startedAt || null,
   });
   monitor.setStages(stages);
@@ -588,23 +595,20 @@ function preprocessingStages(status) {
   });
 }
 
-/** Images page: imported files and, for Sentinel-1, downloader and stack update. */
+/** Images page: imported files and, for Sentinel-1, the downloader. */
 function renderImagesPanel() {
   const isSEN = constellationCode() === "SEN";
   byId("sentinel-tools").classList.toggle("hidden", !isSEN);
   if (!isSEN) {
     PhaseUI.downloaderOpen = false;
-    PhaseUI.updateOpen = false;
   }
   byId("import-description").textContent = isSEN
     ? "Move or copy Sentinel-1 ZIP products into the project slaves folder."
     : "Copy COSMO-SkyMed HDF5 products into the project slaves folder.";
   byId("downloader-panel").classList.toggle("hidden", !isSEN || !PhaseUI.downloaderOpen);
-  byId("update-panel").classList.toggle("hidden", !isSEN || !PhaseUI.updateOpen);
   renderSlaveInventory();
   if (isSEN) {
     renderDownloader();
-    renderUpdate();
     renderTransfer();
   }
 }
@@ -666,19 +670,12 @@ function updateMapMeta(polygon, footprintCount) {
     : "No footprint in slaves";
 }
 
-/** Open the downloader or the stack-update panel (one at a time). */
-function toggleWorkflow(kind, open) {
-  if (kind === "downloader") {
-    PhaseUI.downloaderOpen = open;
-    if (open) PhaseUI.updateOpen = false;
-  } else {
-    PhaseUI.updateOpen = open;
-    if (open) PhaseUI.downloaderOpen = false;
-  }
+/** Open or close the ASF downloader. */
+function toggleDownloader(open) {
+  PhaseUI.downloaderOpen = open;
   renderImagesPanel();
   if (open) window.setTimeout(() => {
-    const target = byId(kind === "downloader" ? "downloader-panel" : "update-panel");
-    target?.scrollIntoView({ behavior: "smooth", block: "start" });
+    byId("downloader-panel").scrollIntoView({ behavior: "smooth", block: "start" });
     PhaseUI.downloadMap?.queueRender();
   }, 30);
 }
@@ -921,15 +918,15 @@ function searchAsf() {
 }
 
 /** Send the Earthdata credentials to MATLAB; the password field is cleared. */
-function loginEarthdata() {
-  const username = byId("earthdata-username").value.trim();
-  const password = byId("earthdata-password").value;
+function loginEarthdata(prefix) {
+  const username = byId(`${prefix}-username`).value.trim();
+  const password = byId(`${prefix}-password`).value;
   if (!username || !password) {
     toast("Enter both Earthdata username and password.");
     return;
   }
   send("DownloadLogin", { username, password });
-  byId("earthdata-password").value = "";
+  byId(`${prefix}-password`).value = "";
 }
 
 /** Ask MATLAB to download the selected ASF products. */
@@ -938,9 +935,79 @@ function downloadSelectedAsf() {
   send("DownloadSelected", { ...payload(), sceneNames: [...PhaseUI.selectedAsfNames] });
 }
 
-/** Stack update panel: context, search and results. */
+/** Update stack page: current stack, new images, settings and start. */
 function renderUpdate() {
   const update = PhaseUI.state?.update || {};
+  const stack = update.stack || {};
+  const running = Boolean(PhaseUI.state?.running);
+  const canUpdate = Boolean(stack.canUpdate);
+  byId("update-steps").classList.toggle("hidden", !stack.exists);
+  byId("refresh-update").disabled = Boolean(update.busy) || running;
+  renderUpdateNotice(stack, running);
+  if (!stack.exists) return;
+  const dates = asArray(stack.dates);
+  const newDates = asArray(stack.newDates);
+  byId("update-stack-title").textContent = dates.length
+    ? `${dates.length} images · ${longDate(stack.first)} – ${longDate(stack.last)}` : "Stack";
+  const aoi = asArray(stack.aoi).map(formatCoordinate);
+  byId("update-stack-facts").innerHTML = facts([
+    ["Master image", longDate(stack.master)],
+    ["Track", `${stack.track || "—"} ${String(stack.pass || "").toLowerCase()}`.trim()],
+    ["Subswaths", asArray(stack.swaths).join(", ") || "—"],
+    ["StaMPS dataset", stack.dataset || "Not created yet"],
+    ["Area of interest", aoi.length === 4 ? `${aoi[0]}, ${aoi[1]} → ${aoi[2]}, ${aoi[3]}` : "—"],
+  ]);
+  renderUpdateImages(asArray(stack.images), newDates);
+  renderUpdateSearch(update, running);
+  renderUpdateSettings(stack, dates, newDates, running);
+  renderUpdatePlan(stack, dates, newDates, running);
+  ["update-import", "update-open-folder"].forEach(id => { byId(id).disabled = running || !canUpdate; });
+}
+
+/** Message above the steps: no stack, blocked, interrupted or unfinished run. */
+function renderUpdateNotice(stack, running) {
+  let title = "";
+  let text = "";
+  let action = "";
+  if (stack.interrupted) {
+    [title, text, action] = ["Interrupted update", stack.blocker, "Restore stack"];
+  } else if (!stack.canUpdate) {
+    title = stack.exists ? "This stack cannot be updated" : "No stack to update";
+    text = stack.blocker || "Process the first images of this track, then come back here to add new ones.";
+  } else if (Number(stack.finishStep) > 0) {
+    title = "The last run is not complete";
+    text = `${stack.finishReason} PHASE can finish it from step ${stack.finishStep} without processing the images again.`;
+    action = "Finish the last run";
+  }
+  byId("update-notice").classList.toggle("hidden", !title || (running && Boolean(stack.exists)));
+  byId("update-notice-title").textContent = title;
+  byId("update-notice-text").textContent = text;
+  const button = byId("update-notice-action");
+  button.classList.toggle("hidden", !action);
+  button.textContent = action;
+}
+
+/** Action of the notice: restore the stack or finish the last run. */
+function runUpdateNotice() {
+  if (PhaseUI.state?.update?.stack?.interrupted) { send("RestoreStack", {}); return; }
+  startUpdate(true);
+}
+
+/** Images found in the project that are not in the stack yet. */
+function renderUpdateImages(images, newDates) {
+  byId("update-images-title").textContent = newDates.length
+    ? `${newDates.length} new date${newDates.length === 1 ? "" : "s"} to add` : "No new images yet";
+  byId("update-local").classList.toggle("hidden", !images.length);
+  byId("update-local-body").innerHTML = images.map(image => {
+    const use = image.status === "new";
+    return `<tr class="${use ? "" : "not-used"}"><td>${image.date ? longDate(image.date) : "—"}</td>
+      <td><span class="use-pill ${use ? "ok" : "off"}">${use ? "Will be added" : `Not used · ${escapeHtml(image.status)}`}</span></td>
+      <td>${formatBytes(image.sizeBytes)}</td><td class="file-cell" title="${escapeAttribute(image.name)}">${escapeHtml(image.name)}</td></tr>`;
+  }).join("");
+}
+
+/** ASF search for acquisitions newer than the stack. */
+function renderUpdateSearch(update, running) {
   const context = update.context || {};
   const results = asArray(update.results);
   const signature = results.map(item => item.sceneName).join("|");
@@ -948,16 +1015,99 @@ function renderUpdate() {
     PhaseUI.updateResultSignature = signature;
     PhaseUI.selectedUpdateNames = new Set(results.filter(item => item.selected !== false).map(item => String(item.sceneName)));
   }
-  byId("update-context").textContent = context.message || "No local Sentinel-1 stack context is available.";
+  byId("update-context").textContent = context.available
+    ? `Finds images of the same track and frame acquired after ${longDate(context.latestDate)}.`
+    : (context.message || "No local Sentinel-1 stack context is available.");
   if (!byId("update-end-date").value) byId("update-end-date").value = todayInputValue();
-  byId("search-update").disabled = Boolean(update.busy) || !context.available;
-  byId("refresh-update").disabled = Boolean(update.busy);
-  byId("update-status").textContent = update.status || "Stack update ready";
+  byId("search-update").disabled = Boolean(update.busy) || !context.available || running;
+  byId("update-signed-out").classList.toggle("hidden", Boolean(PhaseUI.state?.downloader?.loggedIn));
+  byId("update-status").textContent = update.busy || results.length || /failed|found|download/i.test(update.status || "")
+    ? update.status || "" : "";
+  byId("update-results").classList.toggle("hidden", !results.length);
   byId("update-sort-key").value = PhaseUI.updateSortKey;
   byId("update-sort-direction").textContent = sortDirectionLabel(
     PhaseUI.updateSortKey, PhaseUI.updateSortDirection
   );
-  renderUpdateResults(sortUpdateResults(results), Boolean(update.busy));
+  renderUpdateResults(sortUpdateResults(results), Boolean(update.busy) || running);
+}
+
+/** Settings fixed by the stack, free ones, and what is recomputed. */
+function renderUpdateSettings(stack, dates, newDates, running) {
+  const used = stack.settings || {};
+  const labels = { polarisation: "Polarisation", dem_name: "Interferogram DEM", dem_file: "Interferogram DEM file",
+    dem_name_coreg: "Coregistration DEM", dem_file_coreg: "Coregistration DEM file", dem_resampling: "DEM resampling" };
+  const rows = Object.keys(labels)
+    .filter(id => !id.startsWith("dem_file") || used[id.replace("file", "name")] === "External DEM")
+    .map(id => [labels[id], used[id] || "—", String(used[id] ?? "") !== String(PhaseUI.config[id] ?? "")]);
+  const products = [used.generate_lia ? "Local incidence angle" : "", used.generate_coherence ? "Coherence" : ""].filter(Boolean);
+  const box = ["lon_min", "lat_min", "lon_max", "lat_max"];
+  rows.push(["Optional rasters", products.join(", ") || "None", Boolean(used.generate_lia) !== Boolean(PhaseUI.config.generate_lia)
+    || Boolean(used.generate_coherence) !== Boolean(PhaseUI.config.generate_coherence)]);
+  rows.push(["Master image, track and AOI", "As in step 1",
+    box.some(id => Math.abs(Number(used[id]) - Number(PhaseUI.config[id])) > 1e-6)]);
+  byId("update-locked").innerHTML = facts(rows);
+
+  const holder = byId("update-editable");
+  const editable = ["cpu", "cache", "remove_slaves_after_processing", "remove_split_after_processing"];
+  if (!holder.contains(document.activeElement)) {
+    holder.innerHTML = "";
+    editable.map(id => PhaseUI.schema.items.find(item => item.id === id)).filter(Boolean)
+      .forEach(item => holder.appendChild(createField(item)));
+  }
+  holder.querySelectorAll("input").forEach(control => { control.disabled = running; });
+
+  const total = dates.length + newDates.length;
+  byId("update-recomputed").innerHTML = facts([
+    ["Average intensity", `Mean of all the ${total} images`],
+    ["StaMPS dataset", !stack.nextDataset ? "—" : stack.nextDatasetExists
+      ? `${stack.nextDataset} (same months: the folder is reused)`
+      : `${stack.nextDataset} (new folder${stack.dataset ? `; ${stack.dataset} is kept` : ""})`],
+    ["PSI suitability map", "From the new average intensity"],
+  ]);
+}
+
+/** What the update does, what to run afterwards, and the start button. */
+function renderUpdatePlan(stack, dates, newDates, running) {
+  const count = newDates.length;
+  const last = [...dates, ...newDates].sort().pop();
+  byId("update-plan-title").textContent = count
+    ? `From ${dates.length} to ${dates.length + count} images, up to ${longDate(last)}` : "Update the stack";
+  const list = count ? newDates.map(longDate).join(", ") : "the new dates";
+  byId("update-plan").innerHTML = [
+    `<strong>PHASE processes ${escapeHtml(list)}</strong>: split, coregistration, interferogram and StaMPS export.`,
+    `<strong>Then run StaMPS PSI from its first step</strong> on ${escapeHtml(stack.nextDataset || "the updated dataset")}. The persistent scatterers are selected again on the longer series${stack.nextDatasetExists ? "; the previous StaMPS results in this folder are replaced" : ""}.`,
+    "<strong>Finally repeat Displacement Modeling</strong> with the new export. Earlier models are not changed.",
+  ].map(text => `<li>${text}</li>`).join("");
+  const estimate = asArray(stack.estimate).map(Number);
+  const button = byId("start-update");
+  button.disabled = running || !stack.canUpdate || !count;
+  byId("start-update-hint").textContent = running ? "Processing is running."
+    : !stack.canUpdate ? "See the message at the top."
+      : !count ? "Import or download new images first."
+        : estimate.length === 2 ? `Estimated time: ${PhaseRunMonitor.remaining(estimate[0], estimate[1])}, from earlier runs.`
+          : "The time is estimated once the first images are processed.";
+}
+
+/** Start the update, or finish the last run on the whole stack. */
+function startUpdate(finish = false) {
+  collectVisibleForm();
+  send("StartUpdate", { ...payload(), finish });
+  PhaseUI.active = "run";
+  renderNavigation();
+  renderPage();
+}
+
+/** Definition-list rows [label, value, differs]; DIFFERS marks another value in the form. */
+function facts(rows) {
+  return rows.map(([label, value, differs]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}${
+    differs ? '<span class="use-pill off" title="The Preprocessing pages show another value: the update uses the one of the stack.">form value ignored</span>' : ""}</dd></div>`).join("");
+}
+
+/** YYYYMMDD as "4 Oct 2026". */
+function longDate(value) {
+  const iso = toIsoDate(value);
+  if (!iso) return "—";
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 }
 
 /** Stack-update results sorted by the selected key and direction. */
@@ -983,7 +1133,7 @@ function renderUpdateResults(results, busy) {
     body.innerHTML = results.map(item => {
       const name = String(item.sceneName || "");
       return `<tr><td><input class="update-result-check" type="checkbox" data-scene="${escapeAttribute(name)}" ${PhaseUI.selectedUpdateNames.has(name) ? "checked" : ""}></td>
-        <td>${escapeHtml(item.date || item.startTime || "—")}</td>
+        <td>${escapeHtml(item.date ? longDate(item.date) : item.startTime || "—")}</td>
         <td>${escapeHtml(item.pathNumber || "—")}</td><td>${escapeHtml(item.frameNumber || "—")}</td>
         <td>${escapeHtml(item.platform || "Sentinel-1")}</td>
         <td>${escapeHtml(item.polarization || "—")}</td><td class="file-cell" title="${escapeAttribute(name)}">${escapeHtml(name)}</td></tr>`;

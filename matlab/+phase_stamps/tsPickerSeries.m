@@ -4,7 +4,7 @@ function data = tsPickerSeries(workDir, cfg)
 %   ps_plot_ts_<type>.mat of the last unwrapped run of WORKDIR and returns
 %   a struct with fields:
 %     matPath    - the MAT file (input of ts_export_batch)
-%     valueType  - v-do, v-dao or v-dso
+%     valueType  - v-d, v-do, v-dao or v-dso
 %     exportName - CFG.export_name
 %     lonlat     - PS positions [lon lat]
 %     ph_mm      - displacement of each PS at each date [mm]

@@ -1281,7 +1281,7 @@ function Install-TriangleRuntime {
 
             <!-- Footer sidebar: version and credits -->
             <StackPanel Grid.Row="2" Margin="34,0,24,26">
-                <TextBlock Text="PHASE v7.6.4 preview" FontSize="11" FontWeight="SemiBold" Foreground="#55575B"/>
+                <TextBlock Text="PHASE v7.6.5 preview" FontSize="11" FontWeight="SemiBold" Foreground="#55575B"/>
                 <TextBlock Text="By Roberto Monti and pyccino" FontSize="11" Foreground="#66686C" Margin="0,2,0,0"/>
             </StackPanel>
         </Grid>
