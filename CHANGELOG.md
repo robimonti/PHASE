@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **DEM-error-only export (v-d).** PHASE StaMPS can export displacement time series with only the DEM error removed, keeping orbit ramps and atmosphere. StaMPS subtracts the master phase twice in these series, which adds a jump at the master date; PHASE removes the second subtraction. Velocities are unchanged.
+- **Single-image downloads.** Downloading or retrying exactly one image no longer stops with "The download manifest contains no files." A satellite map request for a single tile had the same problem and is fixed too.
+
 ## v7.6.4 — 2026-12-22
 
 - **Temporal collocation threshold.** The default minimum signal-to-noise ratio for collocation in the temporal model is 0.10 again. Since 2026-07-31 it was 100.10, so the collocation stage almost never ran with the automatic setting. Temporal results can change for PS whose spline residuals still contain a correlated signal; projects with a manual threshold keep their value. Spatio-temporal models are not affected.

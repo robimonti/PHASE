@@ -38,6 +38,7 @@ phase_preprocessing.cskStackSelfTest();
 phase_preprocessing.cskBaselinesSelfTest();
 [pythonExecutable, pythonInfo] = phase_preprocessing.resolvePython(cfg.python);
 assert(startsWith(pythonInfo.version, '3.'));
+selfTestDownloadManifest(rootDir,pythonExecutable);
 result = struct('ok', true, ...
     'message', 'PHASE preprocessing configuration and reprojection self-test passed.', ...
     'python', pythonExecutable, 'pythonVersion', pythonInfo.version);
@@ -71,4 +72,37 @@ assert(isprop(projectedRef,'XWorldLimits'));
 assert(~isempty(projectedRef.ProjectedCRS));
 assert(isequal(projectedRef.ProjectedCRS,projcrs(32632)));
 assert(any(isfinite(warped(:))));
+end
+
+function selfTestDownloadManifest(rootDir,pythonExecutable)
+%SELFTESTDOWNLOADMANIFEST Check that manifests of one and two images are read.
+%   jsonencode writes a one-element struct array as an object, not as a list.
+scripts = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))),'python','scripts');
+assert(isfolder(scripts));
+reader = fullfile(rootDir,'read_manifest.py');
+writeText(reader,strjoin({'import json, sys','sys.path.insert(0, sys.argv[1])', ...
+    'import phase_download_manager as manager', ...
+    'with open(sys.argv[2], encoding="utf-8") as stream:', ...
+    '    raw = json.load(stream)["files"]', ...
+    'print("ENTRIES=" + ",".join(e["name"] for e in manager.normalize_entries(raw)))'},newline));
+entries = struct('name',{'A.zip','B.zip'}, ...
+    'url',{'https://example.org/A.zip','https://example.org/B.zip'},'sizeBytes',{1,2});
+expected = {'ENTRIES=A.zip','ENTRIES=A.zip,B.zip'};
+for count = 1:2
+    manifest = fullfile(rootDir,sprintf('manifest_%d.json',count));
+    writeText(manifest,jsonencode(struct('files',{entries(1:count)}),'PrettyPrint',true));
+    [status,output] = system(sprintf('"%s" "%s" "%s" "%s"', ...
+        pythonExecutable,reader,scripts,manifest));
+    lines = strtrim(splitlines(string(output)));
+    assert(status==0 && any(lines==expected{count}), ...
+        'A download manifest with %d image(s) was not read: %s',count,output);
+end
+end
+
+function writeText(pathValue,text)
+%WRITETEXT Write TEXT to a UTF-8 file.
+fileId = fopen(pathValue,'w','n','UTF-8');
+assert(fileId ~= -1);
+fwrite(fileId,text,'char');
+fclose(fileId);
 end

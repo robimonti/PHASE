@@ -10,7 +10,7 @@ cfg = load(fullfile(workDir, 'input_StaMPS.mat'), 'export_name', 'year_0', 'mont
 exportDir = fullfile(workDir, 'EXPORT');
 if ~isfolder(exportDir), mkdir(exportDir); end
 
-types = {'v-dao', 'v-do'};
+types = {'v-dao', 'v-do', 'v-d'};
 tsPath = ''; velPath = '';
 for k = 1:numel(types)
     candidateTs = fullfile(workDir, ['ps_plot_ts_' types{k} '.mat']);

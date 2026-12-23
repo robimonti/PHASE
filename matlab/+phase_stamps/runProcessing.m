@@ -979,6 +979,9 @@ end % source all the softwares and prepare the data
                 evalc("ps_plot('" + exportValueType + "', 'ts', 1)");
                 new_figs = setdiff(findall(0, 'Type', 'figure'), fig_before);
                 if ~isempty(new_figs); delete(new_figs); end
+                if strcmp(exportValueType,'v-d')
+                    phase_stamps.restoreMasterPhase(cd_fullpath);
+                end
                 ps_plot(exportValueType, -1);
                 load(['ps_plot_' exportValueType '.mat']);
                 loaded_ps_ts = load(['ps_plot_ts_' exportValueType '.mat']);
