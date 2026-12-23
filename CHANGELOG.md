@@ -1,6 +1,6 @@
 # Changelog
 
-## v7.6.6 — unreleased
+## v7.6.6 — 2026-12-23
 
 - **Terrain risk on islands and coasts.** The PSI suitability map no longer skips the layover/shadow screening with "the orbit does not match the exported grid" when the AOI contains sea. SNAP geocodes sea pixels at zero height, but their exported elevation can be interpolated from the coast; the check now accepts either height. It still rejects a shifted radar grid.
 
