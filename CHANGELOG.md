@@ -10,7 +10,7 @@
 - **SNAP errors.** Subswaths outside the AOI are skipped and reported as not needed. Failed products are listed at the end of the step with the cause and what to do, and the run stops there instead of continuing with an incomplete stack.
 - **DEM-error-only export (v-d).** PHASE StaMPS can export displacement time series with only the DEM error removed, keeping orbit ramps and atmosphere. StaMPS subtracts the master phase twice in these series, which adds a jump at the master date; PHASE removes the second subtraction. Velocities are unchanged.
 - **Single-image downloads.** Downloading or retrying exactly one image no longer stops with "The download manifest contains no files." A satellite map request for a single tile had the same problem and is fixed too.
-- **Two adjacent Sentinel-1 frames.** When a date has two ZIPs of consecutive frames, PHASE now joins them before the split. The SNAP graphs for this step were missing, so the run stopped. Download the two frames separately, one selection per frame. More than two ZIPs for a date is reported as an error.
+- **Two adjacent Sentinel-1 frames.** When the AOI spans two consecutive frames, select both on every date in the ASF results: PHASE downloads them together and joins them before the split, for the master and for the slaves. The run used to stop because the SNAP graphs for this step were missing, and the two master images were kept apart. The update search looks for both frames. Frames that are not consecutive, incomplete dates and more than two ZIPs per date are refused with the reason.
 
 ## v7.6.4 — 2026-12-22
 

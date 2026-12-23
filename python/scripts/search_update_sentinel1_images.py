@@ -97,11 +97,12 @@ def _scene_download_url(scene_name, properties):
     return f"https://datapool.asf.alaska.edu/SLC/{platform_folder}/{scene_name}.zip"
 
 
-def _reference_parameters(reference_zip):
-    """Flight direction, path and frame of the reference granule."""
+def _reference_parameters(reference_zips):
+    """Flight direction, path and frames of the reference granules ('|' between two)."""
     asf = _load_asf_search()
-    granule_id = os.path.splitext(os.path.basename(reference_zip))[0]
-    reference_results = asf.granule_search(granule_id)
+    granules = [os.path.splitext(os.path.basename(item))[0] for item in reference_zips.split("|")]
+    granule_id = granules[0]
+    reference_results = asf.granule_search(granules)
     if not reference_results:
         raise RuntimeError(f"Could not find metadata for reference granule {granule_id}.")
 
@@ -129,6 +130,8 @@ def _reference_parameters(reference_zip):
         "flightDirection": flight_direction,
         "pathNumber": path_number,
         "frameNumber": frame_number,
+        "frameNumbers": sorted({int(item.properties["frameNumber"]) for item in reference_results
+                                if item.properties.get("frameNumber")}),
     }
 
 
@@ -149,7 +152,7 @@ def search(args):
         beamMode=asf.BEAMMODE.IW,
         flightDirection=params["flightDirection"],
         relativeOrbit=params["pathNumber"],
-        frame=params["frameNumber"],
+        frame=params["frameNumbers"] if len(params["frameNumbers"]) > 1 else params["frameNumber"],
         start=start_date.strftime("%Y-%m-%dT00:00:00Z"),
         end=end_date.strftime("%Y-%m-%dT23:59:59Z"),
     )

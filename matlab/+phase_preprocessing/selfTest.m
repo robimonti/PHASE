@@ -41,12 +41,49 @@ assert(startsWith(pythonInfo.version, '3.'));
 selfTestDownloadManifest(rootDir,pythonExecutable);
 selfTestRunClock(rootDir);
 selfTestStackUpdate(rootDir);
+selfTestFrameSelection(rootDir);
 selfTestSentinelSplit(rootDir,pythonExecutable);
 result = struct('ok', true, ...
     'message', 'PHASE preprocessing configuration and reprojection self-test passed.', ...
     'python', pythonExecutable, 'pythonVersion', pythonInfo.version);
 disp(result.message);
 fprintf('Python %s: %s\n', pythonInfo.version, pythonExecutable);
+end
+
+function selfTestFrameSelection(rootDir)
+%SELFTESTFRAMESELECTION One frame, or two consecutive ones on every date.
+item = @(date,time,frame,path) struct('date',date,'time',time,'frameNumber',frame, ...
+    'pathNumber',path,'direction','ASCENDING');
+first = [item('2025-01-30','16:23:50',113,29) item('2025-02-11','16:23:49',113,29)];
+second = [item('2025-01-30','16:24:15',118,29) item('2025-02-11','16:24:14',118,29)];
+assert(isequal(phase_preprocessing.checkSelection(first),113));
+assert(isequal(phase_preprocessing.checkSelection([first second]),[113 118]));
+rejected([first second(1)],'2025-02-11');
+rejected([first(1) second(2)],'2025-01-30, 2025-02-11');
+rejected([first item('2025-01-30','16:24:40',123,29) item('2025-02-11','16:24:39',123,29)],'not consecutive');
+rejected([first second item('2025-01-30','16:24:40',123,29)],'113 118 123');
+rejected([first first(1)],'more than one');
+rejected([first item('2025-01-30','16:23:50',113,102)],'29 102');
+
+% The update searches for both frames of the stack.
+folder = fullfile(rootDir,'frames','PHASE_Preprocessing');
+context = phase_preprocessing.sentinelUpdateContext(fileparts(folder));
+assert(~context.available && isempty(context.referenceZips));
+mkdir(fullfile(folder,'master')); mkdir(fullfile(folder,'slaves','20250211'));
+scene = @(date,time) sprintf('S1A_IW_SLC__1SDV_%sT%s_%sT162500_057663_071AB8_0001.zip',date,time,date);
+files = {fullfile(folder,'master',scene('20250130','162350')), ...
+    fullfile(folder,'master',scene('20250130','162415')), ...
+    fullfile(folder,'slaves','20250211',scene('20250211','162349'))};
+for k = 1:numel(files), fclose(fopen(files{k},'w')); end
+context = phase_preprocessing.sentinelUpdateContext(fileparts(folder));
+assert(strcmp(context.latestDate,'20250211') && isequal(context.referenceZips,files(1:2)));
+
+    function rejected(products,text)
+        %REJECTED The selection is refused with TEXT in the message.
+        message = '';
+        try, phase_preprocessing.checkSelection(products); catch ME, message = ME.message; end
+        assert(contains(message,text),'Expected "%s" in "%s".',text,message);
+    end
 end
 
 function selfTestStackUpdate(rootDir)

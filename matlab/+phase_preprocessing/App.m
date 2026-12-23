@@ -1015,7 +1015,7 @@ classdef App < handle
 
         function downloadSelectedAsf(obj, payload)
             %DOWNLOADSELECTEDASF Download the selected ASF products after confirmation.
-            %   The products must share path, frame and direction.
+            %   See phase_preprocessing.checkSelection for what can be combined.
             if ~obj.Downloader.loggedIn
                 error('PHASE:EarthdataLoginRequired','Sign in to Earthdata before downloading.');
             end
@@ -1025,13 +1025,16 @@ classdef App < handle
                 error('PHASE:NoASFSelection','Select at least one ASF result.');
             end
             selected = products(ismember(string({products.sceneName}),names));
-            validateCompatibleSelection(selected);
+            frames = phase_preprocessing.checkSelection(selected);
             existing = countExisting(obj.slavesFolder(),selected);
             message = sprintf(['Download %d selected Sentinel-1 image(s)?\n\nTotal size: %.2f GB\n' ...
                 'Already in slaves: %d\nNew downloads: %d\n\n' ...
                 'Completed files are kept, interrupted .part files can be resumed, ' ...
                 'and no other ZIP in slaves will be removed.'], ...
                 numel(selected),sum([selected.sizeGB]),existing,numel(selected)-existing);
+            if numel(frames)==2
+                message = sprintf('%s\n\nFrames %d and %d will be joined on each date.',message,frames);
+            end
             answer = uiconfirm(obj.UIFigure,message,'Confirm ASF download', ...
                 'Options',{'Download','Cancel'},'DefaultOption','Download','CancelOption','Cancel');
             if ~strcmp(answer,'Download'), return; end
@@ -1127,7 +1130,7 @@ classdef App < handle
             obj.UpdateBusy = true; obj.UpdateStatus = 'Searching ASF for newer compatible scenes…'; obj.sendState();
             outputPath = [tempname '.json']; cleanup = onCleanup(@() deleteIfExists(outputPath)); %#ok<NASGU>
             script = fullfile(obj.RootDir,'python','scripts','search_update_sentinel1_images.py');
-            arguments = {'--reference',obj.UpdateContext.referenceZip, ...
+            arguments = {'--reference',strjoin(obj.UpdateContext.referenceZips,'|'), ...
                 '--start-date',obj.UpdateContext.latestDate,'--end-date',endDate, ...
                 '--exclude-dates',strjoin(obj.UpdateContext.localDates,','), ...
                 '--output',outputPath};
@@ -1887,18 +1890,6 @@ if ~isstruct(payload) || ~isfield(payload,'sceneNames'), names = strings(0,1); r
 names = string(payload.sceneNames); names = names(strlength(names)>0);
 end
 
-function validateCompatibleSelection(products)
-%VALIDATECOMPATIBLESELECTION Require one path, frame and direction.
-if isempty(products), error('PHASE:NoASFSelection','Select at least one ASF result.'); end
-paths = unique([products.pathNumber]); frames = unique([products.frameNumber]);
-directions = unique(string({products.direction}));
-if numel(paths)>1 || numel(frames)>1 || numel(directions)>1
-    error('PHASE:IncompatibleASFSelection', ...
-        'Selected products must share one path, frame and direction. Paths: %s; frames: %s; directions: %s.', ...
-        mat2str(paths),mat2str(frames),strjoin(directions,', '));
-end
-end
-
 function count = countExisting(folder, products)
 %COUNTEXISTING Number of PRODUCTS already downloaded in FOLDER.
 count = 0;
@@ -1936,7 +1927,7 @@ requestPath = fullfile(folder,'search_request.json');
 if isfile(requestPath)
     request = jsondecode(fileread(requestPath));
     request.pathStart = products(1).pathNumber; request.pathEnd = products(1).pathNumber;
-    request.frameStart = products(1).frameNumber; request.frameEnd = products(1).frameNumber;
+    request.frameStart = min([products.frameNumber]); request.frameEnd = max([products.frameNumber]);
     request.flightDirection = {products(1).direction};
     writeJson(fullfile(folder,'last_download_request.json'),request);
 end

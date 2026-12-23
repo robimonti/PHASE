@@ -7,12 +7,13 @@ function context = sentinelUpdateContext(rootDir)
 %     available    - true if a date and a reference ZIP were found
 %     latestDate   - latest local date (yyyymmdd)
 %     referenceZip - a local ZIP giving track and frame for the search
+%     referenceZips - the same, with the second frame of that date if any
 %     localDates   - all local dates
 %     message      - text shown in the interface
 
 projectFolder = phase_preprocessing.dataFolder(rootDir);
 slavesFolder = fullfile(projectFolder,'slaves');
-reference = ''; dates = {};
+reference = ''; references = {}; dates = {};
 
 masterFiles = dir(fullfile(projectFolder,'master','*.zip'));
 slaveFiles = dir(fullfile(slavesFolder,'**','*.zip'));
@@ -42,11 +43,21 @@ dates = unique(dates);
 if isempty(dates), latest = ''; else
     values = datetime(dates,'InputFormat','yyyyMMdd'); latest = datestr(max(values),'yyyymmdd');
 end
+if ~isempty(reference)
+    % Two frames per date: the search must look for both.
+    references = {reference};
+    token = regexp(reference,'_(\d{8})T\d{6}_[^/\\]*$','tokens','once');
+    if ~isempty(token)
+        same = allFiles(contains({allFiles.name},['_' token{1} 'T']));
+        references = unique([references fullfile({same.folder},{same.name})]);
+    end
+end
 available = ~isempty(latest) && ~isempty(reference);
 if isempty(latest), message = 'No local Sentinel-1 acquisition date is available.';
 elseif isempty(reference), message = 'A reference Sentinel-1 ZIP could not be found.';
 else, message = sprintf('Search newer acquisitions after %s using %s.',latest,basename(reference)); end
 context = struct('available',available,'latestDate',latest,'referenceZip',reference, ...
+    'referenceZips',{references}, ...
     'localDates',{dates},'message',message);
 end
 

@@ -1,8 +1,8 @@
 function footprints = collectFootprints(rootDir)
 %COLLECTFOOTPRINTS Footprints of the local images, for the map.
 %   FOOTPRINTS = phase_preprocessing.collectFootprints(ROOTDIR)
-%   returns at most one Sentinel-1 footprint (from the manifest.safe of a
-%   ZIP) and one COSMO-SkyMed footprint (from the HDF5 corner attributes)
+%   returns the Sentinel-1 footprint of one date (from the manifest.safe of
+%   its ZIP, or of its two ZIPs with two frames) and one COSMO-SkyMed footprint (from the HDF5 corner attributes)
 %   found in the 'slaves' folder: one product is enough to show the stack.
 %   Each element has fields id, name, source, selected and coordinates
 %   ([lon lat], closed).
@@ -13,7 +13,9 @@ footprints = repmat(template, 0, 1);
 
 slavesFolder = fullfile(phase_preprocessing.dataFolder(rootDir), 'slaves');
 senFiles = dir(fullfile(slavesFolder, '**', '*.zip'));
+shownDate = '';
 for k = 1:numel(senFiles)
+    if ~isempty(shownDate) && ~contains(senFiles(k).name,shownDate), continue; end
     try
         info = phase_preprocessing.sentinelImageInfo(fullfile(senFiles(k).folder, senFiles(k).name));
         coords = info.footprint;
@@ -22,7 +24,9 @@ for k = 1:numel(senFiles)
         item.name = senFiles(k).name; item.source = 'Local Sentinel-1';
         item.selected = true; item.coordinates = coords;
         footprints(end+1) = item; %#ok<AGROW>
-        break; % Match the stable map: one valid local product defines the stack footprint.
+        % One date defines the stack footprint.
+        shownDate = regexp(item.name,'_\d{8}T','match','once');
+        if isempty(shownDate), break; end
     catch
     end
 end

@@ -97,6 +97,8 @@ master_swaths = [s for s in swaths if glob.glob(
 if master_swaths:
     swaths = master_swaths
 
+master_frames = len(glob.glob(os.path.join(os.path.dirname(MASTER), '*.zip')))
+
 k = 0
 for acdatefolder in sorted(os.listdir(slavefolder)):
     k += 1
@@ -110,6 +112,12 @@ for acdatefolder in sorted(os.listdir(slavefolder)):
     if len(files) > 2:
         failures.add(acdatefolder, f'Error: {len(files)} ZIP files for this date; one or two are expected.', 1)
         continue
+
+    if len(files) < master_frames:
+        msg = (f"  -> WARNING: {acdatefolder} has one image but the master has two frames. "
+               "The area of the missing frame will be empty for this date.\n")
+        print(msg)
+        out_file.write(msg)
 
     head, tail = os.path.split(str(files[0]))
     splitslavefolder=splitfolder+'/'+tail[17:25]

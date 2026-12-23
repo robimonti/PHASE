@@ -71,7 +71,7 @@ for date in ("20210112", "20210118"):
     product(date)
 for start in ("171404", "171429"):
     product("20210130", start)
-    product("20210130", start, "master")
+    product("20210130", start, "whole/slaves")
 for start in ("171404", "171429", "171454"):
     product("20210205", start)
 broken = ROOT / "slaves" / "20210124"
@@ -107,8 +107,26 @@ if os.name != "nt":
     assert not (ROOT / "split/20210118/20210118_IW2.dim").exists(), text
     assert assembled(ROOT / "split/20210130/20210130_IW2.graph.xml", ROOT / "slaves/20210130"), text
     assert "SliceAssembly" not in (ROOT / "split/20210106/20210106_IW2.graph.xml").read_text()
-    run = subprocess.run([sys.executable, str(BIN / "SEN_splitting_master.py"), str(ROOT / "project.conf")],
-                         cwd=BIN, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    assert run.returncode == 0, run.stdout
-    assert assembled(ROOT / "master/20210130/20210130_split_IW2_Orb.graph.xml", ROOT / "master/20210130"), run.stdout
+    # Master of two frames: one folder, one product. Its slaves should have two as well.
+    whole = ROOT / "whole"
+    for item in (whole / "slaves/20210130").iterdir():
+        item.rename(whole / "slaves" / item.name)
+    (whole / "slaves/20210130").rmdir()
+    product("20210106", root="whole/slaves")
+    conf.update(PROJECTFOLDER=whole, AUTO_MASTER=0, MASTER_DATE="20210130")
+
+    def step(script):
+        (whole / "project.conf").write_text("".join(f"{k}={v}\n" for k, v in conf.items()))
+        done = subprocess.run([sys.executable, str(BIN / script), str(whole / "project.conf")],
+                              cwd=BIN, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        assert done.returncode == 0, done.stdout
+        return done.stdout
+
+    step("SEN_master_selector.py")
+    (folder,) = (whole / "master").iterdir()
+    assert folder.name.startswith("S1A_IW_SLC__1SDV_20210130T171404")
+    text = step("SEN_splitting_master.py")
+    assert assembled(folder / f"{folder.name}_split_IW2_Orb.graph.xml", folder), text
+    conf["MASTER"] = folder / f"{folder.name}_split_IW2_Orb.dim"
+    assert "the master has two frames" in step("SEN_splitting_slaves.py")
 print("Sentinel-1 split self-test passed.")
