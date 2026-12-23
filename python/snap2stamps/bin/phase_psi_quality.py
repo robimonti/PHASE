@@ -278,6 +278,29 @@ def back_facing_terrain(points, rows, cols):
     return dot <= 0, np.isfinite(dot) & (np.linalg.norm(normal, axis=1) > 0)
 
 
+def export_grid_errors(projected, x, y):
+    """Distance in pixels between exported samples and SNAP's projection.
+
+    PROJECTED holds each sample at its exported elevation, then all samples
+    again at zero height. Where the DEM has no data (sea) SNAP geocodes at zero
+    height, but the elevation band can hold a value interpolated from the coast.
+    Either height tests the same orbit and radar grid.
+    """
+    count = len(x)
+    if projected.shape != (2*count, 2):
+        raise ValueError('The orbit/grid check returned an unexpected number of samples.')
+    error = np.hypot(projected[:, 0]-np.tile(x, 2), projected[:, 1]-np.tile(y, 2))
+    return np.fmin(error[:count], error[count:])
+
+
+def export_grid_matches(error):
+    """True if 95% of the samples agree within 1 px and 97% within 3 px.
+
+    A few shoreline samples mix land and sea heights and fit neither.
+    """
+    return bool(np.all(np.isfinite(error)) and np.quantile(error, .95) <= 1 and np.mean(error > 3) <= .03)
+
+
 def geometry_statistics(request, lon, lat, width, height, grid, products, folder):
     """Report ambiguity only if SNAP's model matches the actual export grid."""
     size = grid['rows']*grid['columns']; unknown = np.full(size, np.nan)
@@ -309,14 +332,15 @@ def geometry_statistics(request, lon, lat, width, height, grid, products, folder
             if hashlib.sha256(raw).hexdigest() != build[key]:
                 raise ValueError('Quality geometry helper checksum mismatch.')
         z = np.memmap(elevation, dtype='>f4', mode='r')
-        ids = np.unique(np.linspace(0, len(lon)-1, min(512, len(lon))).astype(int))
+        ids = np.unique(np.linspace(0, len(lon)-1, min(2048, len(lon))).astype(int))
         valid = np.isfinite(lon[ids]) & np.isfinite(lat[ids]) & np.isfinite(z[ids]) & (np.abs(z[ids]) < 12000)
         valid &= (np.abs(lat[ids]) < 85) & (np.abs(lon[ids]) <= 180) & ~((lon[ids] == 0) & (lat[ids] == 0))
         ids = ids[valid]
         if len(ids) < 12:
             raise ValueError('Too few exported samples to validate the orbit/grid model.')
         validation = folder/'geometry_validation.csv'; projected = folder/'terrain_projection.csv'; check = folder/'geometry_check.csv'
-        np.savetxt(validation, np.c_[lon[ids], lat[ids], z[ids]], delimiter=',', fmt='%.12f')
+        heights = np.r_[z[ids], np.zeros(len(ids))]
+        np.savetxt(validation, np.c_[np.tile(lon[ids], 2), np.tile(lat[ids], 2), heights], delimiter=',', fmt='%.12f')
         del z
         # Bounded analysis grid. This is screening at a declared scale, not an
         # exhaustive DEM-resolution visibility/occlusion simulation.
@@ -327,12 +351,13 @@ def geometry_statistics(request, lon, lat, width, height, grid, products, folder
         with (folder/'geometry.log').open('w') as log:
             subprocess.run(command, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=600)
         xy = np.loadtxt(check, delimiter=',', ndmin=2)
-        error = np.linalg.norm(xy-np.c_[ids % width, ids//width], axis=1)
-        if not np.all(np.isfinite(error)) or np.quantile(error, .95) > 1 or np.max(error) > 3:
+        error = export_grid_errors(xy, ids % width, ids//width)
+        if not export_grid_matches(error):
             finite = error[np.isfinite(error)]
-            median = f'{np.median(finite):.2f} px' if finite.size else 'unavailable'
+            detail = (f'median offset {np.median(finite):.2f} px, {100*np.mean(finite > 1):.0f}% of samples beyond 1 px'
+                      if finite.size else 'offset unavailable')
             raise ValueError(f'Layover/shadow screening skipped: the orbit of {source.name} '
-                             f'does not match the exported grid (median offset {median}).')
+                             f'does not match the exported grid ({detail}).')
         q = np.loadtxt(projected, delimiter=',', skiprows=1)
         x, y, fx, fy = [q[:, k].reshape(gy, gx) for k in (3, 4, 5, 6)]
         def determinant(a, b):

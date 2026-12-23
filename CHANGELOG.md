@@ -1,5 +1,9 @@
 # Changelog
 
+## v7.6.6 — 2026-12-23
+
+- **Terrain risk on islands and coasts.** The PSI suitability map no longer skips the layover/shadow screening with "the orbit does not match the exported grid" when the AOI contains sea. SNAP geocodes sea pixels at zero height, but their exported elevation can be interpolated from the coast; the check now accepts either height. It still rejects a shifted radar grid.
+
 ## v7.6.5 — 2026-12-23
 
 - **Spatial covariance step.** With the automatic setting, the distance step of the empirical spatial covariance in the 2D spatio-temporal model was computed from the map coordinates instead of the distances between points: over a small area it was thousands of kilometres, so all the pairs fell in one bin and the spatial correlation length was not estimated. The step now follows the spacing and the extent of the points. When a covariance curve has too few bins for the full fit, PHASE fits the kernel to the available bins instead of using a fixed decay. Displacements change little; **standard deviations of 2D collocation (STC) models with the automatic step change**. Models with a manual step, 1D models and custom models are not affected by the step error.

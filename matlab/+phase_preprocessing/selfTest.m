@@ -43,6 +43,7 @@ selfTestRunClock(rootDir);
 selfTestStackUpdate(rootDir);
 selfTestFrameSelection(rootDir);
 selfTestSentinelSplit(rootDir,pythonExecutable);
+selfTestPsiQualityGrid(pythonExecutable);
 result = struct('ok', true, ...
     'message', 'PHASE preprocessing configuration and reprojection self-test passed.', ...
     'python', pythonExecutable, 'pythonVersion', pythonInfo.version);
@@ -186,6 +187,13 @@ function selfTestSentinelSplit(rootDir,pythonExecutable)
 folder = fullfile(rootDir,'sentinel_split'); mkdir(folder);
 script = fullfile(phase_model.projectRoot(),'python','scripts','selftest_sentinel_split.py');
 [status,output] = system(sprintf('"%s" "%s" "%s"',pythonExecutable,script,folder));
+assert(status == 0,'%s',output);
+end
+
+function selfTestPsiQualityGrid(pythonExecutable)
+%SELFTESTPSIQUALITYGRID Sea pixels do not stop the terrain screening.
+script = fullfile(phase_model.projectRoot(),'python','scripts','selftest_psi_quality.py');
+[status,output] = system(sprintf('"%s" "%s"',pythonExecutable,script));
 assert(status == 0,'%s',output);
 end
 
